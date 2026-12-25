@@ -21,6 +21,7 @@ DATE=2026-12-25T13:05:17Z npm run fetch osm-west
 DATE=2026-12-25T14:36:48Z npm run fetch osm-addr
 DATE=2026-12-25T17:52:50Z npm run fetch osm-south
 DATE=2026-12-25T17:44:44Z npm run fetch osm-addr-south
+DATE=2026-12-25T21:23:36Z npm run fetch osm-bus
 ```
 
 ## In the repository, because it cannot simply be fetched again

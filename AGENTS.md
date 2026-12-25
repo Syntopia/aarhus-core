@@ -24,7 +24,7 @@ A browser driving game in the real Aarhus: old town, Aarhus Ø, Øgaderne, Trøj
 ## How the map is made
 
 ```
-npm run fetch      OpenStreetMap: data/osm.json, osm-oe.json, osm-uni.json, osm-west.json, osm-south.json and the addresses, osm-addr.json and osm-addr-south.json (a name as argument fetches only that one)
+npm run fetch      OpenStreetMap: data/osm.json, osm-oe.json, osm-uni.json, osm-west.json, osm-south.json and the addresses, osm-addr.json and osm-addr-south.json, and the bus lines, osm-bus.json (a name as argument fetches only that one)
 npm run heights    building heights from the municipal 3D model of 2006
 npm run data       scripts/build-data.mjs, about 20 seconds
 ```
@@ -82,6 +82,7 @@ Surfaces are cut from each other in order: each `take()` in build-data gets what
 
 - `SYD` in build-data is the outline. The town stays flat at 0 here; the tracks lie in a cutting 5.6 m below it and rise to 4.6 m above the street at Spanien. In reality the ground itself falls towards the harbour.
 - `src/rail-plan.js` is the plan, shared by build-data and the game: edges of the cutting, bridges, track height (`track`, `railTop`), `onDeck`, `inCut`, and `BLOCK`, the outline of what is built by hand. Change a height there and run `npm run data`.
+- The pieces of street just before and after a bridge lie above the cutting too, though the map does not mark them: `network` in `src/life.js` gives them `u` as well. Without it a bus stands with one end 5.6 m down.
 - Two levels: Bruuns Bro and Frederiks Allé above, the platforms and Værkmestergade below. `up` tells which one a car, bike or walker is on (`world.level`); roads on a bridge have `u: 1`. Always pass `up` to `world.height`.
 - `src/railway.js` cutting, tracks, platforms, bridges, trains (one of four moves; it is in `post.out.things`); `src/station.js` Aarhus H and the train hall; `src/bruun.js` Bruuns Galleri, EY-Huset and the steel rings; `src/docks.js` crane, tanks, silos, chimneys, containers; `src/shapes.js` shared shapes. Each group has its own view distance in main.js (`south`).
 - Trams run through the cutting: `deep`, `top` and `wire` in `src/tram.js` keep rails, pantograph and wire under the bridges.
@@ -190,10 +191,31 @@ Corrected from the photos on Aarhus Ø so far: car parks and the ferry terminal 
 - `src/wet.js` is the spray and the lamps' streaks on wet asphalt. Drops and wipers are in the last pass of `src/look.js` (`post.screen`), only in the windscreen view.
 - A car's lights are told by adding 8 to its instance colour: red for braking, green for the left blinker, blue for the right one (`kTold` in `src/cars.js`). Nothing else may set a colour above 4.
 - Blinkers: `turning` in `src/life.js` looks along the planned way (`a.route`) and signals 30 m before a real junction where the car will turn more than about 35°, until it has come round. A curve in one road is no turn. Of about 370 signals in five places, 289 were followed by a turn that way, 22 by one the other way (two turns close together), the rest by a slighter bend. Buses signal as well; the player's car does not.
+- Steering (`bend`, `follow`, `bends` in `src/life.js`): the front axle follows the middle of the street averaged over 8 m to either side (12 for a bus) and moved over to the lane; the rear axle is drawn after it. So nothing slides, and the rear cuts the corner as on a real car. `a.s` is still the place along the piece of street, `a.back` the pieces behind. Never move a car by pulling `a.x` and `a.y` towards a point. Speed in a bend is at most 2.3 m/s² sideways (1.4 for a bus), with braking before it. Anything that jumps along the way, such as the lane's offset (`a.w`), must be changed gradually, or the car twitches.
+- `onwards` picks the way: never into a dead end (`isDead`), round a hairpin or back within 25 m. Parked cars within 10 m of a junction or inside each other are left out (`room`); the map still holds them.
+- The body of a car is shaped on a grid (`mesh` in `src/cars.js`), with more than one cell of air round it. With less, the coarse far models lose whole sides, as they did until 25 December 2026.
+- Wheels of a fleet turn and steer in the shader (`hub` and `drive` in `wheelMaterial`).
+- Parked cars narrow the street: `free` on each piece of road says, every 2 m, how far left and right one can drive; `berth` picks a car's place in that and `gap` a bike's. A parked car that would leave less than 2.3 m (one-way) or 4.1 m (both ways) is left out when the game starts, 2351 of 2954 stay (`alive.parkedCars`). Cars and buses are seen as circles along their length (`LONG`, `SHORT`), never as one point.
+- A car and a bike that wait for each other: after 2 s the bike slips past. A bike also rides past a standing queue.
+- Bikes steer like the cars (`type: 'bike'` in `bend`, `drive`, `follow`; `outer` is how far from the middle they keep), plan 32 m ahead and slow down for bends. `mounted` in `src/life.js` draws bike and rider as one: lean from speed and bend, wheels turned by the distance ridden, no pedalling while braking. Parking is one arc to the spot. The moving parts are in the shader (`riddenMaterial` and the attribute `part` in `src/props.js`); parked bikes have none. The rider's feet follow the cranks: both come from `a.ph`.
+- On 25 December 2026, 60 s at three places before and after: the rear wheel's sideways slip while turning, worst tenth, 97 to 118°, then 0 to 2°; while parking about 50°, then 2°. About 0.1 ms more per step.
+- On 25 December 2026, 45 s at six places before and after: driving through parked cars 2,100 times, then 15; through moving ones 267, then 89. The price: cars stand still (red lights not counted) 5.5 % of the time instead of 3 %.
+- Nobody may appear at once. Who is put down gets `a.age = 0` and `gone` (1 to 0 in 1.3 s), which `src/fade.js` draws grain by grain for people, cars and wheels. Those who sit or stand fade with the distance.
+- The six real lights at night (`lamps` in main.js) never jump while they shine: fade out, move, fade in.
+- Steering on 25 December 2026, 60 s at eight places before and after: rear wheels sliding sideways 23 to 53° in the worst tenth of the turning time, then about 1°; fastest turning 180 to 226°/s, then about 45; cars overlapping 41 times, then 12; the time per picture was the same.
 - Lamps: OpenStreetMap often marks a lamp as a point on the street's own line. Such a lamp hangs over the street (`strung` in build-data): on a wire between two houses, or from a mast at the kerb (last value of `props.wires`: 1 first end, 2 second end is a mast). A lamp post must never stand in the roadway.
 - `src/life.js`: `pause` (windows, chats), `kerbside` (waiting for cars), `person` (umbrella or not), `stops` (delivery vans; their places are chosen by rule, not known from the real city). `src/birds.js` has the pigeons and gulls.
 - People behind windows are pictures in the shader of `src/rooms.js`; `passer` is the one who walks through.
 - Where patches, vans, birds and chimney pots are is made up by rule. Do not present it as real.
+
+## Buses
+
+- `city.lines` (build-data, "bus lines"): number `l`, destination `to`, `c` 1 for lines out of town, `r` the streets in order, as index + 1 into `city.roads`, negative against the road's direction. So the order of `roads` and the lines must come from the same `npm run data`. 23 lines, 59 stretches, 3.5 KB.
+- They are the official routes as OpenStreetMap has them (`npm run fetch osm-bus`). Routes change, usually at the end of June: fetch and rebuild. Lines 14, 15, 113 and 114 are older entries with gaps, so they are cut into unbroken stretches. Coaches (Flixbus) are left out.
+- Holes in a route are closed with the shortest legal way (`mend` in build-data), if that is hardly longer than the hole.
+- `board` in `src/life.js` puts a bus on a line, and it follows it to its end or the edge of the map. `a.leg` is its place along the line; `a.next` is something else, the car one waits for. At the last stop it takes up another line from there (`relay`). Who has to leave fades out (`a.out`). Streets with `b` and no ordinary kind (Busgaden, the bus station) are for buses only (`p.bus`).
+- The signs are lit from one sheet (`busSigns` in `src/cars.js`), one row for each line and destination. Town buses are yellow, regional ones blue.
+- By rule: how often a line runs (`often`), the look of the buses. They do not stop at bus stops.
 
 ## Traffic lights
 
@@ -201,7 +223,10 @@ Corrected from the photos on Aarhus Ø so far: car parks and the ferry terminal 
 - `src/signals.js` runs the phases (red, red and yellow, green, yellow, as in Denmark) and draws all lamps in three draws. It answers questions: `stop` (cars, bikes), `yield` (turning across people), `crossing` and `walk` (people), `tram`, which also asks for an early green.
 - Vehicles are matched to a stop line by place and heading, not by their route. People ask in `signal()` in `src/life.js` before they step out: at the kerb, or at the edge of the crossing where the ground is level. Only those whose way leads over the crossing ask (`over`); others walk on round the corner. `a.on` is the crossing one is on, `a.red` the one waited for.
 - Cars plan their way 45 m ahead (`a.route`, `ahead45` in `src/life.js`). Who turns left gives way to oncoming cars and to the player (`giveWay`): it compares the two planned paths and stops before the other one's lane. After 30 seconds of waiting one goes anyway. In 90 seconds at each junction this took left-turn collisions from 50 to 15.
-- Where no lights rule, the small street gives way to the larger one (`rank`: tertiary and up, ordinary streets, then living streets and service roads), and equals give way to the right. Give-way signs in the map are not read. If everybody waits, the first in the list goes. In 90 seconds at each of 14 places this took collisions there from 108 to 48, for about 0.1 ms per picture.
+- Where no lights rule, the small street gives way to the larger one (`rank`: tertiary and up, ordinary streets, then living streets and service roads), and equals give way to the right. Give-way signs in the map are not read. In 90 seconds at each of 14 places this took collisions there from 108 to 48, for about 0.1 ms per picture.
+- Two cars whose ways cross settle once who goes first and keep to it (`deals`, `settle` in `src/life.js`). Do not work it out afresh at every step: the answer turns with the cars, and both end up waiting nose to flank. Whoever's nose is already in the crossing goes first. The turn passes on if it is not used for 3 s, or if its owner stands at a red light (`a.halt`, the car at the line itself; `a.red` is also true for the queue behind it).
+- `keepClear` keeps a car out of a junction it could not leave. `a.next` is the car one waits for; a ring of them is found by following it, and one is let through.
+- On 25 December 2026, 90 to 120 s at the worst corner (250, 63), before and after: cars waiting more than 6 s without a red light 25 to 57 % of the time, then 1 to 6 %; longest wait 87 s, then 21 s. Collisions and red lights the same, about 0.03 ms more per step. Runs differ a lot, so take several.
 - To test: run `alive.tick` and `letbane.tick` (`alive.agents.rail`) in a loop with a watcher in the middle of a junction, and count who passes on red. On 25 December 2026: 2 of 1166 cars, 1 of 1043 bikes, 0 of 112 trams. The broad crossing at Europaplads still lets some people over, because the ground beside it is level.
 
 ## The flythrough (Tour, key `O`)
@@ -266,7 +291,7 @@ Start the dev server: `npm run dev`, or `aarhus` (port 5178) from the local `.cl
 - Keep that clock ahead of `performance.now()`; going back gives harmless sound errors ("setTargetAtTime non-finite").
 - `window.PAUSE = 1` stops the world but keeps drawing, for pictures from a camera you place yourself.
 - Frame time: render, then `gl.readPixels`, the median of 50. It varies from day to day with what else the computer does (11 or 17 ms for the same street), so always measure the version before the change in the same sitting. On 25 December 2026: 12 to 17 ms in the old town, window 1400 × 800, resolution 1.5×.
-- Try building without touching `dist`: `npx vite build --outDir <somewhere else>`.
+- Try building without touching `dist`: `npx vite build --outDir <somewhere else>`. Served from the root of a server it needs `BASE=/`, or the page stays empty.
 - Cars and other `reflect()` materials have two strengths in `TIMES`/`GREY` in main.js: `car` for what they mirror, `fill` for the daylight on them. Turn down `car` if they shine too much, never `fill`, or everything in the shade goes black.
 - Wet ground mirrors the light map `uSpill` (shops and lamps), so only walls that are lit shine in it.
 - Under cloud the sun is nearly off in `GREY`: real overcast light has no sharp shadows. Do not turn it up for more contrast.

@@ -1,4 +1,5 @@
 import { flutter } from './wind.js';
+import { FADE } from './fade.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash } from './textures.js';
@@ -10,11 +11,29 @@ export const box = (w, h, d, x, y, z, c, ry = 0, rz = 0) => C(new THREE.BoxGeome
 export const cyl = (r0, r1, h, x, y, z, c, seg = 8) => C(new THREE.CylinderGeometry(r1, r0, h, seg).translate(x, y + h / 2, z), c);
 export const rod = (a, b, r, c, seg = 5) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), l = d.length(); return C(new THREE.CylinderGeometry(r, r, l, seg, 1, true).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate(...A.add(B).multiplyScalar(.5).toArray()), c); };
 export const merge = l => mergeGeometries(l);
-export function bicycle(c = '#2d3a44') { // forward is +x
+// forward is +x. A ridden one has moving parts, told by the attribute part: 1 rear wheel, 2 front wheel, 3 bars and fork, 4 cranks, 0 the rest
+export function bicycle(c = '#2d3a44', ridden = false) {
   const wheel = x => [C(new THREE.TorusGeometry(.325, .02, 4, 16).translate(x, .345, 0), '#17181a'), C(new THREE.CircleGeometry(.31, 12).translate(x, .345, 0), '#8c9194').scale(1, 1, 1)];
   const spokes = x => [0, 1, 2, 3, 4].map(i => rod([x + Math.cos(i * .628) * .32, .345 + Math.sin(i * .628) * .32, 0], [x - Math.cos(i * .628) * .32, .345 - Math.sin(i * .628) * .32, 0], .003, '#9ba0a2', 3));
-  return merge([wheel(-.52)[0], wheel(.54)[0], ...spokes(-.52), ...spokes(.54), rod([-.02, .29, 0], [-.17, .86, 0], .017, c), rod([-.02, .29, 0], [.4, .78, 0], .02, c), rod([-.14, .72, 0], [.38, .86, 0], .015, c), rod([-.02, .29, 0], [-.52, .345, .05], .012, c), rod([-.02, .29, 0], [-.52, .345, -.05], .012, c), rod([-.14, .72, 0], [-.52, .345, .05], .009, c), rod([.36, .98, 0], [.44, .68, 0], .02, c), rod([.44, .7, .05], [.54, .345, .05], .013, c), rod([.44, .7, -.05], [.54, .345, -.05], .013, c), rod([-.17, .86, 0], [-.19, .95, 0], .013, '#999'), box(.25, .05, .15, -.2, .97, 0, '#2a1c14'), rod([.36, .98, 0], [.36, 1.06, 0], .013, '#aaa'), rod([.36, 1.06, -.27], [.36, 1.06, .27], .012, '#aaa'), rod([.36, 1.06, .27], [.24, 1.05, .3], .017, '#1a1a1a'), rod([.36, 1.06, -.27], [.24, 1.05, -.3], .017, '#1a1a1a'), box(.36, .015, .13, -.58, .72, 0, '#333'), box(.3, .2, .34, .6, .92, 0, '#6e5a3e'), box(.03, .05, .04, -.76, .7, 0, '#c22'), box(.05, .02, .1, .1, .29, .1, '#222')]);
+  const back = [wheel(-.52)[0], ...spokes(-.52)], front = [wheel(.54)[0], ...spokes(.54)];
+  const bars = [rod([.36, .98, 0], [.44, .68, 0], .02, c), rod([.44, .7, .05], [.54, .345, .05], .013, c), rod([.44, .7, -.05], [.54, .345, -.05], .013, c), rod([.36, .98, 0], [.36, 1.06, 0], .013, '#aaa'), rod([.36, 1.06, -.27], [.36, 1.06, .27], .012, '#aaa'), rod([.36, 1.06, .27], [.24, 1.05, .3], .017, '#1a1a1a'), rod([.36, 1.06, -.27], [.24, 1.05, -.3], .017, '#1a1a1a'), box(.3, .2, .34, .6, .92, 0, '#6e5a3e')];
+  const frame = [rod([-.02, .29, 0], [-.17, .86, 0], .017, c), rod([-.02, .29, 0], [.4, .78, 0], .02, c), rod([-.14, .72, 0], [.38, .86, 0], .015, c), rod([-.02, .29, 0], [-.52, .345, .05], .012, c), rod([-.02, .29, 0], [-.52, .345, -.05], .012, c), rod([-.14, .72, 0], [-.52, .345, .05], .009, c), rod([-.17, .86, 0], [-.19, .95, 0], .013, '#999'), box(.25, .05, .15, -.2, .97, 0, '#2a1c14'), box(.36, .015, .13, -.58, .72, 0, '#333'), box(.03, .05, .04, -.76, .7, 0, '#c22')];
+  if (!ridden) return merge([...back, ...front, ...frame, ...bars, box(.05, .02, .1, .1, .29, .1, '#222')]);
+  // reflectors between the spokes show that the wheels turn
+  for (const [l, x] of [[back, -.52], [front, .54]]) for (const a of [.9, 4.04]) l.push(box(.07, .03, .016, x + Math.cos(a) * .24, .345 + Math.sin(a) * .24, 0, '#e8a32a', 0, a + Math.PI / 2));
+  const cranks = [-1, 1].flatMap(z => [rod([-.02, .29, z * .06], [-.02 - z * .165, .29, z * .06], .011, '#8a8f92'), rod([-.02 - z * .165, .29, z * .06], [-.02 - z * .165, .29, z * .15], .02, '#222')]).concat(C(new THREE.CylinderGeometry(.09, .09, .006, 14).rotateX(Math.PI / 2).translate(-.02, .29, .05), '#6b7073'));
+  return merge([frame, back, front, bars, cranks].flatMap((l, k) => l.map(g => { g.setAttribute('part', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(k), 1)); return g; })));
 }
+// for bikes with somebody on them. ride = angle of the bars, how far the wheels have turned, the cranks, how much is still missing of who has just come
+export const riddenMaterial = () => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7 }); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+attribute float part; attribute vec4 ride; varying float vGone;
+vec3 rolled(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(c * p.x + s * p.y, c * p.y - s * p.x, p.z); }
+vec3 steered(vec3 p) { const vec3 u = vec3(-.2577, .9662, 0.); float c = cos(ride.x); return p * c + cross(u, p) * sin(ride.x) + u * dot(u, p) * (1. - c); }
+vec3 moving(vec3 p, float at) { const vec3 HEAD = vec3(.36, .98, 0.);
+  if (part > 3.5) { vec3 h = vec3(-.02, .29, 0.) * at; return h + rolled(p - h, ride.z); }
+  if (part > .5 && part < 2.5) { vec3 h = vec3(part < 1.5 ? -.52 : .54, .345, 0.) * at; p = h + rolled(p - h, ride.y); }
+  return part > 1.5 ? HEAD * at + steered(p - HEAD * at) : p; }`).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = moving(objectNormal, 0.);').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = moving(transformed, 1.); vGone = ride.w;');
+  s.fragmentShader = 'varying float vGone;\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${FADE('vGone')}`); }; m.customProgramCacheKey = () => 'ridden'; return m; };
 export function props(city, night) {
   const group = new THREE.Group(), solid = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7 }), glow = new THREE.MeshStandardMaterial({ color: 0xfff1d6, emissive: 0xffc987, emissiveIntensity: 0 }), P = city.props, block = []; // block = things a car can hit
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3(), tint = new THREE.Color();
@@ -77,5 +96,5 @@ export function props(city, night) {
   // manhole covers
   const lid = canvas(128, 128, g => { g.fillStyle = '#4a4b4b'; g.beginPath(); g.arc(64, 64, 63, 0, 7); g.fill(); g.strokeStyle = '#2d2e2f'; g.lineWidth = 3; for (const r of [58, 44, 28, 12]) { g.beginPath(); g.arc(64, 64, r, 0, 7); g.stroke(); } for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; g.beginPath(); g.moveTo(64 + Math.cos(a) * 14, 64 + Math.sin(a) * 14); g.lineTo(64 + Math.cos(a) * 57, 64 + Math.sin(a) * 57); g.stroke(); } }); for (const k of [0, 1]) put(new THREE.PlaneGeometry(.72, .72).rotateX(-Math.PI / 2), pic(lid, { roughness: .6, polygonOffset: true, polygonOffsetFactor: -2 }), P.covers.filter(c => c[2] === k).map((c, i) => [c[0], c[1], i]), { y: k ? KERB + .012 : .014, shadow: false });
   for (const b of [...P.signals, ...P.men]) block.push([b[0], b[1], .15]); // traffic lights: signals.js
-  return { group, block, bike, solid, put, tick(t, cam) { for (const [m, s, far, geo, lite] of seen) { const d = Math.hypot(s.center.x - cam.position.x, s.center.z - cam.position.z) - s.radius; m.visible = d < far; if (lite) m.geometry = d > 60 ? lite : geo; } uTime.value = t; glow.emissiveIntensity = night.value * 5; adM.emissiveIntensity = night.value * .9; }, lights: hang.map(h => [...h, 5.7]).concat(P.lamps.map(l => [l[0], l[1], 5.2])).concat(P.lanterns.map(([x, y, a, d]) => [x + 1.1 * Math.cos(a), y + 1.1 * Math.sin(a), 2.7 - d, .55])).map(([x, y, h, k = 1]) => [x, y, h + lift(x, y), k]) };
+  return { group, block, solid, put, tick(t, cam) { for (const [m, s, far, geo, lite] of seen) { const d = Math.hypot(s.center.x - cam.position.x, s.center.z - cam.position.z) - s.radius; m.visible = d < far; if (lite) m.geometry = d > 60 ? lite : geo; } uTime.value = t; glow.emissiveIntensity = night.value * 5; adM.emissiveIntensity = night.value * .9; }, lights: hang.map(h => [...h, 5.7]).concat(P.lamps.map(l => [l[0], l[1], 5.2])).concat(P.lanterns.map(([x, y, a, d]) => [x + 1.1 * Math.cos(a), y + 1.1 * Math.sin(a), 2.7 - d, .55])).map(([x, y, h, k = 1]) => [x, y, h + lift(x, y), k]) };
 }

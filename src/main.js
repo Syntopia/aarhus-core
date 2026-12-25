@@ -140,7 +140,7 @@ async function start() {
   tex.fill(await needs(team.surfaces)); setGoods(await needs(team.goods)); for (const t of [tex.surf, tex.norm, lib.colour, lib.mask, letters.tex, rooms.uGoods.value]) renderer.initTexture(t); await stage('Mixing the paint', .78); toCard(scene);
   { const p = START; camera.position.set(p.x, 3 + lift(p.x, p.y), -p.y); camera.lookAt(p.x + Math.cos(p.h) * 9, 1 + lift(p.x, p.y), -p.y - Math.sin(p.h) * 9); lightAll(scene); await post.compile(scene, camera); post.render(scene, camera); }
 
-  await stage('Waking people up', .88); const alive = life(city, world, carsFrom(await needs(team.cars)), things.bike, things.solid, night); scene.add(alive.group); alive.agents.rail = letbane; { const l = alive.agents.lights = signals(city, night, things.put, things.solid); scene.add(l.group); } const splash = wetRoad(alive.types, night); scene.add(splash.group); mirrorCars();
+  await stage('Waking people up', .88); const alive = life(city, world, carsFrom(await needs(team.cars)), things.solid, night); scene.add(alive.group); alive.agents.rail = letbane; { const l = alive.agents.lights = signals(city, night, things.put, things.solid); scene.add(l.group); } const splash = wetRoad(alive.types, night); scene.add(splash.group); mirrorCars();
   const hits = new Map(); for (const b of world.block) { const q = Math.floor(b[0] / 6) + ',' + Math.floor(b[1] / 6); hits.has(q) || hits.set(q, []); hits.get(q).push(b); }
 
   // ---------- the car ----------
@@ -225,7 +225,12 @@ async function start() {
   let reach = 85; function shade(p, up) { const q = up > 100 ? 340 : up > 30 ? 170 : 85, D = 200 + (q - 85) * 1.3, sc = sun.shadow.camera; if (q !== reach) { reach = q; Object.assign(sc, { left: -q, right: q, top: q, bottom: -q, far: 2 * D + 20 }); sc.updateProjectionMatrix(); sun.shadow.normalBias = .06 * q / 85; }
     const tx = 2 * q / S.shadowSize * 8, on = q / 2 + Math.min(120, up * .5), fx = Math.round((p.x + Math.cos(p.h) * on) / tx) * tx, fy = Math.round(-(p.y + Math.sin(p.h) * on) / tx) * tx; const fh = Math.round(lift(fx, -fy)); sun.target.position.set(fx, fh, fy); sun.position.set(fx, fh, fy).addScaledVector(dir, D); }
   // lamps nearest the car or the walker give real light at night
-  let lampT = 0; function lamps(dt) { if ((lampT -= dt) > 0) return; lampT = .4; if (!night.value) { spots.forEach(s => s.intensity = 0); return; } const me = who(), fx = me.x + Math.cos(me.h) * 10, fy = me.y + Math.sin(me.h) * 10; const l = things.lights.map(p => [Math.hypot(p[0] - fx, p[1] - fy), p]).sort((a, b) => a[0] - b[0]); spots.forEach((s, i) => { const p = l[i][1]; s.position.set(p[0], p[2], -p[1]); s.intensity = 18 * night.value * (p[3] ?? 1); }); }
+  // Six real lights stand in for the nearest lamps. A light never jumps while it shines: it fades out, moves, and fades in again
+  const RANGE = 48, at = spots.map(() => null), glowing = spots.map(() => 0); let lampT = 0, lampsHere = []; function lamps(dt) {
+    if (!night.value) { spots.forEach((s, i) => { s.intensity = glowing[i] = 0; at[i] = null; }); return; } const me = who(), fwd = Math.min(24, 10 + Math.abs(me.v || 0) * .6), fx = me.x + Math.cos(me.h) * fwd, fy = me.y + Math.sin(me.h) * fwd, away = p => Math.hypot(p[0] - fx, p[1] - fy);
+    if ((lampT -= dt) <= 0) { lampT = .25; lampsHere = []; for (const p of things.lights) { const d = away(p); if (d < RANGE) lampsHere.push([d, p]); } lampsHere.sort((a, b) => a[0] - b[0]); lampsHere.length = Math.min(lampsHere.length, 6); lampsHere = lampsHere.map(l => l[1]); }
+    spots.forEach((s, i) => { let p = at[i]; if (p && glowing[i] < .02 && !lampsHere.includes(p)) p = at[i] = null; if (!p) { p = at[i] = lampsHere.find(q => !at.includes(q)) || null; if (p) s.position.set(p[0], p[2], -p[1]); glowing[i] = 0; } if (!p) { s.intensity = 0; return; }
+      const to = lampsHere.includes(p) ? Math.max(0, Math.min(1, (RANGE - away(p)) / 16)) : 0; glowing[i] += (to - glowing[i]) * (1 - Math.exp(-dt * (to ? 2.6 : 5))); s.intensity = 18 * glowing[i] * night.value * (p[3] ?? 1); }); }
 
   // ---------- map and street name ----------
   let hudT = 0; function hud(dt) { const me = who(); $('#speed b').textContent = Math.round(mode === 'fly' ? me.z - world.height(me.x, me.y) : Math.abs(me.v) * 3.6); heard(); if ((hudT -= dt) > 0) return; hudT = .08; list.corner(me); const n = nearest(me.x, me.y); $('#street').textContent = n[0] < (mode === 'fly' ? 40 : 16) ? n[1].n : ''; }

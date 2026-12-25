@@ -2,6 +2,7 @@
 // and turned into a mesh; windows, lamps, shut lines and plates are drawn on a sheet and projected from four sides.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { FADE } from './fade.js';
 
 // x forward, y up, z right. ws/rw: windscreen and rear window as [x at base, x at roof]; f/b: axle positions
 const T = {
@@ -51,7 +52,7 @@ function solid(t) {
 }
 // surface nets, then every vertex is pulled exactly onto the surface and takes its true normal
 function mesh(t, f, c) {
-  const x0 = -t.L / 2 - .12, y0 = .12, z0 = -t.W / 2 - .13, nx = Math.ceil((t.L + .24) / c) + 1, ny = Math.ceil((t.H - y0 + .1) / c) + 1, nz = Math.ceil((t.W + .26) / c) + 1;
+  const pad = Math.max(.13, c * 1.1), x0 = -t.L / 2 - pad, y0 = Math.min(.12, .28 - pad), z0 = -t.W / 2 - pad, nx = Math.ceil((t.L + 2 * pad) / c) + 2, ny = Math.ceil((t.H - y0 + pad) / c) + 2, nz = Math.ceil((t.W + 2 * pad) / c) + 2; // more than one cell of air all round, or the coarse models lose whole sides
   const V = new Float32Array(nx * ny * nz), id = new Int32Array(nx * ny * nz).fill(-1), P = [], at = (i, j, k) => (i * ny + j) * nz + k;
   for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++) V[at(i, j, k)] = f(x0 + i * c, y0 + j * c, z0 + k * c);
   const E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]], v = new Array(8);
@@ -163,7 +164,7 @@ function sheet(t, px) {
       both(box(-6.2, 0, 12.4, .42), '#1b1d1f', TRIM); const y0 = 1.12, y1 = 2.55; both(box(-5.75, y0, 11.55, y1 - y0, .08), '#0b0d0e', SHINY); const D = doors ? [4.25, .15, -4.1] : [];
       for (let x = -5.65; x < 5.6; x += 1.42) { both(box(x, y0 + .05, 1.36, y1 - y0 - .1, .05), '#0b1013', GLASS); for (const s of [.25, .85]) both(box(x + s, y0, .3, .42, .08), '#20262b', GLASS); stroke(path([[x + .02, y1 - .38], [x + 1.34, y1 - .38]]), '#15191b', .02, GLASS); }
       for (const x of D) { both(box(x - .03, .36, 1.36, 2.2, .04), '#0d0f10', TRIM); for (const o of [0, .66]) both(box(x + .03 + o, .46, .58, 2.0, .05), '#10161a', GLASS); stroke(path([[x + .6, .8], [x + .6, 1.7]]), '#e0b32a', .03, TRIM); stroke(path([[x + .72, .8], [x + .72, 1.7]]), '#e0b32a', .03, TRIM); }
-      for (const x of [-4.9, -1.2, 1.9]) gap([[x, .42], [x, 1.1]]); text('AARHUS BYBUS', -1.2 + (doors ? 3.7 : 0) * 0, .82, .3, '#2a2c2e', TRIM); both(box(3.6, 2.68, 1.5, .22, .03), '#0a0a08', SHINY); text('4A  Nørreport', 4.35, 2.785, .17, '#ffb02e', LAMP); for (let x = -5.6; x < 5.8; x += 1.9) both(box(x, .47, .07, .035, .01), '#d98a2b', SHINY); };
+      for (const x of [-4.9, -1.2, 1.9]) gap([[x, .42], [x, 1.1]]); text('MIDTTRAFIK', -1.2 + (doors ? 3.7 : 0) * 0, .82, .3, '#2a2c2e', TRIM); both(box(3.6, 2.68, 1.5, .22, .03), '#0a0a08', SHINY); text('4A  Nørreport', 4.35, 2.785, .17, '#ffb02e', LAMP); for (let x = -5.6; x < 5.8; x += 1.9) both(box(x, .47, .07, .035, .01), '#d98a2b', SHINY); };
     right(flank(1)); left(flank(0));
     front(() => { both(box(-1.5, 0, 3, .4), '#1b1d1f', TRIM); both(poly([[-1.2, 1.05], [-1.14, 2.62], [1.14, 2.62], [1.2, 1.05]], .12), '#0a0c0d', SHINY); clip(poly([[-1.14, 1.12], [-1.09, 2.56], [1.09, 2.56], [1.14, 1.12]], .1), () => { both(box(-2, 0, 4, 4), '#0c1215', GLASS); both(box(.25, 1.1, .56, .75, .12), '#1d2327', GLASS); both(box(.4, 1.85, .27, .26, .12), '#241f1c', GLASS); both(box(-2, 1, 4, .3), '#121517', GLASS); }); both(box(-.92, 2.64, 1.84, .26, .04), '#0a0a08', SHINY); text('4A  Nørreport', 0, 2.765, .21, '#ffb02e', LAMP); for (const s of [-1, 1]) { stroke(path([[s * .05, 1.13], [s * .85, 1.2]]), '#050606', .025, TRIM); const l = poly([[s * .72, .66], [s * .74, .86], [s * 1.35, .92], [s * 1.35, .64]], .04); both(l, '#1b2024', GLASS); for (const x of [.84, 1.0]) both(g => { g.beginPath(); g.arc(s * x, .77, .06, 0, 7); }, '#d7dfe4', LAMP); stroke(path([[s * .75, .85], [s * 1.3, .9]]), '#f6faff', .025, LAMP); } plate(.52); });
     rear(() => { both(box(-1.5, 0, 3, .45), '#1b1d1f', TRIM); both(box(-.95, 1.75, 1.9, .85, .08), '#0b0f12', GLASS); both(box(-.9, .75, 1.8, .7, .04), '#16181a', TRIM); for (let i = 0; i < 9; i++) stroke(path([[-.86, .81 + i * .073], [.86, .81 + i * .073]]), '#2b2f31', .02, TRIM); both(box(-.3, 2.66, .6, .2, .03), '#0a0a08', SHINY); text('4A', 0, 2.755, .18, '#ffb02e', LAMP); for (const s of [-1, 1]) { const x = s > 0 ? 1.03 : -1.17; both(box(x, 1.2, .14, .3, .03), '#d3161c', LAMP); both(box(x, 1.03, .14, .15, .03), '#d97a1e', GLASS); both(box(x, .86, .14, .15, .03), '#e6e3da', GLASS); } plate(.58); });
@@ -186,24 +187,36 @@ function soften(m) {
   m.customProgramCacheKey = () => key + 'fill'; m.needsUpdate = true;
 }
 export function setCarEnv(tex, intensity, fill = intensity) { for (const m of made) { soften(m); m.userData.fill.value = fill * (m.userData.k ?? 1); m.envMap = tex; m.envMapIntensity = intensity * (m.userData.k ?? 1); m.needsUpdate ||= !m.userData.had; m.userData.had = 1; } }
+// what the buses say: one row of lamps for each line and destination, and the number alone at the right for the back
+const SIGNS = { value: null }, ROWS = { value: 1 };
+export function busSigns(lines) {
+  const n = Math.max(1, lines.length), H = 40, c = document.createElement('canvas'); c.width = 640; c.height = n * H; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 640, n * H); g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.font = '600 32px "Avenir Next",Arial,sans-serif';
+  lines.forEach((l, i) => { const y = (i + .54) * H; g.textAlign = 'left'; g.fillText(l.l, 12, y); const w = g.measureText(l.l).width; g.textAlign = 'center'; g.fillText(l.to, (w + 24 + 440) / 2, y, 416 - w); g.fillText(l.l, 544, y); });
+  const t = new THREE.CanvasTexture(c); t.format = THREE.RedFormat; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; SIGNS.value = t; ROWS.value = n;
+}
 export function bodyMaterial(t, art, night, { lit = 1 } = {}) {
-  const u = { sheetC: { value: art.color }, sheetM: { value: art.mask }, span: { value: art.size }, night, lit: { value: lit }, brake: { value: 0 }, axles: { value: new THREE.Vector4(t.f, t.b, t.r, t.r + .062) }, inner: { value: t.W / 2 - (t.bus ? .6 : .42) } };
+  const u = { sheetC: { value: art.color }, sheetM: { value: art.mask }, span: { value: art.size }, night, signs: SIGNS, rows: ROWS, lit: { value: lit }, brake: { value: 0 }, axles: { value: new THREE.Vector4(t.f, t.b, t.r, t.r + .062) }, inner: { value: t.W / 2 - (t.bus ? .6 : .42) } };
   const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .5, metalness: 0, specularIntensity: .35, clearcoat: 1, clearcoatRoughness: .03, side: THREE.DoubleSide }); made.push(m); m.userData.u = u;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float kind; varying vec3 vP, vO; varying float vK, vStop, vTurn;').replace('#include <color_vertex>', '#include <color_vertex>\nvStop = 0.; vTurn = 0.;\n#ifdef USE_INSTANCING_COLOR\nvec3 kTold = step(4., instanceColor.rgb); vStop = kTold.r; vTurn = kTold.b - kTold.g; vColor.rgb -= 8. * kTold;\n#endif').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vO = normal; vK = kind;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float kind; attribute vec2 extra; varying vec2 vExtra; varying vec3 vP, vO; varying float vK, vStop, vTurn;').replace('#include <color_vertex>', '#include <color_vertex>\nvStop = 0.; vTurn = 0.;\n#ifdef USE_INSTANCING_COLOR\nvec3 kTold = step(4., instanceColor.rgb); vStop = kTold.r; vTurn = kTold.b - kTold.g; vColor.rgb -= 8. * kTold;\n#endif').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vO = normal; vK = kind; vExtra = extra;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vP, vO; varying float vK, vStop, vTurn; uniform sampler2D sheetC, sheetM; uniform vec4 span, axles; uniform float night, lit, brake, inner;
+varying vec2 vExtra; varying vec3 vP, vO; varying float vK, vStop, vTurn; uniform sampler2D sheetC, sheetM, signs; uniform float rows; uniform vec4 span, axles; uniform float night, lit, brake, inner;
 vec3 kMask; vec3 kCol;`).replace('#include <color_fragment>', `#include <color_fragment>
+${FADE('vExtra.x')}
 { vec3 n = normalize(vO); vec2 q; vec2 tot = vec2(span.x + span.z, 3. * span.y);
   if (vK < .5 && abs(vP.z) > inner) for (int i = 0; i < 2; i++) { vec2 d = vP.xy - vec2(i == 0 ? axles.x : axles.y, axles.z); if (length(d) < axles.w || (abs(d.x) < axles.w && d.y < 0.)) discard; }
   if (abs(n.z) > .62) q = n.z > 0. ? vec2(vP.x + span.x * .5, span.y - vP.y) : vec2(span.x * .5 - vP.x, 2. * span.y - vP.y);
   else if (abs(n.x) > .3) q = n.x > 0. ? vec2(span.x + span.z * .5 - vP.z, span.y - vP.y) : vec2(span.x + span.z * .5 + vP.z, 2. * span.y - vP.y);
   else q = vec2(vP.x + span.x * .5, 2. * span.y + span.y - vP.z - span.y * .0);
   vec2 uv = vec2(q.x / tot.x, 1. - q.y / tot.y); vec2 gx = dFdx(vP.xy + vP.zz) / tot, gy = dFdy(vP.xy + vP.zz) / tot;
-  if (abs(n.z) <= .62 && abs(n.x) <= .3) uv.y = 1. - (2. * span.y + mod(span.y - vP.z, span.y)) / tot.y;
+  if (abs(n.z) <= .62 && abs(n.x) <= .3) uv.y = 1. - (3. * span.y - abs(vP.z)) / tot.y; // the sheet holds one half of the roof, the other is its mirror image
   kCol = textureGrad(sheetC, uv, gx, gy).rgb; kMask = textureGrad(sheetM, uv, gx, gy).rgb;
   if (vK > .5) { kCol = vK > 2.5 ? vec3(.5) : vec3(.012); kMask = vK < 1.5 ? vec3(1., 0., 0.) : vK > 2.5 ? vec3(0., 1., 0.) : vec3(0.); }
+  ${t.bus ? `if (vK < .5 && vP.y > 2.62) { // the lit signs: line and destination in front and on the sides, the line alone behind. x runs from 0 to 1 as one reads
+    vec3 r = n.x > .3 && vP.x > 5. ? vec3((.9 - vP.z) / 1.8, (vP.y - 2.645) / .25, 0.) : n.x < -.3 && vP.x < -5. ? vec3((vP.z + .3) / .6, (vP.y - 2.665) / .19, 1.) : abs(n.z) > .62 && abs(vP.x - 4.35) < .75 ? vec3(n.z > 0. ? (vP.x - 3.6) / 1.5 : (5.1 - vP.x) / 1.5, (vP.y - 2.685) / .21, 0.) : vec3(-1.);
+    vec2 w = r.z > .5 ? vec2(448. + 192. * r.x, 1.) : vec2(448. * r.x, 1.); float on = textureGrad(signs, vec2(w.x / 640., 1. - (vExtra.y - clamp(r.y, .03, .97)) / rows), dFdx(vec2(vP.x + vP.z, 0.)) * .5, dFdy(vec2(0., vP.y)) * 4. / rows).r;
+    if (r.x > 0. && r.x < 1. && r.y > 0. && r.y < 1.) { kCol = mix(vec3(.004), vec3(1., .5, .06), vExtra.y > .5 ? on : 0.); kMask = vec3(0., .5, 1.); } }` : ''}
   if (!gl_FrontFacing) { kCol = vec3(.006); kMask = vec3(0.); }
   float shade = vK > 1.5 ? 1. : mix(.5, 1., smoothstep(.16, .62, vP.y));
   diffuseColor.rgb = mix(kCol, diffuseColor.rgb, kMask.r) * shade; if (vK < .5) { float g = fract(sin(dot(floor(vP.xy * 38.), vec2(12.9, 78.2))) * 43758.5); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.09, .08, .065), smoothstep(.8, .22, vP.y + .16 * sin(vP.x * 5.) * sin(vP.x * 2.3 + 1.)) * (.42 + .22 * g)); } } // road dirt`)
@@ -213,7 +226,7 @@ vec3 kMask; vec3 kCol;`).replace('#include <color_fragment>', `#include <color_f
 { float side = vP.z * vTurn, there = step(.5, abs(vTurn)) * step(inner + .16, side), rep = step(.62, abs(normalize(vO).z)) * step(abs(vP.x - axles.x + .6), .08) * step(abs(vP.y - .74), .028) * step(vK, .5); float on = there * max(step(.3, kMask.b) * (1. - kMask.r), rep); totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(1., .22, .0) * mix(2.4, 3.2, night), on); diffuseColor.rgb *= 1. - on; } // blinkers: the outer end of the lamps, and a small one behind the front wheel`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat *= max(kMask.r, kMask.g); material.clearcoatRoughness = mix(.02, .03, kMask.r);');
   };
-  m.customProgramCacheKey = () => 'car6'; return m;
+  m.customProgramCacheKey = () => 'car8' + (t.bus ? 'bus' : ''); return m;
 }
 
 // ---------- wheels ----------
@@ -244,7 +257,15 @@ export function carsFrom(all) {
   for (const n in all) { const { size, color, mask, geo, ...rest } = all[n], [near, far, dot, w0, w1, w2, wheel] = geo.map(shape), sheet = (p, srgb) => { const t = dressSheet(new THREE.Texture(p), srgb); t.flipY = false; t.needsUpdate = true; return t; }; out[n] = { ...rest, near, far, dot, wheels: [w0, w1, w2], wheel, art: { color: sheet(color, 1), mask: sheet(mask), size: new THREE.Vector4(...size) } }; }
   return out;
 }
-export const wheelMaterial = () => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: .3, color: 0xb0b0b0 }); m.userData.k = .8; made.push(m); return m; };
+export const wheelMaterial = () => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: .3, color: 0xb0b0b0 }); m.userData.k = .8; made.push(m);
+  // a fleet's wheels are one mesh: each turns about its own hub, the front ones steer as well. drive = angle of the front wheels, how far they have rolled
+  m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+#ifdef USE_INSTANCING
+attribute vec3 hub, drive; varying float vGone;
+vec3 onHub(vec3 p) { float c = cos(drive.y), s = sin(drive.y); p.xy = vec2(c * p.x + s * p.y, c * p.y - s * p.x); if (hub.x > 0.) { c = cos(drive.x); s = sin(drive.x); p.xz = vec2(c * p.x + s * p.z, c * p.z - s * p.x); } return p; }
+#endif`).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n#ifdef USE_INSTANCING\nobjectNormal = onHub(objectNormal);\n#endif').replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\ntransformed = hub + onHub(transformed - hub); vGone = drive.z;\n#endif');
+    s.fragmentShader = '#ifdef USE_INSTANCING\nvarying float vGone;\n#endif\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n#ifdef USE_INSTANCING\n${FADE('vGone')}\n#endif`); };
+  m.customProgramCacheKey = () => 'wheel3'; return m; };
 export const COLOURS = ['#dfe0dd', '#e9e9e6', '#14171a', '#1a1d20', '#8b9093', '#a9adaf', '#4a5054', '#5b6266', '#7d1517', '#1c3557', '#23435c', '#2f3d34', '#8e8471', '#a33a1e'];
 
 // what the paint mirrors: a ring of house fronts and paving under the real sky

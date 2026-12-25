@@ -51,6 +51,7 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/tram.js` | Letbanen: tracks, wires, platforms, shelters and moving trams |
 | `src/magasin.js` | Magasin: facade, clock (real time), signs, poster, flags |
 | `src/life.js`, `src/people.js`, `src/cars.js` | traffic, cyclists, pedestrians who stop, chat and carry umbrellas, delivery vans |
+| `src/fade.js` | How people and cars fade in |
 | `src/weather.js` | Weather and wear, all generated: grey sky, rain, wet ground that mirrors the houses, puddles, dirt, curtains, fallen leaves. The clear sky with its clouds is here too. **V** switches overcast, rain, clear, and clear with wet roads |
 | `src/look.js` | The finished picture: ambient occlusion, bloom, tone mapping and grading, drawn on top of the scene in high dynamic range |
 | `src/taa.js` | Temporal anti-aliasing: blends each picture with the ones before it, following the camera and everything that moves |
