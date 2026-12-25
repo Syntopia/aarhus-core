@@ -1,0 +1,72 @@
+# What each file does
+
+How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
+
+| File | Job |
+|---|---|
+| `scripts/build-data.mjs` | turns map data into game data |
+| `scripts/heights.mjs` | measures eaves, ridge and roof type from the 3D model |
+| `scripts/facades.json` | facades identified in street photos, by OSM id |
+| `src/textures.js` | brick, plaster, tiles, setts, paving (generated) |
+| `src/parts.js` | Aarhus parts library: windows, doors, gates, shopfronts |
+| `src/buildings.js` | chooses each building's style and assembles it |
+| `src/ground.js`, `src/props.js` | streets, river, trees, bikes, lamps, cafés |
+| `src/river.js` | river terraces and Frederiks Bro at Magasin |
+| `src/landmarks.js`, `src/kit.js`, `src/art.js` | Aarhus Teater, the cathedral's west front, Store Torv's houses; facade toolkit; painted details |
+| `src/quarter.js`, `src/workshop.js` | Volden, Graven, Drudenfuss, the square on Badstuegade, riverside cafés, bunting, shop signs; shared facade tools |
+| `src/busgade.js`, `src/tunnels.js` | Emil Vetts Passage, Telefontorvet and Busgaden: the covered street under the brick house and the lanes under Busgadehuset. The plans in `tunnels.js` also open the houses in the map data |
+| `src/passages.js` | Every other gateway and foot passage through a house, from OpenStreetMap's `tunnel=building_passage`. `scripts/build-data.mjs` picks the ways and opens the houses, `src/buildings.js` cuts the walls, this file builds the inside |
+| `src/water.js` | River and harbour water: waves, mirrored houses and sky, mud, leaves, rain rings, light from shops at night |
+| `src/passage.js` | The grey house by Åboulevarden you can drive under, and Magasin's glass front beside it |
+| `src/levels.js` | The two street levels at Sankt Clemens Bro: deck outline, ramps, which level a car or walker is on. Shared by the map builder and the game |
+| `src/clemens.js` | Sankt Clemens Bro and Torv: wooden deck, railings, stairs, and the houses around it |
+| `src/dokk-plan.js` | Dokk1's outlines: terrace, steps, rooms and pillars beneath, and the two squares with concrete slabs. Shared by the map builder and the game |
+| `src/dokk1.js` | Dokk1: folded metal storey, glass hall, terrace, steps, playground figures, and the open street level beneath |
+| `src/aros.js` | ARoS: brick blocks, glass gap with the white hall, louvres, roof and rainbow ring, forecourt and ramps, and the Dome; the rise they stand on is `HILL` in `src/levels.js` |
+| `src/oe.js` | Aarhus Ø: Lighthouse and its two wings, Isbjerget, AARhus, the bathing huts, Salling Tårnet, wooden decks and the boulder shore. Outlines and storeys from OpenStreetMap (`data/osm-oe.json`, fetched by `scripts/fetch-osm.sh`), shapes after photos. The harbour part of the map is the `NORTH` outline in `scripts/build-data.mjs` |
+| `src/tour.js` | The flythrough: route, camera, chapters and changing sky |
+| `src/foot.js` | Walking and flying: looking round, collisions with houses, parked and moving cars |
+| `src/watch.js` | Records frame times, events and errors; the frame graph (key F, then click the counter) |
+| `src/report.js` | The bug report (key B or Report): text, marks on the picture and reference pictures, saved as a zip |
+| `src/signals.js` | Traffic lights: phases, lamps, and the answers cars, bikes, trams and people get |
+| `src/plates.js` | Low street signs on two legs; the plates on the walls are in `src/buildings.js` |
+| `src/places.js` | The special places, markers on the map (the first nine also have a number key) |
+| `src/map.js` | The map: small in the corner; large, zoomable and clickable with a click on it or key P |
+| `src/boats.js` | The marina, and the pontoons in Bassin 7: jetties where the photo shows them, boats by rule, rocking when near |
+| `src/terraces.js` | Roof terraces on Aarhus Ø: floors, dividing walls, plants and furniture |
+| `scripts/sunk.mjs` | Terraces sunk into the roofs of four houses on Aarhus Ø: outlines and depths |
+| `src/roofkinds.js` | Which flat roofs on Aarhus Ø are planted or carry solar panels |
+| `src/musikhus.js` | Musikhuset: glass foyer with its interior, halls and roofs, banners, and the square with the two pools (`FORUM` and `POOLS` in `src/levels.js`) |
+| `scripts/pack.mjs`, `src/unpack.js` | Packs the map and the people small for the browser (originals stay in `data/`), and opens them again in the game |
+| `src/raadhus.js` | Aarhus Rådhus: marble blocks, vaulted south wing, clock tower (shows the real time), fountains and the south square |
+| `src/tram.js` | Letbanen: tracks, wires, platforms, shelters and moving trams |
+| `src/magasin.js` | Magasin: facade, clock (real time), signs, poster, flags |
+| `src/life.js`, `src/people.js`, `src/cars.js` | traffic, cyclists, pedestrians who stop, chat and carry umbrellas, delivery vans |
+| `src/weather.js` | Weather and wear, all generated: grey sky, rain, wet ground that mirrors the houses, puddles, dirt, curtains, fallen leaves. The clear sky with its clouds is here too. **V** switches overcast, rain, clear, and clear with wet roads |
+| `src/look.js` | The finished picture: ambient occlusion, bloom, tone mapping and grading, drawn on top of the scene in high dynamic range |
+| `src/taa.js` | Temporal anti-aliasing: blends each picture with the ones before it, following the camera and everything that moves |
+| `src/panel.js` | Graphics panel. **G** opens it; settings are remembered in the browser |
+| `src/crew.js`, `src/build.js` | Loading: workers that build surfaces, ground, houses, cars and people at the same time, the houses nearest the start first |
+| `src/light.js` | Light that knows the city: at the start the graphics card works out how much sky every spot sees and what colour the walls around throw back. Also the light that shops and lamps spill on the street at night |
+| `src/camera.js` | The hand behind the camera: unsteady hand, swing and lean in turns, dolly zoom when speeding up and braking (off by default, slider in the panel) |
+| `src/sound.js` | All sound, made in code: engine, tyres per kind of paving, rain, café murmur, traffic, tram and bell, cathedral. Starts at the first key or click. **M** turns it off |
+| `src/trees.js` | Street trees: five kinds, leaves in clumps at real size, light coming through |
+| `src/rooms.js` | Behind the glass: rooms with depth worked out per pixel, goods and people from the picture atlas placed by chance, and glass that mirrors the street |
+| `public/goods/` | The atlas: 8 x 8 pictures of 512 px (`goods.webp`) and their outlines (`goods-mask.webp`, white = solid). Swap a cell to change what shops show; widths in metres are in `SIZES` in `src/rooms.js` |
+| `scripts/bake-goods.js` | Development only: models the goods in 3D, lights them and renders the atlas. Mannequins and guests are Rocketbox people; `bake([48, 49])` renders just those cells again and keeps the rest |
+| `src/roofs.js` | Skylights, solar panels, vaults, walkways and glazed courts on the large roofs, measured on an aerial photo |
+| `scripts/roofs.json` | Roof type of each house (tile, copper, or a grey tone), read from the aerial photo |
+| `scripts/compare.js` | Development only: shows the game from above beside the aerial photo in `data/orto`. The photo is reference and is never part of the game or its build |
+| `scripts/fetch-orto.py` | Development only: downloads missing aerial photo tiles; needs a personal Datafordeler key in `.env.local` |
+| `scripts/read-photo.js`, `scripts/crowns.json`, `courts.json`, `shrubs.json` | Development only: reads roof colours, tree crowns, courtyard paving and garden shrubs from the photo; the answers are used by `npm run data` |
+| `scripts/roof-kinds.js` | Development only: first guess at roof kinds from the photo |
+| `src/gamleby.js`, `src/west.js` | Den Gamle By: a table of its houses and how half timber is drawn; and the greenhouses, mill, pavilion, old cars, flags, hedges and walls |
+| `scripts/look.js` | Development only: pictures from chosen places, side by side |
+| `src/uni.js`, `scripts/terrain.mjs` | The university: Aula, grass theatre, Bogtårnet, Søauditorierne, lakes; and the hills under Øgaderne and the park |
+| `src/wind.js` | One shared wind with gusts: trees, flags, awnings, water, rain and loose leaves |
+| `src/spill.js` | The light of shops and lamps on the ground at night, drawn once by a worker |
+| `src/skyline.js` | Small things on the roofs: chimney pots, aerials, vents, roof windows, chimney smoke |
+| `src/repairs.js` | Patches, trenches, sunken setts, skid marks and holes, which the car also feels |
+| `src/wet.js` | Spray behind cars, and lamps smeared across wet asphalt |
+| `src/birds.js` | Pigeons and gulls that fly up when somebody comes close |
+| `src/main.js` | light, driving, camera, HUD |

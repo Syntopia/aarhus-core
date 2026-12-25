@@ -1,0 +1,147 @@
+// The finished picture: the scene is drawn in high dynamic range, then ambient occlusion, temporal anti-aliasing (taa.js), bloom, tone mapping and grading go on top.
+// Everything here can be changed live from the graphics panel (panel.js, key G).
+import * as THREE from 'three';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { temporal } from './taa.js';
+
+export const CURVES = ['ACES filmic', 'AgX', 'Neutral', 'Reinhard', 'Cineon', 'Linear'];
+// how much light each curve needs for the same mid grey as ACES, so that switching compares contrast and colour rather than brightness
+const LEVEL = [1, .78, 1.35, 1.03, .91, .89];
+export const flare = { value: 1 }; // how much brighter than white something must be before it glares, set by the weather
+export const VIEWS = ['Finished picture', 'Ambient occlusion only', 'Surface directions', 'Distance', 'Bloom only'];
+export const DEFAULTS = {
+  curve: 0, exposure: 1.05, contrast: 1, saturation: 1.04, warmth: 0, vignette: .16, sharpen: .25, grain: 0,
+  ao: true, aoStrength: 1.15, aoRadius: 1.8, aoFar: 160, aoSlices: 3, aoSteps: 4, aoFull: false,
+  bloom: true, bloomStrength: .06, bloomFrom: 1,
+  taa: true, scale: 1.5, samples: 4, shadows: true, shadowSize: 3072, fov: 58, fog: 1, rooms: true, glass: 1, city: 1, relief: 1, spill: 1, sound: .7, camShake: 1, camSwing: 1, dolly: 0, view: 0, split: false,
+};
+export const PRESETS = {
+  Low: { taa: true, scale: 1, samples: 2, ao: true, aoSlices: 2, aoSteps: 3, aoFull: false, bloom: false, shadowSize: 2048 },
+  Standard: { taa: true, scale: 1.5, samples: 4, ao: true, aoSlices: 3, aoSteps: 4, aoFull: false, bloom: true, shadowSize: 3072 },
+  High: { taa: true, scale: 2, samples: 4, ao: true, aoSlices: 4, aoSteps: 6, aoFull: true, bloom: true, shadowSize: 4096 },
+};
+// the picture as it was before any of this
+export const PLAIN = { curve: 0, exposure: 1, contrast: 1, saturation: 1, warmth: 0, vignette: 0, sharpen: 0, grain: 0, ao: false, bloom: false, taa: false };
+
+const VERT = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
+const VIEWPOS = `uniform highp sampler2D tDepth;uniform vec4 uP;uniform vec2 uFull;
+#ifdef USE_REVERSED_DEPTH_BUFFER
+float zAt(vec2 u){return -uP.w/(max(textureLod(tDepth,u,0.).r,1e-7)+uP.z);}
+#define VOID(d) (d<=0.)
+#else
+float zAt(vec2 u){return -uP.w/(textureLod(tDepth,u,0.).r*2.-1.+uP.z);}
+#define VOID(d) (d>=1.)
+#endif
+vec3 posAt(vec2 u){u=(floor(u*uFull)+.5)/uFull;float z=zAt(u);return vec3((u*2.-1.)*-z/uP.xy,z);}
+vec3 normalAt(vec2 u,vec3 p){vec2 e=1./uFull;vec3 l=p-posAt(u-vec2(e.x,0.)),r=posAt(u+vec2(e.x,0.))-p,d=p-posAt(u-vec2(0.,e.y)),t=posAt(u+vec2(0.,e.y))-p;return normalize(cross(abs(l.z)<abs(r.z)?l:r,abs(d.z)<abs(t.z)?d:t));}`;
+const pass = (fragmentShader, uniforms, more = {}) => new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: 'varying vec2 vUv;\n' + fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false, ...more }));
+
+export function look(renderer, saved = {}, night = { value: 0 }) {
+  const paint = new THREE.Color(), s = { ...DEFAULTS, ...saved }, size = new THREE.Vector2(), V = v => ({ value: v }), half = (w, h, o = {}) => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, ...o });
+  renderer.toneMapping = THREE.NoToneMapping; renderer.info.autoReset = false; // tone mapping happens at the end, on the whole picture
+  let main, lit, over, aoA, aoB, chain = [], built = ''; const out = { rain: null, things: null }; // set by main.js: what is laid on top afterwards, and what moves
+  const shared = { tDepth: V(null), uP: V(new THREE.Vector4()), uFull: V(new THREE.Vector2()) };
+
+  // horizon based ambient occlusion: how much of the open sky each point can see, looked up along a few lines in the depth image
+  const aoU = { ...shared, uR: V(1), uFar: V(1), uH: V(1) };
+  const ao = pass(`${VIEWPOS}
+uniform float uR,uFar,uH;
+void main(){vec2 at=(floor(vUv*uFull+.25)+.5)/uFull;float d=textureLod(tDepth,at,0.).r;if(VOID(d)){gl_FragColor=vec4(1.,-9999.,0.,1.);return;}
+vec3 P=posAt(at);float reach=min(uR*uP.y*.5*uH/-P.z,.22*uH);if(-P.z>uFar||reach<1.5){gl_FragColor=vec4(1.,P.z,0.,1.);return;}
+vec3 N=normalAt(at,P),E=normalize(-P);P+=N*(.004-P.z*.0006);
+ivec2 q=ivec2(gl_FragCoord.xy)&3;float n1=float((((q.x+q.y)&3)<<2)+(q.x&3))/16.,n2=float((q.y-q.x)&3)*.25+.125;
+float sum=0.;vec2 px=vec2(uFull.y/uFull.x,1.)/uH;
+for(int i=0;i<SLICES;i++){float a=(float(i)+n1)*3.14159265/float(SLICES);vec2 w=vec2(cos(a),sin(a));vec3 D=vec3(w,0.),O=D-dot(D,E)*E,X=normalize(cross(O,E)),M=N-X*dot(N,X);float ml=length(M),cn=clamp(dot(M,E)/max(ml,1e-4),-1.,1.),n=sign(dot(O,M))*acos(cn);
+float l0=cos(n+1.5707963),l1=cos(n-1.5707963),h0=l0,h1=l1;
+for(int j=0;j<STEPS;j++){float t=(float(j)+n2)/float(STEPS);t=t*t+1.3/reach;vec2 o=w*t*reach*px;
+vec3 A=posAt(at+o)-P,B=posAt(at-o)-P;float la=length(A),lb=length(B);
+h0=max(h0,mix(l0,dot(A/la,E),clamp(2.-2.*la/uR,0.,1.)));h1=max(h1,mix(l1,dot(B/lb,E),clamp(2.-2.*lb/uR,0.,1.)));}
+float g0=-acos(clamp(h1,-1.,1.)),g1=acos(clamp(h0,-1.,1.));sum+=ml*((cn+2.*g0*sin(n)-cos(2.*g0-n))+(cn+2.*g1*sin(n)-cos(2.*g1-n)))*.25;}
+float v=clamp(sum/float(SLICES),0.,1.);gl_FragColor=vec4(mix(v,1.,smoothstep(uFar*.5,uFar,-P.z)),P.z,0.,1.);}`, aoU, { defines: { SLICES: 3, STEPS: 4 } });
+  // even out the 4 x 4 pattern without smearing across edges
+  const blurU = { tAO: V(null), uPx: V(new THREE.Vector2()) };
+  const blur = pass(`uniform sampler2D tAO;uniform vec2 uPx;void main(){vec2 c=textureLod(tAO,vUv,0.).rg;float s=0.,k=0.;for(int x=-2;x<2;x++)for(int y=-2;y<2;y++){vec2 q=textureLod(tAO,vUv+vec2(x,y)*uPx,0.).rg;float w=exp(-abs(q.g-c.g)/(.06-.012*c.g))+1e-4;s+=q.r*w;k+=w;}gl_FragColor=vec4(s/k,c.g,0.,1.);}`, blurU);
+
+  // bloom: what is brighter than white, spread over a chain of smaller images; in the dark, lamps and windows glare more easily
+  const downU = { t: V(null), uPx: V(new THREE.Vector2()), uFrom: V(0), uFirst: V(0) };
+  const down = pass(`uniform sampler2D t;uniform vec2 uPx;uniform float uFrom,uFirst;vec3 g(vec2 o){vec3 c=min(textureLod(t,vUv+o*uPx,0.).rgb,vec3(24.));if(uFirst>.5){float l=max(c.r,max(c.g,c.b));c*=max(l-uFrom,0.)/max(l,1e-4);c/=1.+.22*l;}return c;}
+void main(){gl_FragColor=vec4((g(vec2(-1.,-1.))+g(vec2(1.,-1.))+g(vec2(-1.,1.))+g(vec2(1.,1.)))*.25,1.);}`, downU);
+  const upU = { t: V(null), uPx: V(new THREE.Vector2()) };
+  const up = pass(`uniform sampler2D t;uniform vec2 uPx;vec3 g(float x,float y){return textureLod(t,vUv+vec2(x,y)*uPx,0.).rgb;}
+void main(){gl_FragColor=vec4((g(0.,0.)*4.+(g(1.,0.)+g(-1.,0.)+g(0.,1.)+g(0.,-1.))*2.+g(1.,1.)+g(-1.,1.)+g(1.,-1.)+g(-1.,-1.))/16.,1.);}`, upU, { blending: THREE.AdditiveBlending, transparent: true });
+
+  // with temporal anti-aliasing the shading goes on first, so that it is evened out over time as well
+  const SHADE = `float occ(){float z=zAt(vUv);vec2 g=vUv/uAoPx-.5,f=fract(g),b=(floor(g)+.5)*uAoPx;float s=0.,k=0.;for(int i=0;i<4;i++){vec2 o=vec2(i&1,i>>1),q=textureLod(tAO,b+o*uAoPx,0.).rg,m=mix(1.-f,f,o);float w=m.x*m.y*exp(-abs(q.g-z)/(.05-.01*z))+1e-5;s+=q.r*w;k+=w;}return s/k;}
+vec3 shaded(vec3 c,float a){float o=mix(1.,pow(occ(),uAo),min(a,1.)),l=dot(c,vec3(.2126,.7152,.0722))*toneMappingExposure;o=mix(o,1.,smoothstep(1.2,4.,l)); // lamps and glare are not shaded
+vec3 al=clamp(c*toneMappingExposure,0.,.7),x=2.0404*al-.3324,y=-4.7951*al+.6417,z=2.7552*al+.6903;return c*max(vec3(o),((o*x+y)*o+z)*o);} // pale surfaces throw light back into their own corners`;
+  const time = temporal(renderer, { pass, draw: (...a) => draw(...a), half, VIEWPOS, shared }), aoOn = { tAO: V(null), uAoPx: V(new THREE.Vector2()), toneMappingExposure: V(1) };
+  const shadeU = { ...shared, ...aoOn, tScene: V(null), uAo: V(0) }, shade = pass(`${VIEWPOS}
+uniform sampler2D tScene,tAO;uniform vec2 uAoPx;uniform float uAo,toneMappingExposure;
+${SHADE}
+void main(){vec4 c=textureLod(tScene,vUv,0.);gl_FragColor=vec4(shaded(c.rgb,c.a),c.a);}`, shadeU);
+  const endU = { ...shared, ...aoOn, tRaw: V(null), tOver: V(null), uOver: V(0), tScene: V(null), tBloom: V(null), uAo: V(0), uBloom: V(0), uCurve: V(0), uGain: V(1), uGrade: V(new THREE.Vector4()), uVig: V(0), uSharp: V(0), uGrain: V(0), uT: V(0), uView: V(0), uSplit: V(0), uDrops: V(0), uWipe: V(0) };
+  const end = pass(`${THREE.ShaderChunk.tonemapping_pars_fragment}
+${VIEWPOS}
+uniform float uDrops,uWipe,uOver;uniform sampler2D tRaw,tOver,tScene,tAO,tBloom; // tRaw is the scene as it was drawn. Its alpha says how much occlusion counts: leaves let light through and write less
+uniform vec2 uAoPx;uniform float uAo,uBloom,uGain,uVig,uSharp,uGrain,uT,uSplit;uniform int uCurve,uView;uniform vec4 uGrade;
+vec3 curve(vec3 c,int k){if(k==0)return ACESFilmicToneMapping(c);if(k==1)return AgXToneMapping(c);if(k==2)return NeutralToneMapping(c);if(k==3)return ReinhardToneMapping(c);if(k==4)return CineonToneMapping(c);return LinearToneMapping(c);}
+${SHADE}
+float rnd(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+// rain on the windscreen, seen from the driver's seat: each drop is a small lens that shows the street upside down, until the next wipe
+float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+const float WT=1.45,LO=.10,HI=2.55,RA=1.02;
+vec2 pivot(int i,float a){return vec2(i==0?a*.34:a*.80,-.10);}
+float wiped(vec2 p,float a){float s=9.;for(int i=0;i<2;i++){vec2 d=p-pivot(i,a);float f=(atan(d.y,d.x)-LO)/(HI-LO),r=length(d);if(f>0.&&f<1.&&r<RA&&r>.24){float h=acos(1.-2.*f)/6.28319*WT;s=min(s,min(mod(uWipe-h,WT),mod(uWipe+h,WT)));}}return s;}
+vec3 drops(vec2 u,float a){vec2 p=vec2(u.x*a,u.y),o=vec2(0.);float dark=0.;for(int k=0;k<3;k++){float n=k==0?11.:k==1?23.:41.;vec2 q=p*n+float(k)*3.7,i=floor(q);float h=hs(i+float(k)*17.);if(h>.35+.5*uDrops)continue;float P=2.2+4.*hs(i+3.),age=fract(uWipe/P+hs(i+9.))*P;vec2 c=vec2(.5)+(vec2(hs(i+5.),hs(i+7.))-.5)*.45;if(wiped((i+c-float(k)*3.7)/n,a)<age)continue;
+float r=(.14+.24*hs(i+13.))*smoothstep(0.,.07,age)*smoothstep(P,P-.4,age);vec2 d=(q-i-c)/max(r,.001);d.x*=1.+.12*sin(d.y*3.+h*20.);float l=length(d);if(l<1.){o=-d*r/n*(1.6+l);dark=.34*smoothstep(.62,1.,l)-.10*smoothstep(.5,0.,length(d-vec2(-.3,.4)));}}return vec3(o.x/a,o.y,dark);}
+float blade(vec2 p,float a,float px){float th=mix(LO,HI,.5-.5*cos(uWipe/WT*6.28319)),k=0.;for(int i=0;i<2;i++){vec2 d=p-pivot(i,a),w=vec2(cos(th),sin(th));float t=dot(d,w),n=abs(d.x*w.y-d.y*w.x);k=max(k,smoothstep(px,-px,n-(t>.24?.0036:.0026))*step(0.,t)*step(t,RA));k=max(k,smoothstep(px,-px,abs(n-.0)-.0065)*step(.57,t)*step(t,.66));}return k;}
+void main(){vec2 e=1./uFull;float asp=uFull.x/uFull.y,wd=0.,wb=0.;vec2 at=vUv;if(uDrops>.01){vec3 w=drops(vUv,asp);at+=w.xy;wd=w.z;wb=blade(vec2(vUv.x*asp,vUv.y),asp,e.y);}vec3 c=textureLod(tScene,at,0.).rgb;bool plain=vUv.x<uSplit;vec4 ov=uOver>.5?textureLod(tOver,at,0.):vec4(0.);
+if(plain){c=ACESFilmicToneMapping(c*(1.-ov.a)+ov.rgb);}
+else{
+if(uSharp>0.){vec3 a=textureLod(tScene,at+vec2(e.x,0.),0.).rgb,b=textureLod(tScene,at-vec2(e.x,0.),0.).rgb,d=textureLod(tScene,at+vec2(0.,e.y),0.).rgb,f=textureLod(tScene,at-vec2(0.,e.y),0.).rgb,lo=min(c,min(min(a,b),min(d,f))),hi=max(c,max(max(a,b),max(d,f)));c=clamp(c+(c*4.-a-b-d-f)*uSharp*.35,lo,hi);}
+if(uAo>0.)c=shaded(c,textureLod(tRaw,at,0.).a);
+c=c*(1.-ov.a)+ov.rgb;c*=1.-wd;c=mix(c,vec3(.012),wb);if(uBloom>0.)c+=textureLod(tBloom,vUv,0.).rgb*uBloom;
+c*=uGain*vec3(1.+uGrade.z*.12,1.,1.-uGrade.z*.12);vec2 q=vUv-.5;c*=1.-uVig*smoothstep(.12,.62,dot(q,q)*1.4);
+c=curve(c,uCurve);float l=dot(c,vec3(.2126,.7152,.0722));c=max(mix(vec3(l),c,uGrade.y),0.);c=clamp(pow(c/.18,vec3(uGrade.x))*.18,0.,1.);}
+if(uView==1)c=vec3(pow(occ(),max(uAo,1.)));if(uView==2)c=!VOID(textureLod(tDepth,vUv,0.).r)?normalAt(vUv,posAt(vUv))*.5+.5:vec3(0.);if(uView==3)c=vec3(1.-exp(zAt(vUv)*.02));if(uView==4)c=textureLod(tBloom,vUv,0.).rgb*.3;
+gl_FragColor=vec4(c,1.);
+#include <colorspace_fragment>
+gl_FragColor.rgb+=(rnd(gl_FragCoord.xy+uT)-.5)*(1./255.+uGrain*.12);if(uSplit>0.&&abs(vUv.x-uSplit)<e.x)gl_FragColor.rgb=vec3(1.);}`, endU);
+
+  function build(w, h) {
+    const key = [w, h, s.samples, s.aoFull].join(); if (key === built) return; built = key; time.drop(); lit?.dispose(); over?.dispose(); lit = over = null; for (const t of [main, aoA, aoB, ...chain]) { t?.depthTexture?.dispose(); t?.dispose(); }
+    main = half(w, h, { depthBuffer: true, samples: s.samples }); main.depthTexture = new THREE.DepthTexture(w, h, renderer.capabilities.reversedDepthBuffer ? THREE.FloatType : THREE.UnsignedIntType);
+    const a = s.aoFull ? 1 : 2, aw = Math.ceil(w / a), ah = Math.ceil(h / a), near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }; aoA = half(aw, ah, near); aoB = half(aw, ah, near); chain = []; for (let i = 0, x = w, y = h; i < 6; i++) chain.push(half(x = Math.max(2, x >> 1), y = Math.max(2, y >> 1)));
+  }
+  const draw = (q, to, clear = true) => { renderer.setRenderTarget(to); renderer.autoClear = clear; q.render(renderer); };
+  function render(scene, camera, plain) { // plain: the unchanged picture, used for the views from above
+    const o = plain ? { ...s, ...PLAIN, view: 0, split: false } : s; renderer.info.reset(); renderer.getDrawingBufferSize(size); build(size.x, size.y);
+    const smooth = o.taa && camera.isPerspectiveCamera && (o.view === 0 || o.view === 4), rain = out.rain, falls = smooth && rain?.visible; if (!smooth && time.made) { time.drop(); lit?.dispose(); over?.dispose(); lit = over = null; }
+    // rain falls too fast to be found again in the next picture and would be smoothed away, so it is laid on top afterwards
+    if (falls) rain.visible = false; const back = smooth && time.shift(camera, size.x, size.y); renderer.autoClear = true; renderer.setRenderTarget(main); renderer.render(scene, camera); if (back) back(); if (falls) rain.visible = true;
+    const p = camera.projectionMatrix.elements; shared.tDepth.value = main.depthTexture; shared.uP.value.set(p[0], p[5], p[10], p[14]); shared.uFull.value.copy(size);
+    const wantAo = (o.ao || o.view === 1) && camera.isPerspectiveCamera, wantBloom = o.bloom || o.view === 4;
+    if (wantAo) {
+      const d = ao.material.defines; if (d.SLICES !== o.aoSlices || d.STEPS !== o.aoSteps) { d.SLICES = o.aoSlices; d.STEPS = o.aoSteps; ao.material.needsUpdate = true; }
+      aoU.uR.value = o.aoRadius; aoU.uFar.value = o.aoFar; aoU.uH.value = aoA.height; draw(ao, aoA); blurU.tAO.value = aoA.texture; blurU.uPx.value.set(1 / aoA.width, 1 / aoA.height); draw(blur, aoB);
+    }
+    aoOn.tAO.value = aoB.texture; aoOn.uAoPx.value.set(1 / aoB.width, 1 / aoB.height); aoOn.toneMappingExposure.value = renderer.toneMappingExposure; let scenery = main, shadedYet = false;
+    if (smooth) {
+      if (o.ao && wantAo && !o.split) { lit ??= half(size.x, size.y); shadeU.tScene.value = main.texture; shadeU.uAo.value = o.aoStrength; draw(shade, lit); scenery = lit; shadedYet = true; }
+      scenery = time.resolve(scenery, camera, out.things?.());
+      if (falls) { over ??= half(size.x, size.y, { samples: s.samples }); const u = rain.material.uniforms; u.tDepth.value = main.depthTexture; u.uP.value.copy(shared.uP.value); u.uFull.value.copy(size); u.uAlone.value = 1; renderer.getClearColor(paint); const a = renderer.getClearAlpha(); renderer.setClearColor(0, 0); renderer.autoClear = true; renderer.setRenderTarget(over); renderer.render(rain, camera); renderer.setClearColor(paint, a); u.uAlone.value = 0; u.tDepth.value = null; }
+    }
+    if (wantBloom) {
+      let from = scenery; downU.uFrom.value = o.bloomFrom * flare.value * (1 - .3 * night.value) / renderer.toneMappingExposure; chain.forEach((t, i) => { downU.uFirst.value = i ? 0 : 1; downU.t.value = from.texture; downU.uPx.value.set(.5 / t.width, .5 / t.height); draw(down, t); from = t; });
+      for (let i = chain.length - 1; i > 0; i--) { upU.t.value = chain[i].texture; upU.uPx.value.set(1 / chain[i].width, 1 / chain[i].height); draw(up, chain[i - 1], false); }
+    }
+    const E = endU; E.tScene.value = scenery.texture; E.tRaw.value = main.texture; E.uOver.value = falls ? 1 : 0; E.tOver.value = falls ? over.texture : null; E.tBloom.value = chain[0].texture; E.uAo.value = o.ao && wantAo && !shadedYet ? o.aoStrength : 0; E.uBloom.value = o.bloom ? o.bloomStrength * (1 + .8 * night.value) : 0;
+    E.uCurve.value = o.curve; E.uGain.value = o.exposure * LEVEL[o.curve]; E.uGrade.value.set(o.contrast, o.saturation, o.warmth, 0); E.uVig.value = o.vignette; E.uSharp.value = o.sharpen + (smooth && o.sharpen ? .2 : 0); /* blending over time softens a little */ E.uGrain.value = o.grain; E.uT.value = o.grain ? Math.random() * 500 : 0; E.uView.value = o.view; E.uSplit.value = o.split ? .5 : 0;
+    draw(end, null); renderer.autoClear = true;
+  }
+  // prepare all materials for drawing into the high dynamic range image
+  async function compile(scene, camera) { renderer.getDrawingBufferSize(size); build(size.x, size.y); renderer.setRenderTarget(main); const done = renderer.compileAsync(scene, camera); renderer.setRenderTarget(null); await done; }
+  // get something that joins later ready before it is seen, so the picture does not stop for it
+  async function warm(o, scene, camera) { renderer.setRenderTarget(main); const done = renderer.compileAsync(o, camera, scene); renderer.setRenderTarget(null); await done; }
+  return { s, render, compile, warm, out, forget: time.forget, screen: { drops: endU.uDrops, time: endU.uWipe } };
+}

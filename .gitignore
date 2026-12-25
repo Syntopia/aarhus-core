@@ -1,0 +1,14 @@
+node_modules
+dist
+.DS_Store
+
+# keys, and settings for one computer
+.env*
+.claude
+
+# downloaded sources and what is worked out from them (npm run fetch, heights, data): about 470 MB
+/data/*
+!/data/README.md
+
+# comparisons with the aerial photo, which is reference only
+sammenligning

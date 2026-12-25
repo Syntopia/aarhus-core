@@ -1,0 +1,27 @@
+# Aarhus Core
+
+A small, lightweight model of Aarhus that runs in the browser. Drive, walk or fly through the old town, Aarhus Ø, Øgaderne, the university park, Den Gamle By and the botanical garden.
+
+**[Open it](https://syntopia.github.io/aarhus-core/)**: about 12 MB to download, and it starts in seconds. Best on a computer with a keyboard and a graphics card.
+
+Nearly everything is procedural. Streets, house outlines, heights, house numbers and traffic lights come from open data; brick, windows, roofs, shops, weather, light, sound and traffic are made by code while it loads. Landmarks such as ARoS, Dokk1 and the cathedral are modelled in code by hand. It is not an exact copy: many details are placed by rule.
+
+## Run it
+
+```
+npm install
+npm run dev
+```
+
+Everything the game needs is in the repository. Raw sources are not: [data/README.md](data/README.md) says where they came from and how to rebuild the map. [docs/FILES.md](docs/FILES.md) explains the code, [AGENTS.md](AGENTS.md) how it is made. Every push to `main` publishes the site.
+
+## Licence and credits
+
+The code is [MIT](LICENSE). Data and people have their own licences:
+
+- Map: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. The map data in `public/data` is available under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
+- Heights: Aarhus Kommune, 3D-bymodel 2006, CC0.
+- Roof colours, trees and courtyards: read from the GeoDanmark orthophoto, Klimadatastyrelsen. The photo is not included.
+- About 40 facade colours: read from [Panoramax](https://panoramax.fr) street photos, CC BY-SA 4.0. No photo is included.
+- People: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT ([licence](public/people/LICENSE.md)).
+- Drawn with [three.js](https://threejs.org), MIT.

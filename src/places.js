@@ -1,0 +1,29 @@
+// The special places: markers on the map (map.js, key P). The first nine also have a number key.
+// [name, x, y, x and y of what one looks at, its height, street to stand on with the car]
+const AREAS = {
+  'Quick keys': [
+    ['Åboulevarden', -215, 0, -120, 30, 16, 'Åboulevarden'], ['Store Torv and the cathedral', 98, 138, 203, 98, 60], ['ARoS', -430, -260, -482, -238, 45], ['Havnegade', 330, -170, 400, -240, 20], ['Rådhuset', -235, -330, -281, -383, 60],
+    ['Isbjerget', 1345, 1071, 1400, 1012, 45, 'Mariane Thomsens Gade'], ['Lighthouse', 1408, 1085, 1514, 1068, 142, 'Helga Pedersens Gade'], ['AARhus', 1246, 878, 1292, 775, 64, 'Irma Pedersens Gade'], ['Salling Tårnet', 962, 880, 996, 902, 14, 'Bernhardt Jensens Boulevard'],
+  ],
+  'Aarhus Ø': [
+    ['The marina', 873, 994, 850, 1030, 12], ['Badehusene', 1262, 738, 1308, 706, 12], ['Havnebadet', 1112, 878, 1085, 850, 10], ['Irmahus and Kampanilen', 1176, 938, 1212, 886, 64], ['Nicolinehus', 1006, 945, 955, 940, 50, 'Bernhardt Jensens Boulevard'], ['Grundfos Kollegiet', 990, 976, 1030, 999, 44], ['The canal by Thit Jensens Gade', 1252, 944, 1310, 900, 30],
+    ['Z-huset and the end of the boulevard', 1250, 1163, 1215, 1206, 36, 'Bernhardt Jensens Boulevard'], ['Bugtpromenaden and the bay', 1395, 1212, 1520, 1240, 10], ['The point below Lighthouse', 1536, 1046, 1514, 1068, 142],
+  ],
+  'Old town': [
+    ['Aarhus Teater', 186, 52, 230, -30, 24], ['Sankt Clemens Torv and Bro', 70, 14, 0, -70, 14], ['Magasin and Immervad', -28, 116, -75, 62, 20], ['Vor Frue Kirke', -118, 262, -157, 237, 30], ['Latin Quarter: Volden', 45, 185, 75, 250, 14], ['Latin Quarter: Graven', 120, 322, 218, 278, 14], ['Møllestien', -322, 78, -390, 60, 8], ['Vesterbro Torv', -491, 250, -420, 215, 16], ['Mejlgade', 256, 105, 270, 190, 14],
+  ],
+  'Øgaderne and the university': [
+    ['The Aula and the grass theatre', -372, 1572, -393, 1612, 62], ['University park and lakes', -205, 1225, -230, 1420, 45], ['Bogtårnet', -560, 1655, -519, 1613, 90, 'Nordre Ringgade'], ['The lower lakes', -150, 1015, -70, 1080, 30], ['Sjællandsgade', -390, 560, -470, 700, 28, 'Sjællandsgade'],
+    ['Samsøgade', -250, 640, -400, 800, 34, 'Samsøgade'], ['Ny Munkegade', -230, 520, -270, 760, 30, 'Ny Munkegade'], ['Nørrebrogade and Letbanen', 120, 930, 20, 1200, 40, 'Nørrebrogade'], ['Høegh-Guldbergs Gade', -226, 946, -330, 1010, 45, 'Høegh-Guldbergs Gade'],
+  ],
+  'Den Gamle By and the botanical garden': [
+    ['Den Gamle By: the square', -937, 362, -915, 385, 9], ['Den Gamle By: the 1970s', -926, 262, -902, 236, 14], ['Den Gamle By: the canal', -978, 330, -935, 310, 10], ['The greenhouses', -918, 478, -880, 442, 20], ['The post mill', -884, 362, -864, 384, 12], ['The rose garden', -842, 478, -780, 450, 6],
+  ],
+  'Shops and stations': [
+    ['Søndergade', -55, -150, -115, -282, 18], ['Telefontorvet and Busgaden', -62, -64, -90, -95, 14], ['Banegårdspladsen', -272, -560, -250, -450, 20], ['Musikhuset', -492, -400, -554, -328, 20], ['Ridehuset and Vester Allé', -395, -300, -354, -330, 12],
+  ],
+  'Harbour front': [
+    ['Dokk1', 505, -200, 425, -268, 25], ['Europaplads', 293, -298, 303, -218, 37], ['Toldboden and Skolebakken', 318, 20, 331, -58, 16], ['Navitas', 423, 330, 494, 285, 28], ['Nørreport and Letbanen', 435, 485, 500, 640, 20, 'Kystvejen'], ['Shipping Huset', 726, 656, 759, 772, 22, 'Bernhardt Jensens Boulevard'],
+  ],
+};
+export const PLACES = Object.values(AREAS).flat().map(([name, x, y, tx, ty, H, street]) => ({ name, x, y, tx, ty, H, street, h: Math.atan2(ty - y, tx - x) }));

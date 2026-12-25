@@ -1,0 +1,74 @@
+import * as THREE from 'three';
+import { LAYER as L } from './textures.js';
+import { Pen, meshOf, tilesOf } from './mesh.js';
+import { raw, rise, isHigh } from './levels.js';
+import { custom, railing, riverside } from './river.js';
+import { repairs, drawRepairs, dents } from './repairs.js';
+import { waterMaterial } from './water.js';
+const hex = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; };
+export const KERB = .12, WATER = -2.05;
+const FLOOR = { brick: [KERB, L.clinker, '#a56757'], lot: [0, L.asphalt, '#7c7d7e'], tar: [KERB, L.asphalt, '#85868a'], paint: [KERB + .012, L.asphalt, '#dcdbd6'], fanroad: [0, L.fan, '#a89c8f'], fan: [KERB, L.fan, '#ad9688'], road: [0, L.asphalt, '#77787a'], settRoad: [0, L.sett, '#a29b94'], cycle: [KERB * .6, L.asphalt, '#7d7f82'], sett: [KERB, L.sett, '#bbad9c'], court: [KERB, L.clinker, '#c2a083'], green: [KERB, L.grass, '#6d8550'], slab: [KERB, L.slab, '#a8a297'], stone: [KERB, L.clinker, '#b0a590'], band: [KERB, L.sett, '#6f7072'], yard: [KERB, L.clinker, '#988e82'], bed: [KERB, L.grass, '#8a6a4a'], gravel: [KERB, L.asphalt, '#b5a488'], walk: [KERB, L.asphalt, '#8a8a87'], pebble: [KERB, L.cobble, '#b9aa95'] };
+// everything about the ground as plain numbers. It takes about a second, so a worker does it (build.js) and ground() below makes it something to draw
+export function layGround(city) {
+  const pen = new Pen();
+  const flat = (pen, polys, y, lay, col) => { for (const p of polys) { const [o, ...h] = p.map(r => r.map(q => new THREE.Vector2(q[0], q[1]))), all = [o, ...h].flat(), tri = THREE.ShapeUtils.triangulateShape(o, h), i0 = pen.n; for (const q of all) pen.v(q.x, y, -q.y, 0, 1, 0, q.x, -q.y, col, lay, 0); for (const t of tri) pen.I.push(i0 + t[0], i0 + t[1], i0 + t[2]); } };
+  Object.entries(FLOOR).forEach(([k, [y, lay, c]], i) => flat(pen, city.ground[k], y - i * .0006, lay, hex(c))); // rounding leaves slivers where two kinds overlap: each kind lies a hair lower than the one before
+  for (const [a, polys] of city.lanes || []) { const c = Math.cos(a), s = Math.sin(a), i0 = pen.n; flat(pen, polys, 0, L.cobble, hex('#a3a19e')); for (let i = i0; i < pen.n; i++) { const x = pen.P[i * 3], y = -pen.P[i * 3 + 2]; pen.U[i * 2] = -x * s + y * c; pen.U[i * 2 + 1] = x * c + y * s; } } // courses run across each street
+  const G = hex('#aaa59b'), dark = hex('#8d8a84');
+  const rim = city.area.flatMap(r => r.map((a, i) => [a, r[(i + 1) % r.length]])), onRim = p => rim.some(([a, b]) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy, u = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l)); return Math.hypot(p[0] - a[0] - dx * u, p[1] - a[1] - dy * u) < .1; }), edge = (a, b) => onRim(a) && onRim(b) && onRim([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+  const own = custom(city), strip = (r, face, lo, top0, top, wide, col, lay) => { // stone edge around a polygon whose inside lies to the left
+    for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .02 || edge(a, b) || lo < -1 && own(a, b)) continue; const dx = (b[0] - a[0]) / l, dy = (b[1] - a[1]) / l, n = [-dy, 0, -dx], out = p => [p[0] + dy * wide, p[1] - dx * wide], A = out(a), B = out(b), hi = top0 + pen.hair();
+      pen.quad([b[0], lo, -b[1]], [a[0], lo, -a[1]], [a[0], hi, -a[1]], [b[0], hi, -b[1]], n, [0, lo, l, lo, l, hi, 0, hi], face, lay, 0); pen.quad([b[0], hi, -b[1]], [a[0], hi, -a[1]], [A[0], hi, -A[1]], [B[0], hi, -B[1]], [0, 1, 0], [0, 0, l, 0, l, wide, 0, wide], col, L.granite, 0);
+      if (hi > KERB + .03) pen.quad([A[0], KERB, -A[1]], [B[0], KERB, -B[1]], [B[0], hi, -B[1]], [A[0], hi, -A[1]], [dy, 0, dx], [0, 0, l, 0, l, .1, 0, .1], col, L.granite, 0); } };
+  for (const r of city.kerbs) strip(r, G, 0, KERB + .006, 0, .16, G, L.granite);
+  for (const r of city.river) strip(r, dark, -3, KERB + .14, 0, .42, G, L.stone);
+  const list = repairs(city); drawRepairs(pen, list, { 1: hex(FLOOR.road[2]), 2: hex(FLOOR.settRoad[2]), 3: hex(FLOOR.sett[2]) });
+  // markings
+  let coat = 0; const over = () => (coat = (coat + 1) % 11) * .0006; // lines cross: each lies a hair above the last
+  const W = hex('#dcdbd6'), mark = (x, y, a, l, w) => { const z = .012 + over(), c = Math.cos(a), s = Math.sin(a), p = (u, v) => [x + c * u * l / 2 - s * v * w / 2, z, -(y + s * u * l / 2 + c * v * w / 2)]; pen.quad(p(-1, -1), p(1, -1), p(1, 1), p(-1, 1), [0, 1, 0], [0, 0, l, 0, l, w, 0, w], W, L.asphalt, 0); };
+  for (const [x, y, a, w, long = 2.6] of city.props.crossings) for (let v = -w / 2 + .5; v < w / 2 - .2; v += 1) mark(x - Math.sin(a) * v, y + Math.cos(a) * v, a, long, .5);
+  for (const [x, y, a] of city.props.bays || []) for (const o of [-1.27, 1.27]) mark(x - Math.sin(a) * o, y + Math.cos(a) * o, a, 4.7, .1);
+  for (const r of city.roads) if (r.d) for (const o of r.d) { let run = 0; const total = r.g.reduce((s, p, i) => i ? s + Math.hypot(p[0] - r.g[i - 1][0], p[1] - r.g[i - 1][1]) : 0, 0); for (let i = 1; i < r.g.length; i++) { const a = r.g[i - 1], b = r.g[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), h = Math.atan2(b[1] - a[1], b[0] - a[0]); for (let u = (6 - run % 6) % 6; u < l; u += 6) { const s = run + u; if (s < 9 || s > total - 9) continue; const e = o + (r.s || 0), near = s < 26 && r.d.length > 1 || s > total - 26 && r.d.length > 1; mark(a[0] + (b[0] - a[0]) * u / l - Math.sin(h) * e, a[1] + (b[1] - a[1]) * u / l + Math.cos(h) * e, h, near ? 6 : 2.4, .12); } run += l; } }
+  // stop lines and turn arrows in front of the signals; u metres forward, v metres to the left
+  const sheet = (x, y, a) => { const c = Math.cos(a), s = Math.sin(a); return (...q) => { const z = .013 + over(), p = (u, v) => [x + c * u - s * v, z, -(y + s * u + c * v)], [A, B, C, D = C] = q.map(k => p(...k)); pen.quad(A, B, C, D, [0, 1, 0], q.concat(q.length < 4 ? [q[2]] : []).flat(), W, L.asphalt, 0); }; };
+  const arrow = (x, y, a, turn) => { const d = sheet(x, y, a), head = (u, v, t) => { const c = Math.cos(t), s = Math.sin(t), k = (m, n) => [u + m * c - n * s, v + m * s + n * c]; d(k(0, -.38), k(1.15, 0), k(0, .38)); }; d([-2.4, -.08], [.4, -.08], [.4, .08], [-2.4, .08]); if (!turn || /through|none/.test(turn)) { d([.4, -.08], [1.2, -.08], [1.2, .08], [.4, .08]); head(1.2, 0, 0); } for (const [t, s] of [['left', 1], ['right', -1]]) if (turn.includes(t)) { const e = /through/.test(turn) ? -1.1 : .24; const q = [[e, 0], [e + .16, 0], [e + .5, .75 * s], [e + .34, .75 * s]]; d(...(s > 0 ? q : [q[3], q[2], q[1], q[0]])); head(e + .42, .75 * s, 1.25 * s); } };
+  for (const [x, y, a, lw, half, back, turns] of city.props.stoplines) { const n = turns.length, C = Math.cos(a), S = Math.sin(a), at = (u, v) => [x + C * u - S * v, y + S * u + C * v]; const from = -half + .15, to = -half + lw * n - .15; mark(...at(0, (from + to) / 2), a + Math.PI / 2, to - from, .5); turns.forEach((t, i) => { if (!t && n < 2) return; const v = -half + lw * (n - i - .5); for (const u of [-5, -17]) if (-u < back) arrow(...at(u, v), a, t); }); }
+  // Europaplads: broken guide lines across the junction and a bus lane
+  const X = (u, v) => [225 + u / 8.533, -260 - v / 8.533], broken = l => { let c = 0; for (let i = 1; i < l.length; i++) { const p = X(...l[i - 1]), q = X(...l[i]), m = Math.hypot(q[0] - p[0], q[1] - p[1]), h = Math.atan2(q[1] - p[1], q[0] - p[0]); for (; c < m; c += 1) mark(p[0] + (q[0] - p[0]) * c / m, p[1] + (q[1] - p[1]) * c / m, h, .5, .14); c -= m; } };
+  broken([[470, 350], [510, 410]]); broken([[582, 350], [520, 430], [455, 505]]); broken([[605, 368], [545, 445], [480, 520]]); broken([[655, 455], [600, 515], [545, 580], [500, 645]]); broken([[628, 430], [655, 470]]);
+  for (const [u, v] of [[358, 752], [270, 900]]) { const d = sheet(...X(u, v), .93), bar = (u0, u1, v0, v1) => d([u0, v0], [u1, v0], [u1, v1], [u0, v1]); for (const [o, parts] of [[.95, [[-1, 1, .22, .36], [-1, -.75, -.3, .3], [-.12, .12, -.3, .3], [.75, 1, -.3, .3], [-.85, .85, -.36, -.22]]], [0, [[-1, 1, .22, .36], [-1, 1, -.36, -.22], [-1, -.75, -.3, .3]]], [-.95, [[-1, -.75, -.36, .36], [-.12, .12, -.36, .36], [.75, 1, -.36, .36], [0, 1, .22, .36], [-1, 0, -.36, -.22]]]]) for (const [a, b, e, f] of parts) bar(a, b, o + e, o + f); }
+  const steel = hex('#7d7f80'); for (const g of city.rails) for (const side of [-.72, .72]) for (let i = 1; i < g.length; i++) { const a = g[i - 1], b = g[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .1) continue; const dx = (b[0] - a[0]) / l, dy = (b[1] - a[1]) / l, p = (q, w) => [q[0] - dy * (side + w), KERB + .012, -(q[1] + dx * (side + w))]; pen.quad(p(a, -.05), p(b, -.05), p(b, .05), p(a, .05), [0, 1, 0], [0, 0, l, 0, l, .1, 0, .1], steel, L.smooth, 0); }
+  // railings along the river, not the harbour basins
+  const big = r => { let a = 0; for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a / 2); };
+  for (const r of city.river) { if (big(r) > 9000) continue; for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .3 || edge(a, b) || own(a, b)) continue; railing(pen, a, b, KERB + .14); } }
+  for (const l of city.lakes || []) l.quay ? strip(l.r, hex('#6b5d4c'), -2.6, KERB + .1, 0, .4, hex('#8d8374'), L.wood) : strip(l.r, hex('#5b5a46'), -.7, KERB, 0, .35, hex('#6f7257'), L.grass);
+  pen.bend(raw, isHigh, (x, y) => rise(x, y) ? 5.5 : 3);
+  // water
+  city.seats = []; const bank = riverside(city, KERB);
+  const wp = new Pen(); for (const p of city.ground.water) { const [x, y] = p[0][0], l = rise(x, y) > 1 && city.lakes.map(l => [Math.min(...l.r.map(q => Math.hypot(q[0] - x, q[1] - y))), l.h]).sort((a, b) => a[0] - b[0])[0]; flat(wp, [p], l ? l[1] : WATER, 0, [0, 0, 0]); } if (city.bridge) { const [a, b, c, d] = city.bridge; flat(wp, [[[a, d, c, b]]], WATER, 0, [0, 0, 0]); }
+  for (const p of city.sea) { const o = p[0].map(q => new THREE.Vector2(...q)), h = p.slice(1).map(r => r.map(q => new THREE.Vector2(...q))), all = [o, ...h].flat(), i0 = wp.n; for (const q of all) wp.v(q.x, WATER, -q.y, 0, 1, 0, q.x, -q.y, [0, 0, 0], 0, 0); for (const t of THREE.ShapeUtils.triangulateShape(o, h)) wp.I.push(i0 + t[0], i0 + t[1], i0 + t[2]); }
+  return { land: pen.cut(110), bank: bank.n ? bank.whole() : null, water: wp.whole(), list, seats: city.seats, beyond: beyond(city), country: city.hills ? country(city) : null };
+}
+export function ground(d, city, mat) {
+  const group = new THREE.Group(); group.add(...tilesOf(d.land, mat)); if (d.bank) group.add(meshOf(d.bank, mat));
+  const w = meshOf(d.water, waterMaterial()); w.renderOrder = 1; /* after the streets that hide most of it */ w.castShadow = false; group.add(w);
+  // land beyond the mapped area, so the edge never shows the void
+  const far = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshStandardMaterial({ color: 0x77806a, roughness: 1 })); far.rotation.x = -Math.PI / 2; far.position.y = -2.6; group.add(far);
+  const bare = (a, m) => { const g = new THREE.BufferGeometry(); for (const k in a) k === 'index' ? g.setIndex(new THREE.BufferAttribute(a[k], 1)) : g.setAttribute(k, new THREE.BufferAttribute(a[k], 3)); return new THREE.Mesh(g, new THREE.MeshStandardMaterial(m)); };
+  group.add(bare(d.beyond, { vertexColors: true, roughness: .95 })); if (d.country) { const m = bare(d.country, { color: 0x6f7560, roughness: 1 }); m.receiveShadow = true; group.add(m); } return { group, seats: d.seats, ...dents(city, d.list) };
+}
+// the hills go on outside the map: a coarse sheet of land, a little lower than the streets where the two meet
+function country(city) {
+  const { x, y, c, w, h } = city.hills, P = [], I = [], within = (x, y) => city.area.some(r => { let k = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) k = !k; return k; });
+  const inn = [], up = []; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const X = x + i * c, Y = y + j * c, v = rise(X, Y); inn.push(within(X, Y)); up.push(v); P.push(X, v - .12, -Y); }
+  for (let j = 0; j + 1 < h; j++) for (let i = 0; i + 1 < w; i++) { const q = j * w + i, k = [q, q + 1, q + w + 1, q + w], n = k.filter(v => inn[v]).length; if (n === 4 || k.every(v => up[v] < .05)) continue; if (n) for (const v of k) P[v * 3 + 1] = up[v] - .9; I.push(k[0], k[1], k[2], k[0], k[2], k[3]); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return { position: g.attributes.position.array, normal: g.attributes.normal.array, index: g.index.array };
+}
+// the town outside the map: plain blocks with a hint of windows
+function beyond(city) {
+  const P = [], N = [], C = [], tint = ['#a5604a', '#c9b48c', '#b98a63', '#d8d3c6', '#8f5a48', '#bfb9ab', '#a98f78'].map(c => new THREE.Color(c)), dark = new THREE.Color('#55585b'), put = (a, b, c, n, k) => { for (const p of [a, b, c]) { P.push(...p); N.push(...n); C.push(k.r, k.g, k.b); } };
+  for (const [h, t, r] of city.back) { if (r.length < 3) continue; const G = rise(...r[0]), from = P.length; const wall = tint[t], n = Math.max(1, Math.round(h / 3.2)), pane = wall.clone().lerp(dark, .62);
+    r.forEach((a, i) => { const b = r[(i + 1) % r.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .5) return; const nn = [(b[1] - a[1]) / l, 0, (b[0] - a[0]) / l], at = (y, o = 0) => p => [p[0] + nn[0] * o, y, -p[1] + nn[2] * o], quad = (y0, y1, k, o) => { const f = at(y0, o), g = at(y1, o); put(f(a), f(b), g(b), nn, k); put(f(a), g(b), g(a), nn, k); }; quad(-3, h, wall); if (l > 5) for (let f = 0; f < n; f++) quad(h / n * (f + .32), h / n * (f + .74), pane, .05); });
+    for (const t of THREE.ShapeUtils.triangulateShape(r.map(q => new THREE.Vector2(...q)), [])) put(...t.map(i => [r[i][0], h, -r[i][1]]), [0, 1, 0], dark); if (G) for (let i = from + 1; i < P.length; i += 3) P[i] += G; }
+  return { position: new Float32Array(P), normal: new Float32Array(N), color: new Float32Array(C) };
+}

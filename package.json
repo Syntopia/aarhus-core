@@ -1,0 +1,23 @@
+{
+  "name": "aarhus-core",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "fetch": "sh scripts/fetch-osm.sh",
+    "heights": "sh scripts/fetch-heights.sh && node --max-old-space-size=8000 scripts/extract-model.mjs",
+    "data": "node scripts/build-data.mjs",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@mlightcad/libredwg-web": "^0.10.0",
+    "clipper-lib": "^6.4.2",
+    "straight-skeleton": "^3.0.0",
+    "vite": "^8.4.5"
+  }
+}
