@@ -1,3 +1,4 @@
+import { NORTH, SOUTH } from './rail-plan.js';
 import * as THREE from 'three';
 import { LAYER as L } from './textures.js';
 import { Pen, meshOf, tilesOf } from './mesh.js';
@@ -7,8 +8,10 @@ import { repairs, drawRepairs, dents } from './repairs.js';
 import { waterMaterial } from './water.js';
 const hex = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; };
 export const KERB = .12, WATER = -2.05;
-const FLOOR = { brick: [KERB, L.clinker, '#a56757'], lot: [0, L.asphalt, '#7c7d7e'], tar: [KERB, L.asphalt, '#85868a'], paint: [KERB + .012, L.asphalt, '#dcdbd6'], fanroad: [0, L.fan, '#a89c8f'], fan: [KERB, L.fan, '#ad9688'], road: [0, L.asphalt, '#77787a'], settRoad: [0, L.sett, '#a29b94'], cycle: [KERB * .6, L.asphalt, '#7d7f82'], sett: [KERB, L.sett, '#bbad9c'], court: [KERB, L.clinker, '#c2a083'], green: [KERB, L.grass, '#6d8550'], slab: [KERB, L.slab, '#a8a297'], stone: [KERB, L.clinker, '#b0a590'], band: [KERB, L.sett, '#6f7072'], yard: [KERB, L.clinker, '#988e82'], bed: [KERB, L.grass, '#8a6a4a'], gravel: [KERB, L.asphalt, '#b5a488'], walk: [KERB, L.asphalt, '#8a8a87'], pebble: [KERB, L.cobble, '#b9aa95'] };
+const FLOOR = { brick: [KERB, L.clinker, '#a56757'], lot: [0, L.asphalt, '#7c7d7e'], tar: [KERB, L.asphalt, '#85868a'], paint: [KERB + .012, L.asphalt, '#dcdbd6'], fanroad: [0, L.fan, '#a89c8f'], fan: [KERB, L.fan, '#ad9688'], road: [0, L.asphalt, '#77787a'], settRoad: [0, L.sett, '#a29b94'], cycle: [KERB * .6, L.asphalt, '#7d7f82'], sett: [KERB, L.sett, '#bbad9c'], court: [KERB, L.clinker, '#c2a083'], green: [KERB, L.grass, '#6d8550'], slab: [KERB, L.slab, '#a8a297'], stone: [KERB, L.clinker, '#b0a590'], band: [KERB, L.sett, '#6f7072'], yard: [KERB, L.clinker, '#988e82'], bed: [KERB, L.grass, '#8a6a4a'], gravel: [KERB, L.asphalt, '#b5a488'], ballast: [KERB, L.grass, '#7d7062'], sand: [KERB, L.grass, '#b9a988'], walk: [KERB, L.asphalt, '#8a8a87'], pebble: [KERB, L.cobble, '#b9aa95'] };
 // everything about the ground as plain numbers. It takes about a second, so a worker does it (build.js) and ground() below makes it something to draw
+// open land all round, with a hole for the railway cutting, which lies deeper
+const openLand = () => { const R = 3000, s = new THREE.Shape([[-R, -R], [R, -R], [R, R], [-R, R]].map(p => new THREE.Vector2(...p))); s.holes.push(new THREE.Path([...NORTH, ...[...SOUTH].reverse()].map(p => new THREE.Vector2(...p)))); return new THREE.ShapeGeometry(s); };
 export function layGround(city) {
   const pen = new Pen();
   const flat = (pen, polys, y, lay, col) => { for (const p of polys) { const [o, ...h] = p.map(r => r.map(q => new THREE.Vector2(q[0], q[1]))), all = [o, ...h].flat(), tri = THREE.ShapeUtils.triangulateShape(o, h), i0 = pen.n; for (const q of all) pen.v(q.x, y, -q.y, 0, 1, 0, q.x, -q.y, col, lay, 0); for (const t of tri) pen.I.push(i0 + t[0], i0 + t[1], i0 + t[2]); } };
@@ -16,12 +19,17 @@ export function layGround(city) {
   for (const [a, polys] of city.lanes || []) { const c = Math.cos(a), s = Math.sin(a), i0 = pen.n; flat(pen, polys, 0, L.cobble, hex('#a3a19e')); for (let i = i0; i < pen.n; i++) { const x = pen.P[i * 3], y = -pen.P[i * 3 + 2]; pen.U[i * 2] = -x * s + y * c; pen.U[i * 2 + 1] = x * c + y * s; } } // courses run across each street
   const G = hex('#aaa59b'), dark = hex('#8d8a84');
   const rim = city.area.flatMap(r => r.map((a, i) => [a, r[(i + 1) % r.length]])), onRim = p => rim.some(([a, b]) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy, u = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l)); return Math.hypot(p[0] - a[0] - dx * u, p[1] - a[1] - dy * u) < .1; }), edge = (a, b) => onRim(a) && onRim(b) && onRim([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+  const sandy = p => p[0] > 960 && p[0] < 1141 && p[1] > 1505; // the beach below Riis Skov has no quay
   const own = custom(city), strip = (r, face, lo, top0, top, wide, col, lay) => { // stone edge around a polygon whose inside lies to the left
-    for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .02 || edge(a, b) || lo < -1 && own(a, b)) continue; const dx = (b[0] - a[0]) / l, dy = (b[1] - a[1]) / l, n = [-dy, 0, -dx], out = p => [p[0] + dy * wide, p[1] - dx * wide], A = out(a), B = out(b), hi = top0 + pen.hair();
+    for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .02 || edge(a, b) || lo < -1 && (own(a, b) || sandy(a) && sandy(b))) continue; const dx = (b[0] - a[0]) / l, dy = (b[1] - a[1]) / l, n = [-dy, 0, -dx], out = p => [p[0] + dy * wide, p[1] - dx * wide], A = out(a), B = out(b), hi = top0 + pen.hair();
       pen.quad([b[0], lo, -b[1]], [a[0], lo, -a[1]], [a[0], hi, -a[1]], [b[0], hi, -b[1]], n, [0, lo, l, lo, l, hi, 0, hi], face, lay, 0); pen.quad([b[0], hi, -b[1]], [a[0], hi, -a[1]], [A[0], hi, -A[1]], [B[0], hi, -B[1]], [0, 1, 0], [0, 0, l, 0, l, wide, 0, wide], col, L.granite, 0);
       if (hi > KERB + .03) pen.quad([A[0], KERB, -A[1]], [B[0], KERB, -B[1]], [B[0], hi, -B[1]], [A[0], hi, -A[1]], [dy, 0, dx], [0, 0, l, 0, l, .1, 0, .1], col, L.granite, 0); } };
   for (const r of city.kerbs) strip(r, G, 0, KERB + .006, 0, .16, G, L.granite);
   for (const r of city.river) strip(r, dark, -3, KERB + .14, 0, .42, G, L.stone);
+  // sand sloping into the water instead: [metres out, height, colour, wet]
+  { const SAND = [[-.3, KERB - .012, '#b9a988'], [3, -.75, '#b9a988'], [7.3, -1.8, '#b9a988'], [9, -2.12, '#93846a'], [17, -3.2, '#7d705a']];
+    for (const r of city.river) { const n = r.length, seg = i => { const a = r[(i + n) % n], b = r[(i + 1 + n) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; }, at = (i, [d, y]) => { const p = seg(i - 1), q = seg(i), m = [p[0] + q[0], p[1] + q[1]], k = Math.min(1.4, 2 / (m[0] ** 2 + m[1] ** 2)), j = (i + n) % n, end = !sandy(r[(j - 1 + n) % n]) ? q : !sandy(r[(j + 1) % n]) ? p : [m[0] * k, m[1] * k]; return [r[j][0] + end[0] * d, y, -(r[j][1] + end[1] * d)]; };
+      for (let i = 0; i < n; i++) if (sandy(r[i]) && sandy(r[(i + 1) % n])) for (let k = 0; k + 1 < SAND.length; k++) { const A = at(i, SAND[k]), B = at(i + 1, SAND[k]), C = at(i + 1, SAND[k + 1]), D = at(i, SAND[k + 1]), s = seg(i), t = (SAND[k][1] - SAND[k + 1][1]) / (SAND[k + 1][0] - SAND[k][0]), l = Math.hypot(t, 1); pen.quad(A, B, C, D, [s[0] * t / l, 1 / l, -s[1] * t / l], [A[0], A[2], B[0], B[2], C[0], C[2], D[0], D[2]], hex(SAND[k + 1][2]), L.grass, 0); } } }
   const list = repairs(city); drawRepairs(pen, list, { 1: hex(FLOOR.road[2]), 2: hex(FLOOR.settRoad[2]), 3: hex(FLOOR.sett[2]) });
   // markings
   let coat = 0; const over = () => (coat = (coat + 1) % 11) * .0006; // lines cross: each lies a hair above the last
@@ -53,7 +61,7 @@ export function ground(d, city, mat) {
   const group = new THREE.Group(); group.add(...tilesOf(d.land, mat)); if (d.bank) group.add(meshOf(d.bank, mat));
   const w = meshOf(d.water, waterMaterial()); w.renderOrder = 1; /* after the streets that hide most of it */ w.castShadow = false; group.add(w);
   // land beyond the mapped area, so the edge never shows the void
-  const far = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshStandardMaterial({ color: 0x77806a, roughness: 1 })); far.rotation.x = -Math.PI / 2; far.position.y = -2.6; group.add(far);
+  const far = new THREE.Mesh(openLand(), new THREE.MeshStandardMaterial({ color: 0x77806a, roughness: 1 })); far.rotation.x = -Math.PI / 2; far.position.y = -2.6; group.add(far);
   const bare = (a, m) => { const g = new THREE.BufferGeometry(); for (const k in a) k === 'index' ? g.setIndex(new THREE.BufferAttribute(a[k], 1)) : g.setAttribute(k, new THREE.BufferAttribute(a[k], 3)); return new THREE.Mesh(g, new THREE.MeshStandardMaterial(m)); };
   group.add(bare(d.beyond, { vertexColors: true, roughness: .95 })); if (d.country) { const m = bare(d.country, { color: 0x6f7560, roughness: 1 }); m.receiveShadow = true; group.add(m); } return { group, seats: d.seats, ...dents(city, d.list) };
 }

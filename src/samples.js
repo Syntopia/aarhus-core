@@ -1,0 +1,97 @@
+// Short, shared Web Audio buffers. Only the street reflections need the device's sample rate.
+// Wrap the tails of individual sounds onto the start so the loops need no fade or silent gap.
+const random = Math.random, noise = () => 2 * random() - 1, tau = 2 * Math.PI;
+
+export function samples(ac) {
+  function make(rate, seconds, channels, fill) {
+    const b = ac.createBuffer(channels, Math.round(rate * seconds), rate);
+    for (let i = 0; i < channels; i++) fill(b.getChannelData(i), rate);
+    return b;
+  }
+
+  const white = make(24000, 2.7, 1, d => {
+    for (let i = 0; i < d.length; i++) d[i] = noise();
+  });
+
+  // One four-cylinder cycle takes 1/15 s at 1800 rpm. The firing order repeats,
+  // but the charge, timing and rush of gas past the exhaust valves vary a little.
+  const motor = make(24000, 24 / 15, 1, (d, rate) => {
+    const strength = [1, .84, .94, .8], spacing = rate / 60;
+    const firing = new Float32Array(spacing);
+    for (let j = 0; j < spacing; j++) {
+      const t = j / spacing;
+      const pulse = (1 - 14 * t) * Math.exp(-10 * t) * Math.min(1, t * 38);
+      const tail = Math.sin(tau * (2.7 * t - .65 * t * t)) * (1 - t) ** 3;
+      firing[j] = pulse + .39 * tail;
+    }
+    let air = 0;
+    for (let i = 0; i < 96; i++) {
+      const start = Math.round((i + .06 + .024 * noise() + .015 * Math.sin(i * .31)) * spacing);
+      const power = strength[i % 4] * (1 + .13 * noise());
+      for (let j = 0; j < spacing; j++) {
+        const t = j / spacing;
+        air += .32 * (noise() - air);
+        d[(start + j) % d.length] += power * (firing[j] + air * (.72 - .62 * t));
+      }
+    }
+  });
+
+  // A pair of tyre tracks. Playback speed sets the number of joints crossed per
+  // second. The suspension and tyre resonances are filters at fixed frequencies.
+  const joints = make(12000, 2, 2, d => {
+    for (let i = 0; i < 64; i++) {
+      const start = Math.floor((i + .38 * noise() + 1) * d.length / 64), a = .2 + random() ** 2;
+      for (let j = 0; j < 80; j++) {
+        const t = j / 80;
+        d[(start + j) % d.length] += a * (1 - t) ** 3 * (Math.sin(tau * t) + .55 * noise());
+      }
+    }
+  });
+
+  // The very short high transients that stand out above distant rain.
+  // Some drops break up and hit a second time just after the first.
+  const drops = make(24000, 3.7, 1, (d, rate) => {
+    for (let i = 0; i < 165; i++) {
+      const start = random() * d.length | 0, size = random() ** 3;
+      const length = rate * (.002 + .008 * size), a = .13 + .36 * size;
+      const pitch = (3100 + 4200 * random() - 1200 * size) * tau / rate;
+      let y = 0;
+      for (let j = 0; j < length; j++) {
+        const t = j / length, x = noise();
+        y += (.8 - .55 * size) * (x - y);
+        const tap = Math.sin(pitch * j * (1 + .21 * t));
+        d[(start + j) % d.length] += a * (1 - t) * (1 - t) * (y + .32 * tap) * Math.min(1, j / 3);
+      }
+      if (size > .6) {
+        const at = start + Math.round(rate * (.008 + .022 * random()));
+        for (let j = 0; j < 140; j++) d[(at + j) % d.length] += .092 * noise() * (1 - j / 140);
+      }
+    }
+  });
+
+  // Drops on the roof have a short low knock and a little bright tick.
+  // The metal rings at its own pitch, regardless of the size of the drop.
+  const taps = make(12000, 3.6, 1, (d, rate) => {
+    for (let i = 0; i < 330; i++) {
+      const start = random() * d.length | 0, size = random() ** 2;
+      const a = .075 + .24 * size, length = rate * (.003 + .01 * size);
+      let body = 0;
+      for (let j = 0; j < length; j++) {
+        const t = 1 - j / length, x = noise();
+        body += .28 * (x - body);
+        d[(start + j) % d.length] += a * t * t * (body + .49 * x * t);
+      }
+    }
+  });
+
+  const street = make(ac.sampleRate, .54, 2, (d, rate) => {
+    const decay = Math.exp(-11 / rate);
+    let level = 1, y = 0;
+    for (let i = Math.floor(.015 * rate); i < d.length; i++) {
+      y += .28 * (noise() - y);
+      d[i] = y * level;
+      level *= decay;
+    }
+  });
+  return { white, motor, joints, drops, taps, street };
+}

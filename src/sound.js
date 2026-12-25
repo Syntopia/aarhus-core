@@ -1,6 +1,9 @@
-// The sound of the city, all worked out in code: engine, tyres on each kind of paving, rain, murmur at the cafés, passing cars, the tram
-// and its bell, and the cathedral. Browsers only allow sound after a key or a click, so nothing is made before that.
+// The sound of the city starts at the first key or click. Web Audio makes
+// the engine, surfaces and weather. Small location sounds load on approach.
+import { ambience } from './ambience.js';
 import { SHOPS, ROOM } from './rooms.js';
+import { samples } from './samples.js';
+import { asset } from './unpack.js';
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), CATHEDRAL = [155, 111];
 
 // which paving lies under each metre: 0 asphalt, 1 slabs, 2 sett, 3 cobbles, 4 grass
@@ -11,75 +14,422 @@ export function paving(city) {
 }
 export const ROUGH = [.06, .16, .6, 1, .75];
 
-export function sound(S, { world, city, rail, agents }) {
-  let ac, N, started = false, bellIn = 40, bellGap = 0, scan = 0, near = [], clink = 1, slip = 0, load = 0, rpm = 850, gear = 0, street = 1, hit = 0, knock1 = 0, wipe = 0, lastV = 0;
-  let talk = []; const hearShops = () => { const cafes = SHOPS.filter(s => [ROOM.cafe, ROOM.bar, ROOM.restaurant, ROOM.bakery].includes(s[6])).map(s => [(s[0] + s[2]) / 2 + s[4] * 1.5, (s[1] + s[3]) / 2 + s[5] * 1.5]), tables = city.props.tables.map(t => [t[0], t[1]]); talk = [...cafes, ...tables]; }; hearShops();
-  const buffer = (sec, make, ch = 1) => { const b = ac.createBuffer(ch, sec * ac.sampleRate | 0, ac.sampleRate); for (let c = 0; c < ch; c++) make(b.getChannelData(c), ac.sampleRate, c); return b; };
-  const loop = (b, to, rate = 1) => { const s = ac.createBufferSource(); s.buffer = b; s.loop = true; s.playbackRate.value = rate; s.connect(to); s.start(0, Math.random() * b.duration); return s; };
-  const gain = (v, to) => { const g = ac.createGain(); g.gain.value = v; g.connect(to); return g; }, filter = (type, f, q, to) => { const b = ac.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.connect(to); return b; }, panner = to => { const p = ac.createStereoPanner(); p.connect(to); return p; };
-  const set = (p, v, t = .08) => p.setTargetAtTime(v, ac.currentTime, t);
-  // join the end of a loop to its start
-  const seam = (d, n) => { for (let i = 0; i < n; i++) { const k = i / n, j = d.length - n + i; d[j] = d[j] * Math.sqrt(1 - k) + d[i] * Math.sqrt(k) * (k > .999 ? 1 : 1); } };
+const GEARS = [575, 351, 243, 181, 139, 111]; // rpm per metre/second
+const STONE = [0, .22, .65, 1, 0], SPACING = [1, .62, .21, .145, 1];
+
+export function sound(S, scene) {
+  const { world, city, rail, agents } = scene;
+  let ac, N, talk = [], near, scan = 0, clink = 1, bellIn = 40, bellGap = 0;
+  let load = 0, rpm = 850, gear = 0, shift = 0, lastV = 0, hit = -1, knock = -1, heel = 1, drip = 0;
+  function hearShops() {
+    const cafes = SHOPS.filter(s => [ROOM.cafe, ROOM.bar, ROOM.restaurant, ROOM.bakery].includes(s[6]));
+    talk = cafes.map(s => [(s[0] + s[2]) / 2 + s[4] * 1.5, (s[1] + s[3]) / 2 + s[5] * 1.5]);
+    talk.push(...city.props.tables);
+  }
+  hearShops();
+
+  // Skip unchanged targets, especially the silent layers and parked vehicles.
+  const targets = new WeakMap();
+  function set(p, v, t = .08) {
+    if (targets.get(p) === v) return;
+    targets.set(p, v);
+    p.setTargetAtTime(v, ac.currentTime, t);
+  }
+  function gain(v, to) {
+    const g = ac.createGain(); g.gain.value = v; g.connect(to); return g;
+  }
+  function filter(type, hz, q, to) {
+    const b = ac.createBiquadFilter(); b.type = type; b.frequency.value = hz; b.Q.value = q; b.connect(to); return b;
+  }
+  function panner(to, side = 0) {
+    const p = ac.createStereoPanner(); p.pan.value = side; p.connect(to); return p;
+  }
+  function loop(buffer, to, rate = 1, period = 0) {
+    const s = ac.createBufferSource(); s.buffer = buffer; s.loop = true; s.playbackRate.value = rate;
+    // A fifth of a second of matching audio at both ends of encoded loops
+    // keeps decoder padding outside the seam.
+    if (period) { s.loopStart = .2; s.loopEnd = .2 + period; }
+    s.connect(to); s.start(ac.currentTime, s.loopStart + Math.random() * (period || buffer.duration)); return s;
+  }
 
   function build() {
-    ac = new (window.AudioContext || window.webkitAudioContext)(); const out = ac.createDynamicsCompressor(); out.threshold.value = -14; out.ratio.value = 5; out.connect(ac.destination); const master = gain(0, out);
-    const white = buffer(3, d => { for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }), brown = buffer(4, d => { let y = 0; for (let i = 0; i < d.length; i++) { y = y * .985 + (Math.random() * 2 - 1) * .12; d[i] = y; } seam(d, 4000); });
-    // echo between the houses
-    const hall = ac.createConvolver(); hall.buffer = buffer(1.7, (d, sr) => { for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = (Math.random() * 2 - 1) * Math.exp(-t * 4.6) * (t < .012 ? 0 : 1) + (Math.random() < .0016 && t < .16 ? (Math.random() - .5) * 2.2 : 0); } }, 2); hall.connect(gain(.32, master)); const echo = gain(.35, hall);
-    // engine: a waveform of four firings per two turns, uneven like a real one, through the hush of a modern car
-    const eng = gain(0, master), echoE = gain(.25, echo); eng.connect(echoE); const mufA = filter('lowpass', 420, .8, eng), re = new Float32Array(24), im = new Float32Array(24); for (let k = 1; k < 24; k++) { const main = k % 4 === 0 ? 1 : k % 2 === 0 ? .22 : .07; im[k] = main / Math.pow(k / 4, .9) * (k < 4 ? .5 : 1); re[k] = .3 * im[k] * Math.sin(k * 2.1); } const wave = ac.createPeriodicWave(re, im), osc = [0, 7].map(d => { const o = ac.createOscillator(); o.setPeriodicWave(wave); o.detune.value = d; o.connect(mufA); o.start(); return o; }), intakeG = gain(0, eng), intake = filter('bandpass', 300, 1.2, intakeG); loop(white, intake);
-    // tyres
-    const roadG = gain(0, master), roadF = filter('bandpass', 700, .5, roadG); loop(white, roadF); const lowG = gain(0, master); loop(brown, filter('lowpass', 160, .7, lowG)); const wetG = gain(0, master), wetF = filter('highpass', 2600, .4, wetG); loop(white, wetF);
-    // stones: one knock per stone, a little early or late, each on its own pitch
-    const knock = (n, hard) => buffer(2, (d, sr) => { for (let i = 0; i < n * 2; i++) { const at = (i + (Math.random() - .5) * .35) / (n * 2) * d.length, f = 75 + 60 * Math.random(), a = .5 + .5 * Math.random(); for (let k = 0; k < sr * .035; k++) { const j = (at + k + d.length | 0) % d.length, t = k / sr; d[j] += a * Math.exp(-t * 95) * (Math.sin(6.283 * f * t * (1 - t * 4)) * .8 + (Math.random() * 2 - 1) * hard); } } }, 2);
-    const stoneG = gain(0, master), stoneF = filter('lowpass', 1400, .5, stoneG), stones = loop(knock(14, .28), stoneF); stoneG.connect(gain(.2, echo));
-    const skidG = gain(0, master), skid = filter('bandpass', 950, 7, skidG), skid2 = filter('bandpass', 1480, 9, skidG); loop(white, skid); loop(white, skid2, .93);
-    // wind and the town far away
-    const airG = gain(.05, master); loop(brown, filter('lowpass', 260, .5, airG), .6); const windG = gain(0, master); loop(white, filter('bandpass', 480, .6, windG), .7);
-    // rain: a wash of far drops, and near ones on the roof of the car
-    const rainG = gain(0, master); loop(white, filter('highpass', 1900, .3, gain(.5, rainG)), .8); const roofG = gain(0, master), drops = loop(buffer(4, (d, sr) => { for (let n = 0; n < 620; n++) { const at = Math.random() * d.length | 0, f = 420 + 1500 * Math.random() ** 2, a = .12 + .5 * Math.random() ** 4; for (let k = 0; k < sr * .03; k++) { const t = k / sr; d[(at + k) % d.length] += a * Math.exp(-t * 170) * Math.sin(6.283 * f * t); } } }, 2), roofG);
-    // talk: a dozen people whose words never come clear. Each voice is a buzz shaped by two resonances that drift from vowel to vowel
-    const murmur = buffer(9, (d, sr, ch) => { const V = [[700, 1200], [400, 1900], [350, 800], [550, 1650], [300, 2200], [600, 1000]], L = d.length; for (let v = 0; v < 9; v++) { const f0 = (v % 2 ? 188 : 112) * (.85 + .3 * Math.random()), loud = .35 + .65 * Math.random(); let ph = 0, i = 0, a1 = 0, a2 = 0, b1 = 0, b2 = 0, env = 0; while (i < L) { const word = sr * (.09 + .15 * Math.random()) | 0, quiet = Math.random() < .2, long = quiet && Math.random() < .55 ? 5 : 1, [F1, F2] = V[Math.random() * 6 | 0], lift = 1 + .22 * (Math.random() - .5), want = quiet ? 0 : loud * (.5 + .5 * Math.random()), r = .965, c1 = 2 * r * Math.cos(6.283 * F1 / sr), c2 = 2 * r * Math.cos(6.283 * F2 / sr); for (let k = 0; k < word * long && i < L; k++, i++) { ph += f0 * lift / sr; if (ph > 1) ph -= 1; env += (want * Math.sin(Math.PI * Math.min(1, k / word)) - env) * .004; const x = (ph < .12 ? 1 - ph / .06 : 0) + (Math.random() - .5) * .10, y1 = x + c1 * a1 - r * r * a2, y2 = x + c2 * b1 - r * r * b2; a2 = a1; a1 = y1; b2 = b1; b1 = y2; d[i] += (y1 + y2 * .55) * env * .020; } } } seam(d, sr * .4 | 0); }, 2);
-    const talkP = panner(master), talkG = gain(0, talkP); talkP.connect(gain(.4, echo)); const talkF = filter('lowpass', 2400, .4, talkG); loop(murmur, talkF);
-    // three nearest cars and the tram
-    const cars = [0, 1, 2].map(i => { const p = panner(master), g = gain(0, p), f = filter('bandpass', 520, .5, g); p.connect(gain(.18, echo)); loop(white, f, .7 + i * .12); const lo = gain(.8, g); loop(brown, filter('lowpass', 120, .7, lo), .9 + i * .1); return { p, g, f }; });
-    const tp = panner(master), tramG = gain(0, tp); tp.connect(gain(.3, echo)); const hum = [1, 2.01, 5.03].map((m, i) => { const o = ac.createOscillator(); o.type = i ? 'sine' : 'triangle'; o.connect(gain([.35, .22, .07][i], tramG)); o.start(); return [o, m]; }), tramN = filter('bandpass', 340, .6, gain(1.1, tramG)); loop(white, tramN);
-    N = { white, master, eng, mufA, osc, intakeG, intake, roadG, roadF, lowG, wetG, stoneG, stoneF, stones, skidG, skid, skid2, windG, airG, rainG, roofG, talkG, talkP, talkF, cars, tp, tramG, hum, tramN, echo };
-  }
-  // struck metal: a set of partials [ratio, loudness, seconds it rings]
-  function strike(base, parts, level, pan, wet, when = 0, soft = 9000) { const t0 = ac.currentTime + when, p = panner(N.master), f = filter('lowpass', soft, .3, p), send = gain(wet, N.echo); p.pan.value = pan; f.connect(send); for (const [r, a, s] of parts) for (const beat of [0, .35]) { const o = ac.createOscillator(), g = gain(0, f); o.frequency.value = base * r + beat; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(level * a * .5, t0 + .004); g.gain.exponentialRampToValueAtTime(1e-5, t0 + s); o.connect(g); o.start(t0); o.stop(t0 + s + .05); } setTimeout(() => p.disconnect(), (when + Math.max(...parts.map(q => q[2])) + 2) * 1000); }
-  const CHURCH = [[.5, .55, 9], [1, .7, 6.5], [1.19, .55, 5], [1.5, .3, 3.6], [2, .6, 3.4], [2.52, .2, 1.8], [3.01, .22, 1.5], [4.1, .14, .9], [5.4, .08, .5]], GONG = [[1, 1, 1.5], [2.76, .5, .8], [5.4, .3, .35], [8.9, .15, .15]], GLASS = [[1, 1, .3], [2.7, .5, .16], [5.1, .25, .08]];
+    const { white, motor, joints, drops, taps, street } = samples(ac);
+    const out = ac.createDynamicsCompressor();
+    out.threshold.value = -10; out.knee.value = 9; out.ratio.value = 8; out.attack.value = .002; out.release.value = .18;
+    // Keep headroom for several nearby impacts in the compressor's attack time.
+    const limit = ac.createWaveShaper();
+    limit.curve = Float32Array.from({ length: 513 }, (_, i) => {
+      const x = (i - 256) / 128, peak = Math.abs(x) - .55;
+      return peak <= 0 ? x : Math.sign(x) * (.55 + .4 * Math.tanh(peak / .4));
+    });
+    out.connect(gain(.5, limit)); limit.connect(ac.destination);
+    const master = gain(0, filter('highpass', 28, -3, out));
+    // Windows dull the street. The engine mount, roof, wipers and suspension
+    // are heard through the body of the car and bypass the window filter.
+    const outside = gain(1, master), glass = filter('lowpass', 15000, -4, outside);
+    const hall = ac.createConvolver(); hall.buffer = street; hall.connect(gain(1.95, glass));
+    const echo = gain(.42, hall);
+    function spread(buffer, to, rate) {
+      for (const s of [-1, 1]) loop(buffer, panner(to, s * .78), rate * (1 + s * .037));
+    }
 
-  const wake = () => { if (!started) { started = true; build(); } if (ac.state === 'suspended' && !document.hidden) ac.resume(); };
-  addEventListener('keydown', wake); addEventListener('pointerdown', wake); document.addEventListener('visibilitychange', () => { if (!ac) return; document.hidden ? ac.suspend() : ac.resume(); });
+    // One crankshaft drives the exhaust, the lower body resonance and the intake.
+    const eng = gain(0, master), pipe = filter('lowpass', 360, -3, eng);
+    const crank = loop(motor, pipe, .47);
+    pipe.connect(filter('bandpass', 112, 1.6, gain(.85, eng)));
+    eng.connect(gain(.42, echo));
+    const intake = gain(0, eng), throat = filter('bandpass', 410, 1.9, intake);
+    crank.connect(throat);
+    loop(white, gain(.21, throat));
+    crank.connect(filter('bandpass', 990, 1.4, gain(.56, intake)));
+    const reverse = gain(0, master), whine = ac.createOscillator();
+    whine.type = 'triangle'; whine.connect(reverse); whine.start();
+
+    const road = gain(0, glass), tread = filter('bandpass', 700, .78, road);
+    spread(white, tread, .86);
+    const rumble = gain(0, master);
+    spread(white, filter('lowpass', 210, -2, rumble), .54);
+    const spray = gain(0, glass);
+    spread(white, filter('bandpass', 3400, .8, spray), 1);
+    road.connect(gain(.22, echo));
+    const bumps = gain(0, master), stones = loop(joints, filter('lowpass', 680, -3, bumps));
+    stones.connect(filter('bandpass', 129, 1.25, gain(1.7, bumps)));
+    const skid = gain(0, glass), rubber = filter('bandpass', 870, 14, skid);
+    const squeal = filter('bandpass', 1360, 29, gain(.65, skid));
+    loop(white, rubber); loop(white, squeal);
+
+    const air = gain(0, glass), wind = gain(0, glass);
+    spread(white, filter('lowpass', 410, -2, air), .53);
+    spread(white, filter('bandpass', 480, .65, wind), .72);
+    const rain = gain(0, glass), roof = gain(0, master);
+    // Distant wash, close splashes and softer taps heard through the roof.
+    const wash = filter('lowpass', 540, -5, gain(.82, rain));
+    spread(white, wash, .79);
+    spread(white, filter('lowpass', 8100, -5, gain(.19, rain)), 1.05);
+    spread(drops, gain(1.22, rain), 1);
+    const metal = filter('lowpass', 3050, -4, roof);
+    metal.connect(filter('bandpass', 815, 1.65, gain(.92, roof)));
+    spread(taps, metal, 1);
+    const wiper = gain(0, master), blade = filter('bandpass', 800, 1.6, wiper);
+    loop(white, blade);
+
+    const talkP = panner(glass), talkG = gain(0, talkP);
+    const voices = filter('lowpass', 4300, -3, talkG);
+    talkP.connect(gain(.65, echo));
+
+    const cars = [0, 1, 2].map(i => {
+      const p = panner(glass), g = gain(0, p), f = filter('bandpass', 700, .7, g);
+      const engine = loop(motor, filter('lowpass', 590, -3, g));
+      loop(white, gain(.64, f), .79 + i * .1); p.connect(gain(.32, echo));
+      return { p, g, f, engine, car: null };
+    });
+    const tp = panner(glass), tramG = gain(0, tp);
+    tp.connect(gain(.4, echo));
+    const hum = [1, 2.01, 5.03].map((m, i) => {
+      const o = ac.createOscillator(); o.type = i ? 'sine' : 'triangle';
+      o.connect(gain([.19, .092, .035][i], tramG)); o.start(); return [o, m];
+    });
+    const tramN = filter('bandpass', 340, .6, tramG);
+    loop(white, tramN);
+    N = { white, master, outside, glass, echo, eng, pipe, crank, intake, throat, reverse, whine,
+      road, tread, rumble, spray, bumps, stones, skid, rubber, squeal, air, wind, rain, roof, wiper, blade,
+      talkG, talkP, voices, cars, tp, tramG, hum, tramN };
+    N.ambience = ambience(ac, scene, N, { set, gain, filter, panner, loop, clip, strike, burst });
+  }
+
+  function drive(dt, me, v, { surface, wet, inside }) {
+    const gas = me.gas || 0, back = me.v < -.1, idle = 835 + 19 * Math.sin(ac.currentTime * 4.7);
+    shift = Math.max(0, shift - dt);
+    if (back || v < 1 || me.fresh) gear = shift = 0;
+    else if (!shift) {
+      if (gear < GEARS.length - 1 && v * GEARS[gear] > 2850 + gas * 1450) {
+        gear++; shift = .23;
+      } else if (gear && v * GEARS[gear] < 1250 + gas * 550) gear--;
+    }
+    // Clutch slip when pulling away. Let the revs fall and close the throttle
+    // briefly on each upshift. Reverse has its own single gear.
+    const wheel = v * (back ? 485 : GEARS[gear]);
+    const goal = Math.min(5700, Math.max(idle + gas * 1020, wheel));
+    rpm += (goal - rpm) * (1 - Math.exp(-dt * (shift ? 13 : 8)));
+    load += ((shift > .065 ? 0 : gas) - load) * (1 - Math.exp(-dt * 17));
+    const rev = clamp((rpm - 850) / 3600);
+    set(N.crank.playbackRate, rpm / 1800, .025);
+    set(N.pipe.frequency, (inside ? 255 : 360) + (inside ? 300 : 600) * load + 180 * rev);
+    set(N.eng.gain, me.afoot ? 0 : (.11 + .106 * load + .054 * rev) * (inside ? .85 : 1), .04);
+    set(N.throat.frequency, 395 + 355 * rev);
+    set(N.intake.gain, (.12 + load) * (inside ? .42 : 1.16));
+    set(N.whine.frequency, 170 + 95 * v);
+    set(N.reverse.gain, back && !me.afoot ? .014 * clamp(v / 5) : 0);
+
+    const speed = clamp(v / 19), grass = surface === 4, stone = STONE[surface];
+    set(N.tread.frequency, (grass ? 980 : 450) + 32 * v);
+    set(N.road.gain, (.13 - .055 * stone) * speed ** 1.18);
+    set(N.rumble.gain, (.14 + (grass ? .17 : .04 * stone)) * speed);
+    set(N.spray.gain, wet * .058 * speed ** 1.3);
+    set(N.stones.playbackRate, clamp(v / SPACING[surface] / 32, .24, 4), .045);
+    set(N.bumps.gain, stone * (.19 + .18 * speed) * clamp(v / 3), .05);
+    const slide = grass ? 0 : clamp((Math.abs(me.side) - 1.1) / 4) * (1 - wet * .62);
+    set(N.skid.gain, .68 * slide, .035);
+    if (slide) {
+      set(N.rubber.frequency, 720 + 275 * slide + 8 * v + 49 * Math.sin(ac.currentTime * 31), .024);
+      set(N.squeal.frequency, 1190 + 420 * slide + 65 * Math.sin(ac.currentTime * 23), .025);
+    }
+  }
+
+  // Partial frequency ratio, relative level and decay in seconds.
+  const CHURCH = [
+    [.496, .38, 12], [1, .58, 9], [1.194, .48, 7], [1.51, .28, 4], [2, .79, 6],
+    [2.67, .24, 3.4], [3.05, .37, 2.6], [3.94, .2, 1.7], [5.36, .17, 1.1], [6.42, .11, .75],
+  ];
+  const GONG = [[1, .8, 2.2], [1.027, .34, 1.25], [2.73, .62, 1.15], [5.4, .32, .42], [8.9, .18, .16]];
+  const GLASS = [[1, 1, .3], [2.7, .5, .16], [5.1, .25, .08]];
+
+  // Short taps, scuffs and crunches share the same noise with a fresh offset.
+  function burst(to, hz, level, length, delay = 0, attack = .003, q = .85) {
+    const t = ac.currentTime + delay, g = gain(0, to), s = ac.createBufferSource();
+    s.buffer = N.white; s.connect(filter('bandpass', hz, q, g));
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + attack);
+    g.gain.exponentialRampToValueAtTime(.00001, t + length);
+    s.start(t, Math.random() * 2); s.stop(t + length);
+  }
+
+  function strike(base, parts, level, pan, wet, when = 0, soft = 9000, to = N.glass) {
+    const t = ac.currentTime + when, p = panner(to, pan), f = filter('lowpass', soft, -3, p);
+    p.connect(gain(wet, N.echo));
+    for (const [r, a, s] of parts) {
+      // Only a long toll needs the slow beating of neighbouring partials.
+      const voices = s > 3 ? 2 : 1;
+      for (let i = 0; i < voices; i++) {
+        const o = ac.createOscillator(), g = gain(0, f);
+        o.frequency.value = base * r + i * .68;
+        g.gain.setValueAtTime(0, t);
+        const peak = level * a / voices;
+        g.gain.linearRampToValueAtTime(peak, t + .003);
+        if (s > .4) g.gain.exponentialRampToValueAtTime(peak * .22, t + s * .31);
+        g.gain.exponentialRampToValueAtTime(.00001, t + s);
+        o.connect(g); o.start(t); o.stop(t + s);
+      }
+    }
+  }
+
+  function step(surface, wet, loud = 1) {
+    if (!N || ac.state !== 'running' || !S.sound) return;
+    heel *= -1;
+    const foot = panner(N.master, heel * .14), grass = surface === 4;
+    foot.connect(gain(.57, N.echo));
+    const pitch = .88 + Math.random() * .24, a = loud * (.86 + .24 * Math.random());
+    burst(foot, 155 * pitch, .75 * a, .24, 0, .009, 1.5);
+    burst(foot, [720, 980, 1210, 1300, 2350][surface] * pitch, a * (grass ? .068 : .16), grass ? .34 : .097);
+    burst(foot, 510 * pitch, .31 * a, .205, .055 + .04 * Math.random(), .015);
+    burst(foot, (grass ? 3100 : 1850) * pitch, a * (.044 + .058 * wet + .064 * STONE[surface]), .32, .066, .027);
+  }
+
+  function impacts(me, inside) {
+    const now = ac.currentTime, change = Math.abs(me.v - lastV);
+    if (!me.afoot && !me.fresh && change > 1.4 && now - hit > .25) {
+      hit = now;
+      const h = clamp(change / 9);
+      strike(64, [[1, 1, .34], [1.73, .7, .23], [3.3, .3, .1]], .33 * h, 0, .5, 0, 1600, N.master);
+      burst(N.master, 380, .92 * h, .36); burst(N.glass, 1900, .49 * h, .23, .018);
+      burst(N.master, 180, .62 * h, .27, .075);
+    }
+    lastV = me.afoot ? 0 : me.v; me.fresh = false;
+    if (me.thump > .08) {
+      if (now - knock > .075) {
+        knock = now;
+        burst(N.master, 114, 1.8 * me.thump, .18, 0, .004, 1.65);
+        burst(N.master, 450, .32 * me.thump * (inside ? 1.3 : 1), .1, .014);
+      }
+      me.thump = 0;
+    }
+    if (me.clank) {
+      strike(310 + 60 * Math.random(), [[1, .8, .16], [2.3, .6, .11], [4.1, .4, .07]], .13 * me.clank, .1, .5, 0, 3200);
+      strike(290, [[1, .8, .12], [2.4, .5, .08]], .1 * me.clank, .1, .5, .09, 3000);
+      me.clank = 0;
+    }
+    if (agents.flap > 0) {
+      for (let i = 0; i < 12; i++) burst(N.glass, 600 + 900 * Math.random(), .105 * agents.flap * (1 - i / 15), .145, i * (.064 + .012 * Math.random()), .016);
+      agents.flap = 0;
+    }
+  }
+
+  function traffic(me, side, wet, height) {
+    // Keep each sound attached to the same vehicle as their distances cross.
+    const nearest = [];
+    for (const car of agents.cars) if (car.p) {
+      const d = Math.hypot(car.x - me.x, car.y - me.y, height);
+      if (d < 60) nearest.push({ car, d });
+    }
+    nearest.sort((a, b) => a.d - b.d);
+    nearest.length = Math.min(nearest.length, N.cars.length);
+    for (const n of N.cars) if (!nearest.some(q => q.car === n.car)) n.car = null;
+    for (const { car: a, d } of nearest) {
+      const n = N.cars.find(n => n.car === a) || N.cars.find(n => !n.car);
+      const elapsed = ac.currentTime - n.time;
+      const closing = n.car && elapsed > 0 ? clamp((n.distance - d) / elapsed, -45, 45) : 0;
+      n.car = a; n.distance = d; n.time = ac.currentTime;
+      const bus = a.type === 'bus', van = a.type === 'van', size = bus ? 1.28 : van ? 1.14 : 1;
+      const speed = clamp(a.v / 11), doppler = 343 / (343 - closing);
+      set(n.g.gain, .24 * size * (.26 + speed) / (1 + (d / 6) ** 2) * (1 + wet * .22), .07);
+      set(n.p.pan, side(a.x, a.y), .055);
+      set(n.engine.playbackRate, (.48 + .89 * speed) * doppler / (bus ? 1.48 : van ? 1.18 : 1), .07);
+      set(n.f.frequency, (230 + a.v * 61 + wet * 440) * doppler, .08);
+    }
+    for (const n of N.cars) if (!n.car) set(n.g.gain, 0, .15);
+
+    let best = 90, tram;
+    for (const t of rail.trams) for (const p of t.pts) {
+      const d = Math.hypot(p[0] - me.x, p[1] - me.y, height);
+      if (d < best) { best = d; tram = t; }
+    }
+    if (!tram) return set(N.tramG.gain, 0, .3);
+    const { pts, v } = tram, p = pts[pts.length >> 1];
+    set(N.tramG.gain, .25 / (1 + (best / 10) ** 2) * (.2 + clamp(v / 9)), .15);
+    set(N.tp.pan, side(p[0], p[1]), .1);
+    for (const [o, m] of N.hum) set(o.frequency, (48 + v * 13) * m, .15);
+    set(N.tramN.frequency, 240 + v * 55, .15);
+    const f = pts[0], ahead = Math.hypot(f[0] - me.x, f[1] - me.y) < 32, was = tram.wasStill;
+    tram.wasStill = v < .1;
+    if (ac.currentTime > bellGap && best < 60 && (was && v >= .1 || ahead && v > 2 && best < 24)) {
+      bellGap = ac.currentTime + 11;
+      for (const at of was ? [0, .42] : [0, .32]) strike(885, GONG, .105 / (1 + best / 20), side(f[0], f[1]), .75, at);
+    }
+  }
+
+  // One asynchronous decode per clip, at its own rate even on a 96 kHz device.
+  // Optional sounds can be absent offline without interrupting the simulation.
+  const clips = new Map(), decoders = new Map();
+  function clip(name) {
+    if (!clips.has(name)) {
+      clips.set(name, null);
+      const rate = name === 'cafe' ? 16000 : name === 'cycle' || name === 'park' ? 24000 : 22050;
+      fetch(asset('/sound/' + name + '.mp3')).then(async r => {
+        if (!r.ok) return;
+        if (!decoders.has(rate)) decoders.set(rate, new OfflineAudioContext(1, 1, rate));
+        clips.set(name, await decoders.get(rate).decodeAudioData(await r.arrayBuffer()));
+      }).catch(() => {});
+    }
+    return clips.get(name);
+  }
+
+  let phrase = 0, table = 1;
+  // Overlap short stretches of conversation from different parts of the clip.
+  // The clip has .2 s of matching audio at each end to keep MP3 padding outside the loop.
+  function conversation(crowd) {
+    const t = ac.currentTime, length = 2.8 + .7 * Math.random();
+    table = -table;
+    const g = gain(0, panner(N.voices, table * (.45 + .35 * Math.random())));
+    const s = ac.createBufferSource();
+    const pad = .2, period = 5.5;
+    s.buffer = crowd; s.loop = true; s.loopStart = pad; s.loopEnd = pad + period;
+    s.playbackRate.value = 1 + .065 * table + .08 * (Math.random() - .5);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(1, t + .42);
+    g.gain.setValueAtTime(1, t + length - .72);
+    g.gain.linearRampToValueAtTime(0, t + length);
+    s.connect(g); s.start(t, pad + Math.random() * period); s.stop(t + length);
+    phrase = t + 1 + .48 * Math.random();
+  }
+
+  let toll = 0, hours = 0, next = 0;
+  function town(dt, me, side, height, { rain, night }) {
+    if ((scan -= dt) <= 0) {
+      scan = .2;
+      let sum = 0, px = 0, py = 0;
+      for (const [x, y] of talk) {
+        const d2 = (x - me.x) ** 2 + (y - me.y) ** 2 + height ** 2;
+        if (d2 > 2500) continue;
+        const g = 1 / (1 + d2 / 30) * (1 - Math.sqrt(d2) / 50);
+        sum += g; px += x * g; py += y * g;
+      }
+      const loud = Math.min(1, sum * .5) * (1 - .25 * night) * (1 - .6 * rain);
+      const crowd = loud > .025 && clip('cafe');
+      if (crowd && ac.currentTime >= phrase) conversation(crowd);
+      set(N.voices.frequency, 1300 + 3000 * loud, .32);
+      set(N.talkG.gain, loud * .27, .3);
+      if (sum) set(N.talkP.pan, side(px / sum, py / sum) * .7, .3);
+      near = sum > .25 ? [px / sum, py / sum, loud] : null;
+    }
+    if (near && (clink -= dt * near[2]) < 0) {
+      clink = 2.5 + 5 * Math.random();
+      const pan = side(near[0], near[1]) + .23 * (Math.random() - .5);
+      const pitch = 1350 + 1600 * Math.random();
+      strike(pitch, GLASS, .009 * near[2], pan, .55);
+      burst(panner(N.glass, pan), 2600, .029 * near[2], .13);
+      if (Math.random() < .6) strike(pitch * 1.08, GLASS, .005 * near[2], pan, .35, .065 + .08 * Math.random());
+    }
+    // Schedule just the next bell. The listener may travel a long way during the chimes.
+    if ((bellIn -= dt) <= 0) {
+      bellIn = 210; toll = 0; hours = new Date().getHours() % 12 || 12; next = ac.currentTime;
+    }
+    if (hours && ac.currentTime + .12 >= next) {
+      const d = Math.hypot(CATHEDRAL[0] - me.x, CATHEDRAL[1] - me.y, height);
+      const a = .125 / (1 + (d / 150) ** 2), intro = toll < 8;
+      strike(intro ? (toll % 2 ? 196 : 262) : 131, CHURCH, a * (intro ? .62 : 1),
+        side(...CATHEDRAL) * .8, .88, Math.max(0, next - ac.currentTime), clamp(5000 - d * 7, 900, 5000));
+      next = Math.max(next, ac.currentTime);
+      next += toll === 7 ? 3.13 : intro ? .625 : 2.3;
+      if (++toll >= 8 + hours) hours = 0;
+    }
+  }
+
+  function wake() {
+    if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+    if (!N && S.sound) build();
+    if (ac.state === 'suspended' && !document.hidden) ac.resume();
+  }
+  addEventListener('keydown', wake);
+  addEventListener('pointerdown', wake);
+  document.addEventListener('visibilitychange', () => {
+    if (ac) document.hidden ? ac.suspend() : ac.resume();
+  });
+
   return {
-    hearShops, get on() { return started && ac.state === 'running'; }, get nodes() { return { ac, ...N }; }, wake, bells() { bellIn = 0; },
-    // a footstep: heel, then sole; sharp on stone, a rustle on grass
-    step(surface, wet, loud = 1) { if (!started || !N || ac.state !== 'running') return; for (const [at, a] of [[0, 1], [.055, .55]]) { const t = ac.currentTime + at, g = gain(0, N.master), s = ac.createBufferSource(); s.buffer = N.white; g.connect(gain(.12, N.echo)); s.connect(filter('bandpass', (surface === 4 ? 1500 : [620, 760, 900, 980][surface] ?? 760) * (.85 + .3 * Math.random()) * (1 + wet * .5), surface === 4 ? .5 : 1.1, g)); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime((surface === 4 ? .05 : .11) * a * loud, t + .004); g.gain.exponentialRampToValueAtTime(1e-4, t + (surface === 4 ? .13 : .06) + wet * .03); s.start(t, Math.random() * 2); s.stop(t + .2); } },
-    tick(dt, me, camera, { rain, wind = 0, wet, night, surface, inside }) {
-      if (!started || !N) return; set(N.master.gain, window.PAUSE ? 0 : S.sound * 1.5, .15); if (ac.state !== 'running') return;
-      const v = me.afoot ? 0 : Math.abs(me.v), e = camera.matrixWorldInverse.elements, side = (x, y) => { const dx = x - camera.position.x, dz = -y - camera.position.z, l = Math.hypot(dx, dz) || 1; return clamp((e[0] * dx + e[8] * dz) / l, -1, 1) * .85 * Math.min(1, l / 6); };
-      // engine: gears change with speed, revs drop between them
-      const gas = me.gas || 0, G = [3.2, 7.2, 11.5, 16.5, 23, 99]; if (v > G[gear] * (gas ? 1.12 : .8)) gear = Math.min(5, gear + 1); else if (gear && v < G[gear - 1] * (gas ? .66 : .52)) gear--; const goal = Math.max(820, 900 + v / G[Math.min(gear, 4)] * (gas ? 2500 : 1900) + (v < 2 ? gas * 700 : 0)); rpm += (goal - rpm) * (1 - Math.exp(-dt * (goal < rpm ? 7 : 4.5))); load += (gas - load) * (1 - Math.exp(-dt * 6));
-      const hz = rpm / 120; N.osc.forEach(o => set(o.frequency, hz, .03)); set(N.mufA.frequency, 190 + rpm * .11 + load * 520, .06); set(N.eng.gain, me.afoot ? 0 : (inside ? .105 : .08) * (.55 + .45 * load + rpm / 9000), .06); set(N.intake.frequency, 160 + rpm * .13); set(N.intakeG.gain, load * .30 * rpm / 3000);
-      // tyres
-      const k = clamp(v / 16), stony = [0, .10, .55, 1, 0][surface], muff = inside ? .55 : 1; set(N.roadG.gain, [.26, .21, .15, .13, .06][surface] * k ** 1.25 * muff); set(N.roadF.frequency, 380 + v * 42); set(N.lowG.gain, (.16 + (surface > 1 ? .30 : 0)) * k); set(N.wetG.gain, wet * .11 * clamp(v / 14) ** 1.4 * muff); set(N.stoneG.gain, stony * 1.5 * Math.min(1, v / 4.5) * (.55 + .45 * k), .05); set(N.stones.playbackRate, clamp(v * [1, .30, .62, .42, 1][surface] / 1.9, .12, 3.2), .05); set(N.stoneF.frequency, 500 + v * 110);
-      const sl = clamp((Math.abs(me.side) - 1.3) / 4) * (surface === 4 ? 0 : 1) * (1 - wet * .55); slip += (sl - slip) * (1 - Math.exp(-dt * 12)); set(N.skidG.gain, slip * .5, .03); set(N.skid.frequency, 820 + 260 * slip + v * 9); set(N.skid2.frequency, 1350 + 300 * slip);
-      if (!me.afoot && Math.abs(me.v - lastV) > 1.4 && !me.fresh) { const h = clamp(Math.abs(me.v - lastV) / 8); if (ac.currentTime - hit > .25) { hit = ac.currentTime; strike(58, [[1, 1, .28], [1.7, .7, .18], [3.3, .3, .1], [6.1, .18, .08]], .9 * h, 0, .5, 0, 1600); } } lastV = me.v; me.fresh = false;
-      if (me.thump > .08) { if (ac.currentTime - knock1 > .07) { knock1 = ac.currentTime; strike(46 + 20 * Math.random(), [[1, 1, .13], [1.9, .6, .09], [3.4, .3, .05]], .55 * me.thump * (inside ? 1.3 : 1), 0, .15, 0, 900); } me.thump = 0; }
-      if (me.clank) { strike(310 + 60 * Math.random(), [[1, .8, .16], [2.3, .6, .11], [4.1, .4, .07]], .22 * me.clank, .1, .5, 0, 3200); strike(290, [[1, .8, .12], [2.4, .5, .08]], .16 * me.clank, .1, .5, .09, 3000); me.clank = 0; }
-      if (agents.flap > 0) { const k = agents.flap; agents.flap = 0; for (let i = 0; i < 16; i++) { const t = ac.currentTime + i * (.05 + .012 * Math.random()), g = gain(0, N.master), s = ac.createBufferSource(); s.buffer = N.white; s.connect(filter('bandpass', 900 + 900 * Math.random(), 1.2, g)); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.09 * k * (1 - i / 20), t + .008); g.gain.exponentialRampToValueAtTime(1e-4, t + .045); s.start(t, Math.random() * 2); s.stop(t + .06); } }
-      // the wipers go to and fro in 1.45 seconds, as in look.js
-      if (inside && rain && !me.covered && (wipe -= dt) < 0) { wipe = .725; const t = ac.currentTime, g = gain(0, N.master), s = ac.createBufferSource(), f = filter('bandpass', 700, .8, g); s.buffer = N.white; s.connect(f); f.frequency.setValueAtTime(520, t); f.frequency.linearRampToValueAtTime(1100, t + .55); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.022, t + .2); g.gain.linearRampToValueAtTime(0, t + .66); s.start(t, Math.random() * 2); s.stop(t + .7); }
-      // weather and wind
-      set(N.rainG.gain, rain * (me.covered ? .035 : .17)); set(N.roofG.gain, rain * (me.covered ? 0 : inside ? 1.1 : .4)); set(N.windG.gain, (me.air ? .05 + (me.rush ? .3 * clamp(me.v / 45) * (me.covered ? .5 : 1) : .10 * clamp(me.v / 60)) : .10 * clamp(v / 30) ** 2) + .05 * Math.max(0, wind) ** 1.5 * (me.covered || inside ? .4 : 1), .5);
-      if ((scan -= dt) < 0) { scan = .2;
-        let sum = 0, px = 0, py = 0; for (const [x, y] of talk) { const d2 = (x - me.x) ** 2 + (y - me.y) ** 2; if (d2 > 2500) continue; const g = 1 / (1 + d2 / 30) * (1 - Math.sqrt(d2) / 50); sum += g; px += x * g; py += y * g; } const loud = Math.min(1, sum * .5) * (night > .9 ? .8 : 1) * (rain ? .6 : 1); set(N.talkG.gain, loud * .15 * (inside ? .5 : 1), .3); if (sum) set(N.talkP.pan, side(px / sum, py / sum) * .7, .3); near = sum > .25 ? [px / sum, py / sum, loud] : [];
-        const c = agents.cars.filter(a => a.p).map(a => [Math.hypot(a.x - me.x, a.y - me.y), a]).sort((a, b) => a[0] - b[0]); N.cars.forEach((n, i) => { const q = c[i]; if (!q || q[0] > 60) return set(n.g.gain, 0, .3); const a = q[1], big = a.type === 'bus' ? 2 : a.type === 'van' ? 1.4 : 1; set(n.g.gain, .36 * big * (.18 + clamp(a.v / 9)) / (1 + (q[0] / 7) ** 2) * (1 + wet * .5), .15); set(n.p.pan, side(a.x, a.y), .15); set(n.f.frequency, 300 + a.v * 45 + wet * 500, .2); });
-        let best = 1e9, T; for (const t of rail.trams) for (const p of t.pts) { const d = Math.hypot(p[0] - me.x, p[1] - me.y); if (d < best) { best = d; T = t; } } if (T && best < 90) { set(N.tramG.gain, .34 / (1 + (best / 11) ** 2) * (.22 + clamp(T.v / 9)), .15); const p = T.pts[T.pts.length >> 1]; set(N.tp.pan, side(p[0], p[1]), .15); for (const [o, m] of N.hum) set(o.frequency, (62 + T.v * 21) * m, .15); set(N.tramN.frequency, 240 + T.v * 55, .15);
-          const f = T.pts[0], ahead = Math.hypot(f[0] - me.x, f[1] - me.y) < 32, was = T.wasStill; T.wasStill = T.v < .1; if (ac.currentTime > bellGap && best < 60 && (was && T.v >= .1 || ahead && T.v > 2 && best < 24)) { bellGap = ac.currentTime + 11; for (const at of was ? [0, .42] : [0, .3, .6]) strike(1180, GONG, .22 / (1 + best / 22), side(f[0], f[1]), .7, at); } } else set(N.tramG.gain, 0, .3); }
-      if (near.length && (clink -= dt * near[2]) < 0) { clink = .5 + 2.6 * Math.random(); strike(1900 + 1900 * Math.random(), GLASS, .035 * near[2], side(near[0], near[1]) + .3 * (Math.random() - .5), .5); }
-      if ((bellIn -= dt) < 0) { bellIn = 210; const d = Math.hypot(CATHEDRAL[0] - me.x, CATHEDRAL[1] - me.y), a = .42 / (1 + (d / 170) ** 2), p = side(...CATHEDRAL) * .8, soft = clamp(5200 - d * 7, 900, 5200); for (let i = 0; i < 4; i++) { strike(262, CHURCH, a * .6, p, 1.1, i * 1.25, soft); strike(196, CHURCH, a * .6, p, 1.1, i * 1.25 + .62, soft); } const n = new Date().getHours() % 12 || 12; for (let i = 0; i < n; i++) strike(131, CHURCH, a, p, 1.2, 7.5 + i * 2.3, soft); }
+    hearShops, wake, step, bells() { bellIn = 0; },
+    get on() { return ac?.state === 'running'; }, get nodes() { return { ac, ...N }; },
+    pause() {
+      if (N) set(N.master.gain, 0, .04);
+    },
+    tick(dt, me, camera, opts) {
+      if (ac?.state !== 'running') return;
+      // The volume slider can wake a game that started muted.
+      if (!N && S.sound) build();
+      if (N) set(N.master.gain, S.sound * 1.5, .065);
+      if (!S.sound) {
+        lastV = me.afoot ? 0 : me.v;
+        me.thump = me.clank = agents.flap = 0;
+        return;
+      }
+      const { inside, rain, wind = 0, night, wipe = ac.currentTime } = opts;
+      const v = me.afoot ? 0 : Math.abs(me.v), e = camera.matrixWorldInverse.elements;
+      const height = me.air ? Math.max(0, me.z - world.height(me.x, me.y)) : 0;
+      const side = (x, y) => {
+        const dx = x - camera.position.x, dz = -y - camera.position.z;
+        return .88 * clamp((e[0] * dx + e[8] * dz) / Math.max(3, Math.hypot(dx, dz)), -1, 1);
+      };
+      drive(dt, me, v, opts);
+      impacts(me, inside);
+      set(N.glass.frequency, inside ? 1450 : me.covered ? 3900 : 15000);
+      set(N.outside.gain, inside ? .6 : 1);
+      N.ambience(dt, me, camera, side, height, opts);
+      set(N.air.gain, (me.covered ? .028 : .057 - night * .019) / (1 + height / 75), .6);
+      set(N.wind.gain, (me.air ? .035 + (me.rush ? .21 : .08) * clamp(me.v / 45) : .084 * clamp(v / 29) ** 2)
+        + .057 * Math.max(0, wind) ** 1.5 * (me.covered ? .35 : 1), .42);
+      const exposed = me.covered ? 0 : rain, phase = wipe * 2 * Math.PI / 1.45;
+      const gust = .74 + .44 * clamp(wind);
+      // A few closer drops on the windscreen or just beside the listener.
+      if (exposed && (drip -= dt * exposed) <= 0) {
+        drip = .09 + .65 * Math.random() ** 2;
+        const to = panner(inside ? N.master : N.glass, 1.65 * (Math.random() - .5));
+        const hz = (inside ? 1020 : 3100) * (.8 + .98 * Math.random());
+        burst(to, hz, exposed * (.092 + .17 * Math.random() ** 2), inside ? .078 : .047, 0, .0008, 2.3);
+      }
+      set(N.rain.gain, rain * gust * (me.covered ? .055 : .205), .24);
+      set(N.roof.gain, inside ? exposed * gust * .175 : 0);
+      set(N.wiper.gain, inside ? exposed * .048 * Math.abs(Math.sin(phase)) ** 1.6 : 0, .04);
+      if (inside && exposed) set(N.blade.frequency, 685 - 235 * Math.cos(phase));
+      traffic(me, side, opts.wet, height);
+      town(dt, me, side, height, opts);
     },
   };
 }

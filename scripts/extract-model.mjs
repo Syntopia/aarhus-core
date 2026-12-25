@@ -10,8 +10,8 @@ for (const e of db.entities) {
   if (e.type !== '3DFACE') continue;
   const c = [e.corner1, e.corner2, e.corner3, e.corner4 ?? e.corner3];
   { const q = [...c].sort((a, b) => a.z - b.z)[0], [x, y] = toLocal(q.x, q.y); if (!/ROOF|SUPER/.test(e.layer) && x > -1520 && x < 1220 && y > (x < -560 ? -100 : 180) && y < 2500) feet.push(x, y, q.z); } // where walls meet the ground: the hills (terrain.mjs)
-  if (c[0].y < sy && c[0].x < sx) continue;
-  if (c[0].x < ax || c[0].x > bx || c[0].y < ay || c[0].y > by) continue;
+  const south = () => { const [x, y] = toLocal(c[0].x, c[0].y); return x > -1190 && x < 1230 && y > -910 && y < 260; }; // the railway station, Godsbanen and the harbour
+  if ((c[0].y < sy && c[0].x < sx || c[0].x < ax || c[0].x > bx || c[0].y < ay || c[0].y > by) && !south()) continue;
   out.push((e.layer.includes('ROOF') ? 1 : 0) + (e.layer.includes('SUPER') ? 2 : 0), ...c.flatMap(p => [...toLocal(p.x, p.y), p.z]));
 }
 fs.writeFileSync('data/model2006/faces.f32', Buffer.from(new Float32Array(out).buffer));

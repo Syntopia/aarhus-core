@@ -5,7 +5,7 @@ ONLY="$1"
 # the map as it was at a given time: DATE=2026-12-25T14:00:00Z npm run fetch osm-addr. The dates of our extracts are in data/README.md
 if [ -n "$DATE" ]; then AT="[date:\"$DATE\"]"; else AT=""; fi
 cd "$(dirname "$0")/.."
-# four extracts of the map, and the addresses last: the old town, the harbour front with Aarhus Ø, Øgaderne with the university, and Den Gamle By with the Botanical Garden. Name one to fetch only that: fetch-osm.sh osm-uni
+# five extracts of the map, and the addresses last: the old town, the harbour front with Aarhus Ø, Øgaderne with the university, Den Gamle By with the Botanical Garden, and the south with the railway station, Godsbanen and the harbour. Name one to fetch only that: fetch-osm.sh osm-uni
 fetch() {
 BBOX="$1"; FILE="data/$2.json"; if [ -n "$ONLY" ] && [ "$ONLY" != "$2" ]; then return 0; fi
 Q="[out:json][timeout:60]$AT[bbox:$BBOX];(nwr[building];nwr[\"building:part\"];way[highway];nwr[\"area:highway\"];nwr[natural];way[waterway];nwr[landuse];nwr[leisure];nwr[place=square];way[railway];way[barrier];node[highway];node[amenity];node[shop];node[tourism];node[office];node[barrier];nwr[man_made];way[amenity];);out geom;"
@@ -22,4 +22,6 @@ fetch 56.1508,10.1975,56.1592,10.2165 osm
 fetch 56.1576,10.2060,56.1730,10.2375 osm-oe
 fetch 56.1575,10.1930,56.1745,10.2170 osm-uni
 fetch 56.1545,10.1820,56.1655,10.2000 osm-west
+fetch 56.1470,10.1815,56.1580,10.2270 osm-south
 ADDR=1 fetch 56.1508,10.1820,56.1745,10.2375 osm-addr # house numbers and their streets, for the plates on the walls
+ADDR=1 fetch 56.1470,10.1815,56.1566,10.2270 osm-addr-south

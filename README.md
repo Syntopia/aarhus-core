@@ -1,10 +1,10 @@
 # Aarhus Core
 
-A small, lightweight model of Aarhus that runs in the browser. Drive, walk or fly through the old town, Aarhus Ø, Øgaderne, the university park, Den Gamle By and the botanical garden.
+A small, lightweight model of Aarhus that runs in the browser. Drive, walk or fly through the old town, Aarhus Ø, Øgaderne, Trøjborg, the university park, Den Gamle By, the botanical garden, the railway station and the harbour.
 
-**[Open it](https://syntopia.github.io/aarhus-core/)**: about 12 MB to download, and it starts in seconds. Best on a computer with a keyboard and a graphics card.
+**[Open it](https://syntopia.github.io/aarhus-core/)**: about 14.5 MB to download, and it starts in seconds. Best on a computer with a keyboard and a graphics card.
 
-Nearly everything is procedural. Streets, house outlines, heights, house numbers and traffic lights come from open data; brick, windows, roofs, shops, weather, light, sound and traffic are made by code while it loads. Landmarks such as ARoS, Dokk1 and the cathedral are modelled in code by hand. It is not an exact copy: many details are placed by rule.
+Nearly everything is procedural. Streets, house outlines, heights, house numbers and traffic lights come from open data; brick, windows, roofs, shops, weather, light, most sounds and traffic are made by code. Small clips of birds, water, bicycle freewheels and café chatter load as you approach them. Nearby buildings shape the echoes you hear. Landmarks such as ARoS, Dokk1 and the cathedral are modelled in code by hand. It is not an exact copy: many details are placed by rule.
 
 ## Run it
 

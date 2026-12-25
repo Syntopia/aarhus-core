@@ -1,5 +1,6 @@
 // Two street levels at Sankt Clemens Bro. The rest of the map is flat; here the shopping street climbs a little onto its deck,
 // while Fiskergade and both quays dip beneath it. Used by the map builder and by the game. Metres, x = east, y = north.
+import * as RAIL from './rail-plan.js'; // the second place with two levels: the railway cutting and its bridges
 export const DECK = 1.6, BEAM = .42, ROAD = -2.9, QUAY = -1.3;
 export const deck = [[24.6, -36.1], [29.1, -28.2], [29.9, -26.7], [26.9, -21.4], [25.3, -18.6], [36.7, -3.3], [48.6, 12.5], [55.8, 4.1], [65.4, 18.1], [64.5, 19], [65, 19.7], [64.9, 20.7], [64.6, 21.6], [64, 22], [65.4, 24.3], [71.4, 18.8], [75.2, 14.6], [77.7, 11.8], [78.5, 10.8], [77.4, 9.4], [76.8, 9.7], [75.8, 9.8], [74.9, 9.6], [74.6, 9.2], [73.9, 9.9], [70.2, 4.7], [64, -4], [67.8, -7.7], [43.5, -40.2], [41.8, -39.7], [38.6, -38.7], [37.7, -39.9], [33.5, -45.8]];
 export const hole = [[56.6, -13.8], [60.5, -8.4], [62.5, -9.8], [58.6, -15.2]]; // stairs down to the covered walk
@@ -31,15 +32,16 @@ const hill = (x, y) => { if (x < -575 || x > -370 || y < -432 || y > -240) retur
 // The hills north of the old town (scripts/terrain.mjs): heights on a grid, smoothed so that slopes have no kinks. Zero in the old town and by the harbour
 let H = null; export const setHills = h => { H = h; };
 export const rise = (x, y) => { if (!H || y < H.y + 30) return 0; const u = (x - H.x) / H.c, v = (y - H.y) / H.c, i = Math.round(u), j = Math.round(v); if (i < 1 || j < 1 || i > H.w - 2 || j > H.h - 2) return 0; const a = u - i, b = v - j, p = [.5 * (.5 - a) ** 2, .75 - a * a, .5 * (.5 + a) ** 2], q = [.5 * (.5 - b) ** 2, .75 - b * b, .5 * (.5 + b) ** 2]; let s = 0; for (let n = 0; n < 3; n++) { const k = (j + n - 1) * H.w + i; s += q[n] * (p[0] * H.v[k - 1] + p[1] * H.v[k] + p[2] * H.v[k + 1]); } return s < .002 ? 0 : s; };
-export const isHigh = (x, y) => box(x, y) && high.some(r => inside(x, y, r));
-export const onDeck = (x, y) => x > 24 && x < 79 && y > -46 && y < 25 && inside(x, y, deck);
+export const isHigh = (x, y) => box(x, y) && high.some(r => inside(x, y, r)) || RAIL.comingUp(x, y);
+export const onDeck = (x, y) => x > 24 && x < 79 && y > -46 && y < 25 && inside(x, y, deck) || RAIL.onDeck(x, y);
 // the stretch where a thing can be on either level: the deck and the first metres of solid ground behind it
-export const both = (x, y) => x > 18 && x < 86 && y > -52 && y < 32 && (inside(x, y, deck) || isHigh(x, y) && ends.some(e => e.some((p, i) => i && seg(x, y, e[i - 1], p)[0] < 4)));
-export const level = (x, y, up) => both(x, y) ? !!up : isHigh(x, y);
+export const both = (x, y) => RAIL.onBridge(x, y) || x > 18 && x < 86 && y > -52 && y < 32 && (inside(x, y, deck) || isHigh(x, y) && ends.some(e => e.some((p, i) => i && seg(x, y, e[i - 1], p)[0] < 4)));
+export const level = (x, y, up) => both(x, y) ? !!up || RAIL.onDeck(x, y) && !RAIL.inCut(x, y) : isHigh(x, y);
 export const raw = (x, y, hi) => box(x, y) ? hi ? upper(x, y) : low(x, y) : hill(x, y) || rise(x, y);
-export const lift = (x, y, up) => { if (!box(x, y)) return hill(x, y) || rise(x, y); const v = up && both(x, y) || isHigh(x, y) ? upper(x, y) : low(x, y); return Math.abs(v) < .004 ? 0 : v; };
+// without a level given, one is on the railway's bridges, not below them
+export const lift = (x, y, up) => { if (RAIL.inCut(x, y)) return up !== false && RAIL.onBridge(x, y) ? RAIL.deckHeight(x, y) : RAIL.floor(x, y); if (!box(x, y)) return hill(x, y) || rise(x, y); const v = up && both(x, y) || isHigh(x, y) ? upper(x, y) : low(x, y); return Math.abs(v) < .004 ? 0 : v; };
 // distance to what stops a car up on the deck: railings, house fronts and the stair opening
 const walls = []; for (let i = 0; i < deck.length; i++) { const a = deck[i], b = deck[(i + 1) % deck.length], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (!ends.some(e => e.some((p, k) => k && seg(m[0], m[1], e[k - 1], p)[0] < .1))) walls.push([a, b]); } hole.forEach((a, i) => walls.push([a, hole[(i + 1) % 4]]));
-export const deckDist = (x, y) => { let d = 1e9; for (const [a, b] of walls) d = Math.min(d, seg(x, y, a, b)[0]); return (inside(x, y, deck) || isHigh(x, y)) && !inside(x, y, hole) ? d : -d; };
+export const deckDist = (x, y) => { if (y < -600) return RAIL.deckDist(x, y); let d = 1e9; for (const [a, b] of walls) d = Math.min(d, seg(x, y, a, b)[0]); return (inside(x, y, deck) || isHigh(x, y)) && !inside(x, y, hole) ? d : -d; };
 // posts under the deck, clear of the road and the two quay walks
 export const piers = []; for (let u = 4; u < 74; u += 6.6) for (let v = -14; v < 17; v += 5.6) { const x = 30.5 + u * .59 + v * .807, y = -40 + u * .807 - v * .59, off = l => Math.min(...l.g.slice(1).map((b, i) => seg(x, y, l.g[i], b)[0])); if (inside(x, y, deck) && deckDist(x, y) > 1.2 && !ends.some(e => e.some((p, i) => i && seg(x, y, e[i - 1], p)[0] < 2)) && off(LINES[0]) > 5.2 && off(LINES[1]) > 3.4 && off(LINES[2]) > 2.2) piers.push([x, y]); }

@@ -10,14 +10,16 @@ import { LONG, WIDE, LINE, RIVER, LEFT, RIGHT, EAST, WEST, strip } from '../src/
 import { terrain, LAKES } from './terrain.mjs';
 import { rise, setHills } from '../src/levels.js';
 import * as DOKK from '../src/dokk-plan.js';
+import * as RAIL from '../src/rail-plan.js';
+import * as NAVITAS from '../src/navitas-plan.js';
 globalThis.self = globalThis.window = globalThis; // the roof library is a browser build
 const { default: SKEL } = await import('straight-skeleton');
 const { SkeletonBuilder } = SKEL;
 
 const LAT0 = 56.1560, LON0 = 10.2075, KY = 111320, KX = KY * Math.cos(LAT0 * Math.PI / 180);
 const P = g => [(g.lon - LON0) * KX, (g.lat - LAT0) * KY];
-const [ox0, y0] = P({ lon: 10.1985, lat: 56.1510 }), [mx1, my1] = P({ lon: 10.2163, lat: 56.1591 }), x0 = -1154, x1 = ox0 + 2126, y1 = 1812; // the grid covers the inner city, the harbour front, Aarhus Ø, Øgaderne, the university, Den Gamle By and the Botanical Garden
-const els = JSON.parse(fs.readFileSync('data/osm.json')).elements; { const got = new Set(els.map(e => e.type + e.id)); for (const f of ['oe', 'uni', 'west']) for (const e of JSON.parse(fs.readFileSync(`data/osm-${f}.json`)).elements) if (!got.has(e.type + e.id)) { got.add(e.type + e.id); els.push(e); } }
+const [ox0, oy0] = P({ lon: 10.1985, lat: 56.1510 }), [mx1, my1] = P({ lon: 10.2163, lat: 56.1591 }), x0 = -1154, y0 = oy0 - 320 /* two tiles, so the old ones are cut where they were */, x1 = ox0 + 2126, y1 = 1812; // the grid covers the railway station and the southern harbour, the inner city, the harbour front, Aarhus Ø, Øgaderne, the university, Den Gamle By and the Botanical Garden
+const els = JSON.parse(fs.readFileSync('data/osm.json')).elements; { const got = new Set(els.map(e => e.type + e.id)); for (const f of ['oe', 'uni', 'west', 'south']) for (const e of JSON.parse(fs.readFileSync(`data/osm-${f}.json`)).elements) if (!got.has(e.type + e.id)) { got.add(e.type + e.id); if (f === 'south') e.south = 1; els.push(e); } }
 // what is built in full: the inner city, Kystvejen, Bernhardt Jensens Boulevard and Aarhus Ø
 const NORTH = [[330, my1 - 8], [mx1 - .01, my1 - 8], [mx1 + 90, my1 + 5], [900, 470], [1130, 480], [1330, 640], [1565, 850], [1565, 1190], [1420, 1335], [1235, 1335], [1050, 1170], [905, 1040], [770, 900], [640, 800], [560, 745], [470, 690], [425, 560], [330, 520]];
 // Øgaderne between Nørre Allé and Nørrebrogade, and the university park up to Ringgaden
@@ -25,6 +27,10 @@ const HILLS = [[ox0 + .01, my1 - 8], [330, my1 - 8], [330, 520], [425, 560], [47
 // Den Gamle By, the Botanical Garden and Vesterbrogade, which leads there from Vesterbro Torv
 const VEST = [[ox0 + .01, my1 - 8], [ox0 + .01, 165], [-700, 170], [-780, 145], [-880, 145], [-935, 180], [-1010, 235], [-1112, 290], [-1124, 330], [-1108, 400], [-1122, 470], [-1153, 550], [-1153, 640], [-1100, 690], [-1000, 690], [-935, 655], [-840, 594], [-704, 540], [-703.9, 520], [-640, 440]];
 // the museum town itself, inside its walls
+// what lay between them: southern Trøjborg, Nordre Kirkegård, Østbanetorvet, the edge of Riis Skov, the rest of the marina and the quays by Navitas. It fills the frame, so the grids are no larger
+const TROEJBORG = [[-74, 1800], [x1 - 3, 1800], [x1 - 3, 190], [mx1 - .5, 190], [mx1 - .5, my1 - 8], [330, my1 - 8], [330, 850], [240, 860], [205, 930], [165, 1030], [125, 1120], [84, 1240], [50, 1330], [8, 1450], [-32, 1565], [-62, 1680]];
+// the south: Aarhus H and Bruuns Galleri, Godsbanen and the town along the river, Jægergårdsgade, the southern harbour
+const SYD = [[x0 + 1, -872], [1195, -872], [1195, 195], [-900, 195], [-935, 185], [-1010, 240], [-1112, 295], [-1124, 335], [-1108, 400], [-1122, 470], [x0 + 1, 550]];
 const MUSEUM = [[-1093, 446], [-1012, 428], [-1008, 418], [-935, 401], [-921, 386], [-901, 360], [-889, 312], [-876, 300], [-849, 257], [-846, 236], [-857, 229], [-862, 205], [-893, 212], [-954, 242], [-1016, 277], [-1077, 312], [-1086, 326], [-1088, 350], [-1092, 380], [-1096, 420]];
 // the university park
 const CAMPUS = [[-345, 985], [-150, 905], [-20, 850], [60, 850], [40, 1000], [-60, 1290], [-150, 1560], [-190, 1700], [-600, 1640], [-575, 1330], [-480, 1080]];
@@ -57,7 +63,7 @@ function tree(paths) { // -> [{outer, holes}]
   return CL.JS.PolyTreeToExPolygons(t).filter(e => Math.abs(CL.Clipper.Area(e.outer)) > 0.3 * S * S)
     .map(e => [fromC(e.outer), ...e.holes.map(fromC)]);
 }
-const onIsles = p => p[0] > 850 && p[1] > 640; // the harbour islands: everything there is from this century
+const onIsles = p => p[1] > 640 && p[0] > 850 + Math.max(0, p[1] - 1050) * .35; // the harbour islands: everything there is from this century
 const area = r => { let a = 0; for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
 const orient = (r, ccw) => (area(r) > 0) === ccw ? r : r.slice().reverse();
 const inside = (p, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > p[1]) !== (r[j][1] > p[1]) && p[0] < (r[j][0] - r[i][0]) * (p[1] - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
@@ -89,21 +95,27 @@ function rings(e) { // polygon element -> [outer, ...holes][]
 const polys = f => els.filter(e => e.tags && e.type !== 'node' && f(e.tags)).flatMap(e => rings(e).flatMap(p => p.map((r, i) => toC(orient(r, i === 0)))));
 
 // ---------- ground ----------
-const frame = union([toC([[ox0, y0], [mx1, y0], [mx1, my1], [ox0, my1]]), toC(orient(NORTH, true)), toC(orient(HILLS, true)), toC(orient(VEST, true))]), AREA = frame.map(fromC), inArea = p => AREA.some(r => inside(p, r)), wide = offset(frame, 20).map(fromC), near = p => wide.some(r => inside(p, r));
-const LEVEL = [[[ox0, y0], [mx1, y0], [mx1, my1], [ox0, my1]], NORTH], away = (x, y) => Math.min(...LEVEL.map(r => inside([x, y], r) ? 0 : Math.min(...r.map((a, i) => { const b = r[(i + 1) % r.length], dx = b[0] - a[0], dy = b[1] - a[1], u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(x - a[0] - u * dx, y - a[1] - u * dy); }))));
-const lakes = LAKES.flatMap(([id, v]) => { const e = els.find(e => e.id === id && e.tags?.natural === 'water'); return e ? rings(e).map(p => ({ id, v, r: p[0] })) : []; }), hills = terrain(away, lakes.map(l => ({ ...l, inside: (x, y) => inside([x, y], l.r) }))); if (hills) { setHills(hills); for (const l of lakes) { const s = l.r.map(p => rise(...p)).sort((a, b) => a - b); l.v = r2(s[Math.floor(s.length * .06)] - .06); } } /* the water stands just below the lowest part of its shore */ else console.warn('no wall feet in data/model2006: run node scripts/extract-model.mjs for the hills');
+const frame = union([toC(orient(SYD, true)), toC([[ox0, oy0], [mx1, oy0], [mx1, my1], [ox0, my1]]), toC(orient(NORTH, true)), toC(orient(HILLS, true)), toC(orient(VEST, true)), toC(orient(TROEJBORG, true))]), AREA = frame.map(fromC), inArea = p => AREA.some(r => inside(p, r)), wide = offset(frame, 20).map(fromC), near = p => wide.some(r => inside(p, r));
+const LEVEL = [[[ox0, oy0], [mx1, oy0], [mx1, my1], [ox0, my1]], NORTH], away = (x, y) => Math.min(...LEVEL.map(r => inside([x, y], r) ? 0 : Math.min(...r.map((a, i) => { const b = r[(i + 1) % r.length], dx = b[0] - a[0], dy = b[1] - a[1], u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(x - a[0] - u * dx, y - a[1] - u * dy); }))));
+const shore = chain(els.filter(e => e.tags?.natural === 'coastline').map(e => e.geometry.map(P))).filter(c => !same(c[0], c.at(-1))).map(c => { const up = c.at(-1)[1] > c[0][1], ys = up ? [3000, -3000] : [-3000, 3000]; return [...c, [3000, ys[0]], [3000, ys[1]]]; }), atSea = (x, y) => shore.some(r => inside([x, y], r));
+const lakes = LAKES.flatMap(([id, v]) => { const e = els.find(e => e.id === id && e.tags?.natural === 'water'); return e ? rings(e).map(p => ({ id, v, r: p[0] })) : []; }), hills = terrain(away, lakes.map(l => ({ ...l, inside: (x, y) => inside([x, y], l.r) })), atSea); if (hills) { setHills(hills); for (const l of lakes) { const s = l.r.map(p => rise(...p)).sort((a, b) => a - b); l.v = r2(s[Math.floor(s.length * .06)] - .06); } } /* the water stands just below the lowest part of its shore */ else console.warn('no wall feet in data/model2006: run node scripts/extract-model.mjs for the hills');
 const ways = els.filter(e => e.type === 'way' && e.tags?.highway && e.geometry).map(e => ({ id: e.id, t: e.tags, g: e.geometry.map(P) }));
 // Sankt Clemens Bro is a storey above the road and the quays: its deck and stairs are built in src/clemens.js, not painted on the ground
 const ABOVE = [504224781, 902497850, 723876712, 723876715, 902497851, 902497852, 902497290, 721710128, 914077950, 1444463036, 902498216];
 for (const w of ways) if (w.id === 504224781) w.t = { ...w.t, width: '13' }; // people spread over the whole deck
 // the mouth by the river lies further from the corner than the map has it
 for (const w of ways) { if (w.id === 51356213) w.g = [...LINE].reverse(); if (w.id === 24245786) w.g = [LINE[0], [-129.7, 41.3], w.g.at(-1)]; }
+// the cemetery's lanes are for people on foot, and so are its paths
+const GRAVES = els.filter(e => e.id === 8835358 && e.type === 'relation').flatMap(rings).map(p => p[0]), inGraves = p => GRAVES.some(r => inside(p, r));
+for (const w of ways) if (w.t.highway === 'service' && inGraves(w.g[w.g.length >> 1])) w.t = { ...w.t, highway: 'footway', width: '3.6' };
+const BELOW = [23847697, 515225118, 515225106, 515225119]; // Værkmestergade runs under Bruuns Galleri and M.P. Bruuns Gade, beside the tracks
+for (const w of ways) if (BELOW.includes(w.id)) { const { tunnel, layer, ...t } = w.t; w.t = { ...t, width: '6.4' }; } else if (w.t.bridge && w.t.bridge !== 'no' && w.g.some(p => RAIL.onDeck(...p))) w.over = 1;
 const usable = ways.filter(w => w.g.some(near) && !ABOVE.includes(w.id) && !(w.t.tunnel && w.t.tunnel !== 'no') && !(+w.t.layer < 0) && w.t.indoor !== 'yes' && !/corridor|elevator|proposed|construction/.test(w.t.highway) && !(+w.t.level < 0));
 // roads that run under a house: drawn and driven like any other, while lamps and signs still see a solid house
 const UNDER = [{ part: 1180271820, ways: [522719364, 522719366], h: 4.5 }].map(u => ({ ...u, poly: orient(els.find(e => e.id === u.part && e.type === 'way').geometry.map(P).slice(0, -1), true) }));
 UNDER.push({ part: LONG.id, ways: [51356213], h: LONG.h, w: 7.4, poly: orient(LONG.r, true) }, { part: WIDE.id, ways: [522719360, 106622607], h: WIDE.h, w: 3.9, poly: orient(WIDE.r, true) });
 // every other passage through a house, by one rule; the town hall and Magasin's side door are modelled by hand
-const DONE = [476162736 /* the foyer of ARoS */, 504524478, 977523348, 1157738709, 1157738710, ...UNDER.flatMap(u => u.ways)], foot = w => /footway|path|pedestrian|steps/.test(w.t.highway);
+const DONE = [49063041, 515225105, 515225112 /* to the mall's car park */, 476162736 /* the foyer of ARoS */, 504524478, 977523348, 1157738709, 1157738710, ...UNDER.flatMap(u => u.ways)], foot = w => /footway|path|pedestrian|steps/.test(w.t.highway);
 const PASS = ways.filter(w => w.t.tunnel === 'building_passage' && !DONE.includes(w.id) && w.t.highway !== 'steps' && w.g.every(inArea)).map(w => { const street = !foot(w) && w.t.highway !== 'service', wide = street ? 7.2 : foot(w) ? 2.6 : 3.8; return { ...w, t: { ...w.t, width: String(wide) }, wide, tall: Math.max(2.6, Math.min(street ? 4.2 : foot(w) ? 2.9 : 3.4, parseFloat(w.t.maxheight) + .15 || 9)) }; });
 const TRAFFIC = [522719366, 522719365, 522719373, 51356219]; // under the house to the gates of Magasin's car park
 const under = ways.filter(w => UNDER.some(u => u.ways.includes(w.id))).map(w => ({ ...w, t: { ...w.t, width: String(UNDER.find(u => u.ways.includes(w.id)).w || (w.t.highway === 'service' ? 6 : 6.6)) } })).concat(PASS);
@@ -129,12 +141,13 @@ for (const c of coast) if (!same(c[0], c.at(-1))) {
   water = water.concat([toC(orient([...c, [3000, ys[0]], [3000, ys[1]]], true))]);
   console.log('coast chain', c.length, c[0].map(Math.round), c.at(-1).map(Math.round));
 }
-const isTram = e => e.type === 'way' && /light_rail|tram/.test(e.tags?.railway || '') && e.geometry && !e.tags.tunnel && !(+e.tags.layer < 0);
+const isTram = e => e.type === 'way' && /light_rail|tram/.test(e.tags?.railway || '') && e.geometry && !e.tags.service && (!e.tags.tunnel && !(+e.tags.layer < 0) || e.geometry.map(P).some(p => RAIL.inCut(...p)));
 const islands = coast.filter(c => same(c[0], c.at(-1))).map(c => toC(orient(c.slice(0, -1), true))); console.log('islands', islands.length);
 water = minus(union(water), islands); const sea = water;
 water = inter(water, frame).filter(p => Math.abs(area(fromC(p))) > 100 || !inside(centre(fromC(p)), VEST)); // the garden's tubs and tiny pools would be specks
 water = minus(water, offset(POOLS.map(r => toC(orient(r, true))), .3)); // the pools at Musikhuset stand on the square and are built in src/musikhus.js
-const crossings = union(els.filter(e => isTram(e) && e.tags.bridge).flatMap(e => offset([toC(e.geometry.map(P))], 2.7, true))).concat(buf(usable.filter(w => w.t.bridge && w.t.bridge !== 'no')).concat(polys(t => (t.man_made === 'bridge' || t.man_made === 'pier') && !/^Sankt Clemens/.test(t.name || ''))));
+const JETTY = els.filter(e => [278984141, 278984146, 278984148, 41206003, 1571761526].includes(e.id)).map(e => e.tags); // jetties float on the water: src/boats.js draws them
+const crossings = union(els.filter(e => isTram(e) && e.tags.bridge).flatMap(e => offset([toC(e.geometry.map(P))], 2.7, true))).concat(buf(usable.filter(w => w.t.bridge && w.t.bridge !== 'no')).concat(polys(t => (t.man_made === 'bridge' || t.man_made === 'pier') && !/^Sankt Clemens|^Bro \d/.test(t.name || '') && !JETTY.includes(t))));
 water = minus(water, union(crossings.concat(offset(buf(roadsAll.filter(w => !w.t.bridge)), .8))));
 const blds0 = polys(t => t.building && t.building !== 'roof' && t.building !== 'no');
 water = minus(water, union(blds0));
@@ -147,14 +160,15 @@ const steps = { depth: 5.15 }, brOutline = polys(t => t.name === 'Frederiks Bro'
   steps.front = front; steps.back = front.map((p, i) => go(p, ns[i], steps.depth)); pit = [toC(orient([...front.map((p, i) => go(p, ns[i], -.3)), ...[...steps.back].reverse()], true))];
   if (brOutline.length) { const near = (x, y) => water.flatMap(fromC).reduce((b, p) => Math.hypot(p[0] - x, p[1] - y) < Math.hypot(b[0] - x, b[1] - y) ? p : b); bridge = [near(-43.53, 74.02), near(-40.96, 84.86), near(-32.58, 84.96), near(-34.94, 74.98)]; }
 }
-let used = union(water.concat(pit));
+const CUT = [toC(orient([...RAIL.SOUTH, ...[...RAIL.NORTH].reverse()], true))], OVER = RAIL.DECKS.map(d => toC(orient(d.r, true))); // the railway cutting is drawn by src/station.js; the ground only covers the bridges over it
+let used = union(water.concat(pit, minus(CUT, OVER)));
 const take = p => { const out = minus(inter(union(p), frame), used); used = union(used.concat(out)); return out; };
 const fanroad = take(inter(buf(ways.filter(w => w.t.name === 'Graven')), [toC(Array.from({ length: 24 }, (_, i) => [124.5 + 9 * Math.cos(i * Math.PI / 12), 320.3 + 9 * Math.sin(i * Math.PI / 12)]))])); // cobbled junction by Drudenfuss
 const open = minus([toC(orient(DOKK.square, true))], [toC(orient(DOKK.terrace, true))]), minor = w => w.t.highway === 'service'; // on the harbour squares lanes are only a line in the concrete
 const pave = take([toC(orient(DOKK.carPark, true))]), median = take(offset([toC(MEDIAN)], 1.7, true));
 const road = take(buf(roadsAll.filter(w => !isSett(w) && !minor(w)).concat(under.filter(w => !foot(w) && !(isSett(w) && PASS.includes(w))))).concat(minus(buf(roadsAll.filter(w => !isSett(w) && minor(w))), open), parkAlle ? offset([toC(aside(parkAlle.g, parkAlle.shift))], 5.4, true) : []));
 // Aarhus Ø, corrected against the aerial photo: car parks are asphalt up to their edge, and the middle of the boulevard's end is a striped island
-const R = r => r.map(p => p.map(r2)), ring = l => toC(orient(l, true)), harbour = p => p[0] > 560 && p[1] > 440 || north(p), north = p => p[1] > 860 && p[0] < 340 /* the university's car parks */, aisles = ways.filter(w => w.t.service === 'parking_aisle' && w.g.every(harbour) && w.t.surface !== 'sett'), PLAZA = 330273056; // that one is a square with trees
+const R = r => r.map(p => p.map(r2)), ring = l => toC(orient(l, true)), harbour = p => p[0] > 560 && p[1] > 440 && (p[1] < 760 || p[0] > 850) || north(p), north = p => p[1] > 860 && (p[0] < 340 || inside(p, TROEJBORG)) /* the university's car parks */, aisles = ways.filter(w => w.t.service === 'parking_aisle' && w.g.every(harbour) && w.t.surface !== 'sett'), PLAZA = 330273056; // that one is a square with trees
 const TERMINAL = ring([[700, 560], [735, 635], [775, 655], [830, 705], [870, 660], [960, 580], [960, 500], [830, 470], [760, 510]]), close = p => offset(offset(p, 6), -6); // the yard of the old ferry terminal: asphalt from wall to wall
 const lot = take(minus(close(buf(aisles.filter(w => !inside(w.g[0], [[1275, 1195], [1330, 1195], [1330, 1250], [1275, 1250]]))).length ? offset(aisles.filter(w => !inside(w.g[0], [[1275, 1195], [1330, 1195], [1330, 1250], [1275, 1250]])).map(w => toC(w.g)), 7.6, true).concat(els.filter(e => e.type === 'way' && e.id !== PLAZA && e.geometry && e.tags?.amenity === 'parking' && (north(P(e.geometry[0])) ? !(+e.tags.layer < 0) && !/underground|multi|street/.test(e.tags.parking || '') && !/gravel|grass|ground|unpaved/.test(e.tags.surface || '') : !e.tags.capacity && harbour(P(e.geometry[0])))).map(e => ring(e.geometry.map(P)))) : []), buf(usable.filter(w => /footway|path|cycleway|pedestrian/.test(w.t.highway)))));
 const ISLE = [[[1192.4, 1124], [1236.7, 1169.8], [1241.6, 1167], [1241.9, 1162.3], [1206.5, 1122.4], [1198, 1119.6]], [[1242.3, 1176.8], [1266.9, 1196], [1267.9, 1191.6], [1263.4, 1183], [1252, 1171.2], [1246.5, 1171.9]]];
@@ -178,21 +192,24 @@ const courtyards = union(JSON.parse(fs.readFileSync('scripts/courts.json')).rows
   smooth = minus(union(tree(offset(offset(offset(courtyards, 1.5), -2.6), 1.1)).flatMap(p => p.map((r, i) => straight(r, 1.15)).filter(r => r.length > 2).map((r, i) => toC(orient(r, i === 0)))).concat(SQUARE)), LAWN), court = take(smooth.concat(inter(offset(smooth, 2.2), offset(union(blds0), 1.4))));
 // Den Gamle By is laid with round cobbles from wall to wall; the paths of the Botanical Garden are gravel or asphalt, not slabs
 const west = [toC(orient(VEST, true))], museum = [toC(orient(MUSEUM, true))], walks = usable.filter(w => /footway|path|steps|pedestrian/.test(w.t.highway) && w.t.area !== 'yes'), hard = w => /asphalt|paving|concrete/.test(w.t.surface || '');
+const ballast = take(inter(polys(t => t.landuse === 'railway').concat(buf(els.filter(e => e.type === 'way' && /^(rail|light_rail)$/.test(e.tags?.railway || '') && e.geometry && P(e.geometry[0])[0] < -600).map(e => ({ t: {}, g: e.geometry.map(P), wide: 6.5 })))), [ring(SYD)]));
 const bed = take(inter(polys(t => t.landuse === 'flowerbed' || t.natural === 'shrubbery'), west)), gravel = take(minus(inter(buf(walks.filter(w => !hard(w))).concat(pedArea(() => true)), west), museum)), tarpath = take(minus(inter(buf(walks.filter(hard)), west), museum));
 const green = take(BEDS).concat(take(minus(polys(t => /^(park|garden|playground)$/.test(t.leisure || '') && !(+t.layer > 0) || /^(grass|flowerbed|village_green|cemetery)$/.test(t.landuse || '') || /^(scrub|grassland|wood|shrubbery)$/.test(t.natural || '')), PAVED.concat(buf(usable.filter(w => /footway|path|pedestrian|steps/.test(w.t.highway)))))));
 const pebble = take(inter(museum, frame));
 const slab = take(buf(usable.filter(w => w.t.highway === 'pedestrian' && w.t.area !== 'yes')).concat(pedArea(() => true), buf(usable.filter(w => /footway|path/.test(w.t.highway)).concat(PASS.filter(foot))), offset(carriage, 3.4)));
 // inside the blocks of Øgaderne lie gardens, not paving, as the aerial photo shows; schools, the fire station and car parks keep their yards
-const hillside = [toC(orient(HILLS, true)), toC(orient(VEST, true))], paved = polys(t => /^(parking|fire_station|school|college|fuel|marketplace)$/.test(t.amenity || '') || /^(retail|commercial|industrial|construction)$/.test(t.landuse || ''));
+const hillside = [ring([[-640, -862], [-290, -862], [-290, -796], [-640, -806]]), ring([[-640, -690], [-545, -690], [-470, -560], [-640, -560]]), toC(orient(HILLS, true)), toC(orient(VEST, true)), ...inter([toC(orient(TROEJBORG, true))], [ring([[-80, 800], [600, 800], [700, 1080], [790, 1260], [900, 1500], [900, 1812], [-80, 1812]])])], paved = polys(t => /^(parking|fire_station|school|college|fuel|marketplace)$/.test(t.amenity || '') || /^(retail|commercial|industrial|construction)$/.test(t.landuse || ''));
+const LAND = [toC(orient(TROEJBORG, true))], woods = inter(polys(t => t.landuse === 'forest' || t.natural === 'wood'), LAND), wild = take(minus(woods, buf(usable.filter(w => /footway|path|pedestrian|steps/.test(w.t.highway))))); green.push(...wild);
+const sand = take(inter(LAND, [ring([[930, 1500], [1000, 1500], [1250, 1812], [900, 1812]])])); // the narrow beach below Riis Skov
 const garden = take(offset(offset(minus(inter(hillside, frame), used.concat(offset(union(blds0), 2.2), paved, LEVEL.map(r => toC(orient(r, true))))), -1.6), 1.6)); green.push(...garden);
-green.push(...median, ...isle); const yard = take(frame).concat(pave);
-const ground = { road, lot, tar, paint, brick, settRoad, lane, fanroad, fan, cycle, sett, court, green, slab, yard, stone, band, bed, gravel, walk: tarpath, pebble, water };
+const QUAYS = ring([[395, -872], [1195, -872], [1195, 195], [600, 195], [560, -400], [560, -557], [395, -557]]); tar.push(...take(inter(frame, [QUAYS]))); /* the working harbour: asphalt, not paving */ green.push(...median, ...isle); const yard = take(frame).concat(pave);
+const ground = { road, lot, tar, paint, brick, settRoad, lane, fanroad, fan, cycle, sett, court, green, slab, yard, stone, band, bed, gravel, ballast, sand, walk: tarpath, pebble, water };
 console.log('m2', Object.fromEntries(Object.entries(ground).map(([k, v]) => [k, Math.round(Math.abs(v.reduce((s, p) => s + CL.Clipper.Area(p), 0)) / S / S)])));
 
 // ---------- buildings ----------
 await SkeletonBuilder.init();
 const lv = t => parseFloat(t['building:levels']), num = v => parseFloat(v);
-let B = [];
+let B = []; const BEFORE = [NORTH, HILLS, VEST, TROEJBORG, [[ox0, oy0], [mx1, oy0], [mx1, my1], [ox0, my1]]];
 for (const e of els) {
   const t = e.tags || {}, part = t['building:part'];
   if (e.type === 'node' || !(t.building || part) || t.building === 'no' || t.name === 'Mindet 6' || part === 'no' || t.location === 'underground' || +t.layer < 0) continue;
@@ -200,12 +217,12 @@ for (const e of els) {
     const r = p.map((q, i) => orient(q.filter((a, k) => Math.hypot(a[0] - q[(k + 1) % q.length][0], a[1] - q[(k + 1) % q.length][1]) > .05), i === 0)).filter(q => q.length > 2);
     if (!r.length) continue;
     const c = centre(r[0]); if (DOKK.isUnder(...c)) continue; // Dokk1 is built in src/dokk1.js
-    if (!near(c)) continue;
-    B.push({ id: e.id, t, part: !t.building, r, c, a: Math.abs(area(r[0])) - r.slice(1).reduce((s, h) => s + Math.abs(area(h)), 0) });
+    if (!near(c) || e.south && BEFORE.some(r => inside(c, r))) continue; // the later extract splits some houses at Musikhuset that are built by hand as one
+    B.push({ id: e.id, south: e.south, t, part: !t.building, r, c, a: Math.abs(area(r[0])) - r.slice(1).reduce((s, h) => s + Math.abs(area(h)), 0) });
   }
 }
 // houses new to the map come last: chimneys, roof windows and the like go by a house's number, and the old parts of town must stay as they are
-{ const was = [NORTH, HILLS, [[ox0, y0], [mx1, y0], [mx1, my1], [ox0, my1]]].map(r => toC(orient(r, true))), old = offset(union(was), 20).map(fromC); B = [...B.filter(b => old.some(r => inside(b.c, r))), ...B.filter(b => !old.some(r => inside(b.c, r)))]; }
+{ const was = [NORTH, HILLS, [[ox0, oy0], [mx1, oy0], [mx1, my1], [ox0, my1]]].map(r => toC(orient(r, true))), vest = toC(orient(VEST, true)); for (const l of [[...was, vest, toC(orient(TROEJBORG, true))], [...was, vest], was]) { const old = offset(union(l), 20).map(fromC); const isOld = b => !b.south && old.some(r => inside(b.c, r)); B = [...B.filter(isOld), ...B.filter(b => !isOld(b))]; } }
 // an outline mostly described by its parts is replaced by them
 // Den Gamle By: houses mapped as many slivers of roof are taken as one, and the quarter from 1927 and 1974 is ordinary town: look, colour, height
 const WHOLE = [87847242, 87845357, 231354289], YOUNG = { 1010369799: ['brick', '#a4543d'], 1010369800: ['brick', '#a4543d'], 1010369801: ['brick', '#a4543d'], 460221531: ['brick', '#97503a'], 460221529: ['brick', '#8f4a36'], 1010369802: ['brick', '#bda581'], 1010369803: ['brick', '#bda581'], 1010369804: ['brick', '#bda581'], 1010369795: ['town', '#ddd5c2'], 546896493: ['plainb', '#a45a42'], 1010369796: ['town', '#c9cdc9'], 460221528: ['modern', '#ecebe6'], 1009752192: ['town', '#8a3f35'], 460221527: ['town', '#d9c9a4'], 1248919185: ['plainb', '#b08a5e'], 1010369793: ['modern', '#eae7dc'], 1010369794: ['plainb', '#a8653f'], 231354286: ['town', '#c6c7c2'], 231354287: ['brick', '#a65a44'], 231354288: ['town', '#e6e2d6'], 1070623013: ['glass', '#3a4044', '8.4'] };
@@ -218,6 +235,7 @@ for (const o of outl) if (WHOLE.includes(o.id)) { o.whole1 = 1; for (const p of 
   const cov = inter(union(low.map(p => toC(p.r[0]))), [toC(o.r[0])]).reduce((s, p) => s + CL.Clipper.Area(p), 0) / S / S;
   for (const p of own) { p.of = o; p.t = { ...Object.fromEntries(Object.entries(o.t).filter(([k]) => /name|material|colour|start_date|^building$/.test(k))), ...p.t }; }
   o.dead = cov > o.a * .7;
+  if (o.id === 21395181) { o.dead = false; for (const p of own) if (p.id !== 231423673) p.dead = 1; } // Musikhuset is built by hand on its outline
 }
 B = B.filter(b => !b.dead && !(b.part && b.a < 4 && inside(b.c, MUSEUM)));
 // a terrace drawn as one outline steps down its hill house by house: cut across its length, wings too
@@ -290,6 +308,10 @@ for (const [id, k] of Object.entries(SUNK)) {
   B.splice(i, 1, ...out);
 }
 
+// Navitas (src/navitas.js): parts of different heights, two of them raised on columns with room to walk below
+{ const i = B.findIndex(b => b.id === 6334126), b = B[i]; if (!b) console.warn('Navitas is missing'); else B.splice(i, 1, ...NAVITAS.parts.map((p, j) => ({ ...b, id: j ? b.id * 100 + j : b.id, r: p.r.map((q, k) => orient(q, k === 0)), c: centre(p.r[0]), a: Math.abs(area(p.r[0])), minH: p.y, H: p.H, n: Math.max(1, Math.round((p.H - p.y) / NAVITAS.STOREY)), part: true, shape: 'flat', whole: b.id })));
+  for (const b of B) if (NAVITAS.HUTS.includes(b.id)) b.H = 4.4; else if (b.id === NAVITAS.SLOPE) b.H = 3.4; }
+
 // ---------- raster: who owns each half metre ----------
 const top = (o, b) => o.H + o.g - b.g; // the roof edge of o as seen from the floor of b
 const C = .5, W = Math.ceil((x1 - x0) / C), Hh = Math.ceil((y1 - y0) / C);
@@ -304,13 +326,15 @@ function fill(ringset, f) {
     for (let q = 0; q + 1 < xs.length; q += 2) for (let i = Math.max(0, Math.ceil((xs[q] - x0) / C - .5)); i < Math.min(W, (xs[q + 1] - x0) / C - .5); i++) f(j * W + i);
   }
 }
-const KIND = { road: 0, lot: 0, tar: 1, paint: 1, brick: 1, settRoad: 0, lane: 0, fanroad: 0, fan: 5, cycle: 4, sett: 5, court: 1, green: 6, bed: 6, gravel: 1, walk: 1, pebble: 5, slab: 1, stone: 1, band: 1, yard: 7, water: 2 };
+const KIND = { road: 0, lot: 0, tar: 1, paint: 1, brick: 1, settRoad: 0, lane: 0, fanroad: 0, fan: 5, cycle: 4, sett: 5, court: 1, green: 6, bed: 6, gravel: 1, ballast: 1, sand: 6, walk: 1, pebble: 5, slab: 1, stone: 1, band: 1, yard: 7, water: 2 };
 for (const [k, v] of Object.entries(ground)) for (const p of tree(v)) fill(p, i => kind[i] = KIND[k]);
 { const drawn = new Uint8Array(W * Hh); fill(AREA, i => drawn[i] = 1); for (let i = 0; i < kind.length; i++) if (!drawn[i]) kind[i] = 2; } // the edge of the map stops a car
 for (const p of tree(pit)) fill(p, i => kind[i] = 2); // the terraces stop a car like water does
 for (const r of POOLS) fill([r], i => kind[i] = 2);
-const aloft = new Uint8Array(W * Hh); fill([DECK], i => aloft[i] = 1); for (const r of [DOKK.terrace, ...DOKK.stairs.map(s => [s.a, s.A, s.B, s.b])]) fill([r], i => aloft[i] = 1);
+const aloft = new Uint8Array(W * Hh); fill([DECK], i => aloft[i] = 1);
+for (let x = RAIL.WEST + .25; x < RAIL.EAST; x += C) { const e = RAIL.edges(x); for (let y = e.s; y < e.n; y += C) { const c = Math.floor((y - y0) / C) * W + Math.floor((x - x0) / C); if (RAIL.onDeck(x, y)) continue; aloft[c] = 1; kind[c] = y < e.sf || y > e.nf ? 6 : y < e.g ? 0 : 1; } } for (const r of [DOKK.terrace, ...DOKK.stairs.map(s => [s.a, s.A, s.B, s.b])]) fill([r], i => aloft[i] = 1);
 B.forEach((b, i) => { if (b.t.building !== 'roof' && b.minH < 2.5) fill(b.r, q => { if (own[q] < 0 || top(B[own[q]], b) < b.H) own[q] = i; }); });
+const walk0 = (g, step, f) => { for (let i = 1; i < g.length; i++) { const a = g[i - 1], b = g[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let u = 0; u < l; u += step) f(a[0] + (b[0] - a[0]) * u / l, a[1] + (b[1] - a[1]) * u / l); } };
 const cell = (x, y) => { const i = Math.floor((x - x0) / C), j = Math.floor((y - y0) / C); return i < 0 || j < 0 || i >= W || j >= Hh ? -1 : j * W + i; };
 
 // ---------- walls ----------
@@ -421,13 +445,16 @@ for (const e of nodes(t => t.natural === 'tree')) { const p = P(e); if (free(...
 for (const e of els.filter(e => e.type === 'way' && e.tags?.natural === 'tree_row')) { const g = e.geometry.map(P); walk(g, 8, (x, y) => { if (free(x, y, .2) && !props.trees.some(t => Math.hypot(t[0] - x, t[1] - y) < 5)) props.trees.push([r2(x), r2(y), 9]); }); }
 // where the aerial photo shows crowns over grass and nobody has mapped a tree
 const CROWNS = JSON.parse(fs.readFileSync('scripts/crowns.json')); { let n = 0; for (const [x, y] of CROWNS.crowns.concat(CROWNS.west.filter(p => inside(p, VEST)))) { if (!free(x, y, 1.3) || props.trees.some(t => Math.abs(t[0] - x) < 5.5 && Math.hypot(t[0] - x, t[1] - y) < 5.5)) continue; const k = rnd(Math.round(x * 3), Math.round(y * 3)); props.trees.push([r2(x + 1.5 * (rnd(x, y) - .5)), r2(y + 1.5 * (k - .5)), r2(y > 900 ? 9 + 6 * k : 5.5 + 4.5 * k)]); n++; } console.log('trees from the photo', n); }
+// Riis Skov is close beech forest, and Nordre Kirkegård is planted with trees between the graves: both by rule, since nobody has mapped them one by one
+{ const m0 = props.trees.length, plant = (list, step, share, tall) => { for (const p of tree(list)) { const X = p[0].map(q => q[0]), Y = p[0].map(q => q[1]); for (let i = Math.floor(Math.min(...X) / step); i <= Math.max(...X) / step; i++) for (let j = Math.floor(Math.min(...Y) / step); j <= Math.max(...Y) / step; j++) { const x = (i + .1 + .8 * rnd(i + 17, j)) * step, y = (j + .1 + .8 * rnd(i, j + 23)) * step; if (rnd(i, j + 5) > share || !inside([x, y], p[0]) || p.slice(1).some(r => inside([x, y], r)) || !free(x, y, 1.2) || props.trees.some(t => Math.abs(t[0] - x) < 4 && Math.abs(t[1] - y) < 4)) continue; props.trees.push([r2(x), r2(y), r2(tall + 6 * rnd(j, i))]); } } };
+  plant(woods, 7.5, .92, 13); plant(inter(GRAVES.map(r => toC(orient(r, true))), LAND), 13, .5, 7); console.log('forest and cemetery trees', props.trees.length - m0); }
 { let n = 0; const beds = tree(garden.concat(inter(green, [ring([[-322, 948], [-300, 964], [-172, 892], [-204, 860]])]))); /* the last one: gardens mapped as plain grass */ for (const p of beds) { const X = p[0].map(q => q[0]), Y = p[0].map(q => q[1]); for (let i = Math.floor(Math.min(...X) / 8); i <= Math.max(...X) / 8; i++) for (let j = Math.floor(Math.min(...Y) / 8); j <= Math.max(...Y) / 8; j++) { const h = rnd(i, j), x = (i + .15 + .7 * rnd(i, j + 91)) * 8, y = (j + .15 + .7 * rnd(i + 53, j)) * 8; if (h > .5 || !inside([x, y], p[0]) || p.slice(1).some(r => inside([x, y], r)) || !free(x, y, 1.6) || props.trees.some(t => Math.abs(t[0] - x) < 5 && Math.abs(t[1] - y) < 5)) continue; props.trees.push([r2(x), r2(y), r2(3.6 + 13 * h * h * 2)]); n++; } } console.log('garden trees', n); }
 function walk(g, step, f, first = step / 2) { let need = first; for (let i = 0; i + 1 < g.length; i++) { const [a, b] = [g[i], g[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!L) continue; let u = need; for (; u < L; u += step) f(a[0] + (b[0] - a[0]) * u / L, a[1] + (b[1] - a[1]) * u / L, (b[0] - a[0]) / L, (b[1] - a[1]) / L); need = u - L; } }
 const segDist = (x, y, a, q) => { const dx = q[0] - a[0], dy = q[1] - a[1], l = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l)); return Math.hypot(x - a[0] - u * dx, y - a[1] - u * dy); }, lots = tree(lot), inside2 = (_, x, y) => lots.some(p => inside([x, y], p[0]) && !p.slice(1).some(h => inside([x, y], h)));
 const nearRoad = (x, y) => { let b = [1e9, 0]; for (const w of usable) if (!/steps/.test(w.t.highway)) for (let i = 0; i + 1 < w.g.length; i++) { const a = w.g[i], q = w.g[i + 1], dx = q[0] - a[0], dy = q[1] - a[1], l = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l)), d = Math.hypot(x - a[0] - u * dx, y - a[1] - u * dy); if (d < b[0]) b = [d, Math.atan2(dy, dx)]; } return b; };
 // garden sheds, by rule: behind the houses, well away from the street, square to the nearest house. Shrubs stand where the photo shows rough growth
 props.sheds = []; props.shrubs = [];
-{ const beds = tree(garden.concat(inter(green, [ring([[-322, 948], [-300, 964], [-172, 892], [-204, 860]])]))), homes = B.filter(b => b.look !== 'campus' && b.a > 55 && b.c[1] > 440 && b.c[0] < 360);
+{ const beds = tree(garden.concat(inter(green, [ring([[-322, 948], [-300, 964], [-172, 892], [-204, 860]])]))), homes = B.filter(b => b.look !== 'campus' && b.a > 55 && b.c[1] > 440 && (b.c[0] < 360 || inside(b.c, TROEJBORG) && b.c[0] < 860));
   for (const p of beds) { const X = p[0].map(q => q[0]), Y = p[0].map(q => q[1]); for (let i = Math.floor(Math.min(...X) / 10); i <= Math.max(...X) / 10; i++) for (let j = Math.floor(Math.min(...Y) / 10); j <= Math.max(...Y) / 10; j++) { const h = rnd(i + 7, j + 31), x = (i + .2 + .6 * rnd(i + 3, j)) * 10, y = (j + .2 + .6 * rnd(i, j + 5)) * 10; if (h > .5 || !inside([x, y], p[0]) || p.slice(1).some(r => inside([x, y], r)) || !free(x, y, 2.3) || nearRoad(x, y)[0] < 9 || props.trees.some(t => Math.hypot(t[0] - x, t[1] - y) < 2.4)) continue;
       let best = [18, 0]; for (const b of homes) { if (Math.hypot(b.c[0] - x, b.c[1] - y) > 45) continue; const r = b.r[0]; for (let k = 0; k < r.length; k++) { const a = r[k], q = r[(k + 1) % r.length]; if (Math.hypot(q[0] - a[0], q[1] - a[1]) < 4) continue; const d = segDist(x, y, a, q); if (d < best[0]) best = [d, Math.atan2(q[1] - a[1], q[0] - a[0])]; } } if (best[0] > 17 || best[0] < 4) continue;
       props.sheds.push([r2(x), r2(y), r2(best[1] + (rnd(j, i) < .5 ? Math.PI : 0)), Math.floor(rnd(i * 3, j * 5) * 4)]); } }
@@ -556,7 +583,9 @@ const runs = trk.map(t => { const left = new Set(trk); left.delete(t); let l = t
 // the line through Nørrebrogade to the university, and of the one to Østbanetorvet only what leaves it
 const paths = [far(l => l[0][1] > 1900), far(l => l.at(-1)[1] > 1900)]; for (const f of [far(l => l[0][1] > 700 && l[0][0] > 480), far(l => l.at(-1)[1] > 700 && l.at(-1)[0] > 480)]) { const alone = p => paths.slice(0, 2).every(g => g.every((q, i) => !i || segDist(...p, g[i - 1], q) > .25)), k = f.map(alone), a = k.indexOf(true), b = k.lastIndexOf(true); if (a >= 0) paths.push(f.slice(Math.max(0, a - 1), b + 2)); }
 const along = (g, p) => { let b = [1e9], run = 0; for (let i = 1; i < g.length; i++) { const a = g[i - 1], q = g[i], dx = q[0] - a[0], dy = q[1] - a[1], l = Math.hypot(dx, dy) || 1, u = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l / l)), ex = p[0] - a[0] - dx * u, ey = p[1] - a[1] - dy * u, d = Math.hypot(ex, ey); if (d < b[0]) b = [d, run + u * l, (dx * ey - dy * ex) / l]; run += l; } return b; };
-const platforms = els.filter(e => e.type === 'way' && e.tags?.railway === 'platform' && e.geometry).map(e => { const g = e.geometry.map(P), k = paths.map((q, i) => [along(q, centre(g))[0], i]).sort((a, b) => a[0] - b[0])[0][1], m = g.map(p => along(paths[k], p)), s = m.map(q => q[1]), o = m.map(q => q[2]); return [k, Math.min(...s), Math.max(...s), Math.min(...o), Math.max(...o), e.tags.name].map(v => typeof v === 'number' ? r2(v) : v); });
+const platforms = els.filter(e => e.type === 'way' && e.tags?.railway === 'platform' && e.geometry && centre(e.geometry.map(P))[1] > -400).map(e => { const g = e.geometry.map(P), k = paths.map((q, i) => [along(q, centre(g))[0], i]).sort((a, b) => a[0] - b[0])[0][1], m = g.map(p => along(paths[k], p)), s = m.map(q => q[1]), o = m.map(q => q[2]); return [k, Math.min(...s), Math.max(...s), Math.min(...o), Math.max(...o), e.tags.name].map(v => typeof v === 'number' ? r2(v) : v); });
+// the stop at Aarhus H lies between the two tracks behind the station building; how long it is follows the roofs over it
+for (const k of [0, 1]) { const [a, b, m] = [[-244, -668], [-203, -656.5], [-223, -662]].map(p => along(paths[k], p)); platforms.push([k, Math.min(a[1], b[1]), Math.max(a[1], b[1]), Math.sign(m[2]) * 1.5, Math.sign(m[2]) * 4.95, 'Aarhus H'].map(v => typeof v === 'number' ? r2(v) : v)); }
 { const on = (x, y, d) => paths.some(g => along(g, [x, y])[0] < d) || platforms.some(([k, a, b, o0, o1]) => { const q = along(paths[k], [x, y]); return q[1] > a - .5 && q[1] < b + .5 && q[2] > o0 - .4 && q[2] < o1 + .4; }); const cut = {}; for (const [k, l] of Object.entries(props)) if (!/wires|crossings|covers|bays/.test(k)) { const n = l.length; props[k] = l.filter(p => !on(p[0], p[1], k === 'trees' ? 1.7 : 2)); if (n > props[k].length) cut[k] = n - props[k].length; } console.log('tram', paths.map(g => Math.round(lenOf(g))), platforms, 'moved off the track', cut, 'bunting', bunting.length, 'blades', blades.length, 'lanes', lanes.length); }
 
 // ---------- passages: the opening is the strip along the way, as far as the houses reach ----------
@@ -574,7 +603,13 @@ for (const u of UNDER) fill([u.poly], i => own[i] = -1); // open under the house
 for (const w of PASS) if (HOLES.some(h => h.c[0][0] === r2(w.g[0][0]) && h.c[0][1] === r2(w.g[0][1]))) fill([strip(w.g, w.wide, 1.2)], i => own[i] = -1);
 { const past = (a, b, w) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], n = [-d[1] * w, d[0] * w]; return [[a[0] - n[0], a[1] - n[1]], [b[0] + d[0] * 1.5 - n[0], b[1] + d[1] * 1.5 - n[1]], [b[0] + d[0] * 1.5 + n[0], b[1] + d[1] * 1.5 + n[1]], [a[0] + n[0], a[1] + n[1]]]; }; for (const [a, b] of [[LINE[1], LINE[0]], [LINE[4], LINE[5]]]) fill([past(a, b, 4)], i => own[i] = -1); const s = [(EAST[0][0] + WEST[0][0]) / 2, (EAST[0][1] + WEST[0][1]) / 2], e = [(EAST[1][0] + WEST[1][0]) / 2, (EAST[1][1] + WEST[1][1]) / 2]; for (const [a, b] of [[s, e], [e, s]]) fill([past(a, b, 6.2)], i => own[i] = -1); } // and through the wall line at either end
 const D = new Float32Array(W * Hh);
-const prop = new Uint8Array(W * Hh); // below the deck: its end walls and posts
+const prop = new Uint8Array(W * Hh);
+// down in the cutting: nothing of the houses above, but its own walls, the fence beside the road, and the abutments
+for (let j = 0; j < Hh; j++) { const y = y0 + (j + .5) * C; if (y < -801 || y > -585) continue; for (let i = 0; i < W; i++) { const x = x0 + (i + .5) * C; if (!RAIL.inCut(x, y)) continue; const q = j * W + i, e = RAIL.edges(x); own[q] = -1; if (e.n - y < .9 && RAIL.track(x) < -.4 || y - e.s < .9 && (x < RAIL.ROADEND ? RAIL.road(x) : RAIL.track(x)) < -.4 || x < RAIL.ROADEND + 1 && Math.abs(y - e.g) < .5 && RAIL.track(x) < -.3 || Math.abs(x - RAIL.ROADEND) < .6 && y > -660.5 && y < -655) prop[q] = 1; } }
+// the raised tracks: their banks stop everybody, their bridges do not
+const raised = els.filter(e => e.type === 'way' && /^(rail|light_rail)$/.test(e.tags?.railway || '') && e.geometry).map(e => e.geometry.map(P)).filter(g => g.some(p => p[0] > RAIL.EAST && p[0] < 350 && p[1] < -425 && p[1] > -600) && !g.some(p => p[0] > 200 && p[1] < -600)); for (const g of raised) walk0(g, .5, (x, y) => { const h = RAIL.railAt(x, y) || 0; if (h < .45 || x > RAIL.SPAN[0] && x < RAIL.SPAN[1]) return; const m = 1.9 + h * .5; for (let a = -m; a <= m; a += .4) for (let b = -m; b <= m; b += .4) if (a * a + b * b < m * m) { const c = cell(x + a, y + b); if (c >= 0) prop[c] = 1; } });
+walk0(RAIL.SPUR.slice(RAIL.SPUREND - 1), .5, (x, y) => { for (let a = -5; a <= 5; a += .4) for (let b = -5; b <= 5; b += .4) if (a * a + b * b < 25) { const c = cell(x + a, y + b); if (c >= 0) prop[c] = 1; } });
+void 0; // // below the deck: its end walls and posts
 for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) if (aloft[j * W + i]) { const x = x0 + (i + .5) * C, y = y0 + (j + .5) * C; if (PIERS.some(p => Math.hypot(p[0] - x, p[1] - y) < .4) || ENDS.some(e => e.some((b, k) => { if (!k) return false; const a = e[k - 1], dx = b[0] - a[0], dy = b[1] - a[1], u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(x - a[0] - dx * u, y - a[1] - dy * u) < .7; }))) prop[j * W + i] = 1; }
 for (const [l, m] of [[LEFT, .5], [RIGHT, -.5]]) for (let i = 1; i < l.length; i++) { const a = l[i - 1], b = l[i], q = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]) / q * m, (b[0] - a[0]) / q * m]; fill([[a, b, [b[0] + n[0], b[1] + n[1]], [a[0] + n[0], a[1] + n[1]]]], k => prop[k] = 1); } // side walls of the covered street
 for (const r of [...DOKK.rooms, ...DOKK.stairs.map(s => [s.a, s.A, s.B, s.b])]) fill([r], i => prop[i] = 1);
@@ -608,7 +643,9 @@ for (const k of ['bikes', 'stops', 'signs', 'boards', 'planters', 'covers', 'bin
 const hedges = []; for (const e of els) { const t = e.tags || {}; if (e.type !== 'way' || !/^(hedge|wall|fence)$/.test(t.barrier || '') || !e.geometry) continue; const g = e.geometry.map(P); if (!inside(g[0], VEST) && !inside(g.at(-1), VEST) || hedges.some(h => h[3] === e.id)) continue;
   const tall = num(t.height) || 0, maze = t.barrier === 'fence' && tall === 3, m = inside(g[0], MUSEUM); if (maze) { g.push(g[0]); } hedges.push([t.barrier === 'hedge' || maze ? 0 : t.barrier === 'wall' ? 1 : 2, maze ? 2.2 : t.barrier === 'hedge' ? (g.length > 12 && Math.hypot(g[0][0] + 852, g[0][1] - 286) < 25 ? 1.5 : 1.15) : t.barrier === 'wall' ? tall || (m ? 2 : 1.1) : m ? 1.1 : 1, R(g), e.id]); }
 for (const h of hedges) h.length = 3;
-const handmade = id => [264932820, 264932821, 300962242, 1010069534, 1010069553, 1010069551, 231354289, 589576641, 1117087316].includes(id) || id >= 1010069536 && id <= 1010069552; // built in src/west.js
+const silo = b => { if (b.c[0] < 380 || b.c[1] > -300) return false; if (/silo|storage_tank/.test(b.t.man_made || '')) return true; const r = b.r[0]; let u = 0; r.forEach((p, i) => { const q = r[(i + 1) % r.length]; u += Math.hypot(q[0] - p[0], q[1] - p[1]); }); return b.c[0] > 700 && r.length >= 10 && 4 * Math.PI * b.a / u / u > .93; }; // round, or said to be one: src/docks.js draws them without windows
+const atStation = b => inside(b.c, RAIL.BLOCK); // the station, the shops on the bridge, Bruuns Galleri with EY-Huset: src/station.js and src/bruun.js
+const handmade = id => { const b = B.find(b => b.id === id); return b && (atStation(b) || silo(b)) || byHand(id); }, byHand = id => [264932820, 264932821, 300962242, 1010069534, 1010069553, 1010069551, 231354289, 589576641, 1117087316].includes(id) || id >= 1010069536 && id <= 1010069552; // built in src/west.js
 
 // ---------- plates: house numbers and street names on the walls ----------
 // w.plates: [metres along the wall, text, 1 for a street name]. The numbers are the real addresses, most of them; buildings.js finds the door and a free spot.
@@ -621,7 +658,7 @@ props.names = []; {
   const drop = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l)), q = [a[0] + dx * u, a[1] + dy * u]; return [Math.hypot(p[0] - q[0], p[1] - q[1]), u, q]; };
   // does the wall look out on this street? how far off it is, or nothing
   const faces = (w, at, name) => { let d = 1e9; box(segs, at, 32, s => { if (s.n !== name) return; const [e, , q] = drop(at, s.a, s.b); if (e < d && (q[0] - at[0]) * w.n[0] + (q[1] - at[1]) * w.n[1] > e * .75) d = e; }); return d < 32 ? d : null; };
-  let nr = 0, lost = 0, st = 0; for (const e of JSON.parse(fs.readFileSync('data/osm-addr.json')).elements) { const t = e.tags, p = P(e.center || e), text = t['addr:housenumber']; if (!near(p) || !text || text.length > 5) continue; let best = null; box(walls, p, 16, o => { const [d, u, q] = drop(p, o.w.a, o.w.b); if (d > 16) return; const s = faces(o.w, q, t['addr:street']); if (s === null) return; if (!best || d + s * .2 < best[0]) best = [d + s * .2, o, u]; });
+  const addrSeen = new Set(); let nr = 0, lost = 0, st = 0; for (const e of ['osm-addr', 'osm-addr-south'].flatMap(f => JSON.parse(fs.readFileSync(`data/${f}.json`)).elements).filter((e, i, l) => !addrSeen.has(e.type + e.id) && addrSeen.add(e.type + e.id))) { const t = e.tags, p = P(e.center || e), text = t['addr:housenumber']; if (!near(p) || !text || text.length > 5) continue; let best = null; box(walls, p, 16, o => { const [d, u, q] = drop(p, o.w.a, o.w.b); if (d > 16) return; const s = faces(o.w, q, t['addr:street']); if (s === null) return; if (!best || d + s * .2 < best[0]) best = [d + s * .2, o, u]; });
     if (!best) { lost++; continue; } const { b, w } = best[1]; if (rnd(b.id % 9973, 77) < .16) continue; /* some have none, or none one can see */ const at = Math.max(.6, Math.min(w.L - .6, best[2] * w.L)); w.plates ??= []; if (w.plates.some(q => Math.abs(q[0] - at) < 3 || q[1] === text)) continue; w.plates.push([r2(at), text]); nr++; }
   // room for a low sign: pavement under all of it, nothing in the way, and well clear of the tram
   const legs = (x, y, d, n) => { if (![-1, 0, 1].every(m => free(x + d[0] * m, y + d[1] * m, .25, WALK)) || !clearOf(x, y, 1.8, 'signs', 'trees', 'lamps', 'signals', 'men', 'bikes', 'stops', 'names') || inside([x, y], MUSEUM) || paths.some(l => l.some((q, i) => i && drop([x, y], l[i - 1], q)[0] < 3))) return false; props.names.push([r2(x), r2(y), r2(Math.atan2(d[1], d[0])), n]); return true; };
@@ -638,6 +675,9 @@ props.names = []; {
   console.log('no sign:', none.join(', '));
   console.log('house numbers', nr, 'without a wall', lost, 'street names on walls', st, 'on legs', props.names.length);
 }
+const railway = e => e.type === 'way' && e.geometry && /^(rail|light_rail)$/.test(e.tags?.railway || '') && (e.tags.railway === 'rail' || e.tags.service) && e.geometry.map(P).some(p => RAIL.inCut(...p) || p[0] > 25 && p[0] < 165 && p[1] < -545 && p[1] > -600) && !e.geometry.map(P).some(p => p[0] > 200 && p[1] < -600), cutToFrame = g => { const runs = []; let l = null; g.forEach((p, i) => { if (inArea(p)) { if (!l) { l = i ? [g[i - 1]] : []; runs.push(l); } l.push(p); } else { if (l) l.push(p); l = null; } }); return runs.filter(r => r.length > 1); };
+// round tanks that are not mapped as houses: [x, y, radius, height]
+const tanks = els.filter(e => e.type === 'way' && /storage_tank|gasometer|silo/.test(e.tags?.man_made || '') && !e.tags.building && e.geometry).map(e => { const g = e.geometry.map(P).slice(0, -1), c = centre(g), m = measure?.([g]); return [...c, Math.hypot(g[0][0] - c[0], g[0][1] - c[1]), m?.ridge > 0 ? m.ridge : 9].map(r2); }).filter(t => inArea(t));
 const out = {
   junctions,
   frame: [x0, y0, x1, y1].map(r2), area: AREA.map(R), grid: [W, Hh, C], back, sea: tree(minus(inter(sea, [toC([[-2500, -2500], [3200, -2500], [3200, 3200], [-2500, 3200]])]), frame)).map(p => p.map(R)),
@@ -649,10 +689,12 @@ const out = {
   terraces: (() => { const l = B.filter(b => b.t.name === 'Nicolinehus').sort((p, q) => q.H - p.H), top = [1220511172, 1220511186, 1220511188], out = []; let above = []; for (const b of l) { const own = [ring(b.r[0])]; if (!top.includes(b.id)) for (const p of tree(minus(own, above))) if (Math.abs(area(p[0])) > 14) out.push({ h: r2(b.H), r: R(p[0]) }); above = union(above.concat(own)); } return out; })(),
   hills, streams: els.filter(e => e.type === 'way' && e.tags?.waterway === 'stream' && !e.tags.tunnel).map(e => R(e.geometry.map(P))).filter(l => l.every(p => near(p) && p[1] > my1 && p[0] < 200 && !inside(p, MUSEUM))), lakes: lakes.map(l => ({ quay: l.id === 311378332 ? 1 : undefined, h: l.v, r: R(orient(l.r, true)) })), kerbs: carriage.map(fromC).map(R), river: tree(minus(union(water.concat(pit)), offset(lakes.map(l => ring(l.r)), .5))).flat().map(R), steps: { depth: steps.depth, front: R(steps.front), back: R(steps.back) }, bridge: bridge && R(bridge),
   lanes: lanes.map(([a, p]) => [r2(a), tree(p).map(q => q.map(R))]), bunting, blades, tram: { paths: paths.map(R), platforms },
-  rails: els.filter(e => e.type === 'way' && e.tags?.railway === 'rail' && !e.tags.tunnel && !(+e.tags.layer < 0)).map(e => R(e.geometry.map(P))),
+  // tracks in the cutting and on the bank are drawn by src/station.js, all others lie flush with the ground
+  rails: els.filter(e => e.type === 'way' && e.tags?.railway === 'rail' && e.geometry && !e.tags.tunnel && !(+e.tags.layer < 0) && !railway(e) && !e.geometry.map(P).some(p => RAIL.SPUR.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 3))).flatMap(e => cutToFrame(e.geometry.map(P))).map(R),
+  tracks: els.filter(e => railway(e)).flatMap(e => cutToFrame(e.geometry.map(P))).map(R), cut: { tracks: tree(minus(CUT, OVER)).map(p => p.map(R)) }, tanks,
   under: UNDER.map(u => ({ id: u.part, h: u.h, r: R(u.poly) })).concat(HOLES),
-  roads: usable.filter(w => w.t.name && !/steps/.test(w.t.highway) || isRoad(w)).concat(under, ways.filter(w => w.id === 504224781)).map(w => ({ u: w.id === 504224781 ? 1 : undefined, n: w.t.name || '', w: r2(wid(w)), k: w.t.highway, o: w.t.oneway === 'yes' ? 1 : 0, d: dividers(w), s: w.shift, c: TRAFFIC.includes(w.id) ? 1 : undefined, g: R(w.g) })).flatMap(r => { const runs = []; let l = null; r.g.forEach((p, i) => { if (near(p)) { if (!l) { l = i ? [r.g[i - 1]] : []; runs.push(l); } l.push(p); } else { if (l) l.push(p); l = null; } }); return runs.filter(g => g.length > 1).map(g => ({ ...r, g })); }),
-  buildings: B.map(b => ({ id: b.id, n: b.n, H: r2(b.H), y: r2(b.minH), g: r2(b.g) || undefined, stiff: b.stiff || undefined, fall: b.g ? r2(b.fall) : undefined, a: Math.round(b.a), c: b.c.map(r2), r: b.r.map(R), roof: b.roof, open: b.t.building === 'roof' ? 1 : 0, name: b.t.name, type: b.t.building || 'part', mat: b.t['building:material'], look: b.look, col: b.t['building:colour'], rcol: b.t['roof:colour'], rmat: b.t['roof:material'], rt: ROOFS[b.id], date: b.t.start_date, part: b.part ? 1 : 0, gone: b.gone ? 1 : handmade(b.id) ? 2 : undefined, cover: b.cover, whole: b.whole,
+  roads: usable.filter(w => w.t.name && !/steps/.test(w.t.highway) || isRoad(w)).concat(under, ways.filter(w => w.id === 504224781)).map(w => ({ u: w.id === 504224781 || w.over ? 1 : undefined, n: w.t.name || '', w: r2(wid(w)), k: w.t.highway, o: w.t.oneway === 'yes' ? 1 : 0, d: dividers(w), s: w.shift, c: TRAFFIC.includes(w.id) ? 1 : undefined, g: R(w.g) })).flatMap(r => { const runs = []; let l = null; r.g.forEach((p, i) => { if (near(p)) { if (!l) { l = i ? [r.g[i - 1]] : []; runs.push(l); } l.push(p); } else { if (l) l.push(p); l = null; } }); return runs.filter(g => g.length > 1).map(g => ({ ...r, g })); }),
+  buildings: B.map(b => ({ id: b.id, n: b.n, H: { 231431318: 58, 231434903: 15.6, 231434891: 29 }[b.id] ?? r2(b.H), y: r2(b.minH), g: r2(b.g) || undefined, stiff: b.stiff || undefined, fall: b.g ? r2(b.fall) : undefined, a: Math.round(b.a), c: b.c.map(r2), r: b.r.map(R), roof: b.roof, open: b.t.building === 'roof' ? 1 : 0, name: b.t.name, type: b.t.building || 'part', mat: b.t['building:material'], look: b.look, col: b.t['building:colour'], rcol: b.t['roof:colour'], rmat: b.t['roof:material'], rt: ROOFS[b.id], date: b.t.start_date, part: b.part ? 1 : 0, gone: b.gone || b.minH < 2 && !atStation(b) && RAIL.inCut(...b.c) && !RAIL.onDeck(...b.c) ? 1 /* huts by the tracks: src/station.js has its own */ : handmade(b.id) ? 2 : undefined, cover: b.cover, whole: b.whole,
     w: b.walls.map(w => [...w.a.map(r2), ...w.b.map(r2), r2(w.base), w.street, w.party, w.shops.length ? w.shops : 0, ...w.plates ? [w.plates] : []]) })),
   props, hedges,
 };
@@ -663,7 +705,7 @@ console.log('buildings', B.length, 'pitched', nr, 'guessed height', B.filter(b =
 console.log('props', Object.fromEntries(Object.entries(props).map(([k, v]) => [k, v.length])), 'packed: city', packed[0], 'grid', packed[1]);
 
 // ---------- map preview for checking ----------
-const col = { lane: '#6d6a70', fanroad: '#6d6a70', fan: '#c3a58c', road: '#777', settRoad: '#8a7f78', cycle: '#5b8fc7', sett: '#c9b79a', green: '#8fbf77', bed: '#a5794f', gravel: '#d8c9a8', walk: '#a5a5a5', pebble: '#b7aa9a', lot: '#888', brick: '#b0604a', tar: '#999', paint: '#fff', slab: '#ddd', stone: '#e3d9c4', band: '#888', yard: '#eee8dc', water: '#5fa8d3' };
+const col = { lane: '#6d6a70', fanroad: '#6d6a70', fan: '#c3a58c', road: '#777', settRoad: '#8a7f78', cycle: '#5b8fc7', sett: '#c9b79a', green: '#8fbf77', bed: '#a5794f', gravel: '#d8c9a8', sand: '#e6d8ae', walk: '#a5a5a5', pebble: '#b7aa9a', lot: '#888', brick: '#b0604a', tar: '#999', paint: '#fff', slab: '#ddd', stone: '#e3d9c4', band: '#888', yard: '#eee8dc', water: '#5fa8d3' };
 const pth = p => p.map(r => 'M' + r.map(q => q[0].toFixed(1) + ' ' + (-q[1]).toFixed(1)).join('L') + 'Z').join('');
 fs.writeFileSync('data/preview.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${-y1} ${x1 - x0} ${y1 - y0}" width="1600">` + Object.entries(ground).map(([k, v]) => `<path fill="${col[k]}" fill-rule="evenodd" d="${tree(v).map(pth).join('')}"/>`).join('') +
   B.map(b => `<path fill="${b.guess ? '#d98b7a' : '#b5543f'}" fill-rule="evenodd" d="${pth(b.r)}"/>`).join('') + B.filter(b => b.roof.v).map(b => `<path fill="none" stroke="#fff" stroke-width=".3" d="${b.roof.f.map(f => 'M' + f.map(i => b.roof.v[i][0] + ' ' + -b.roof.v[i][1]).join('L') + 'Z').join('')}"/>`).join('') +

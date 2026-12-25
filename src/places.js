@@ -1,5 +1,7 @@
 // The special places: markers on the map (map.js, key P). The first nine also have a number key.
 // [name, x, y, x and y of what one looks at, its height, street to stand on with the car]
+// where the game begins, in the car: Banegårdspladsen, looking down Park Allé to the town hall. h: heading, 0 = east
+export const START = { x: -260.86, y: -617.55, h: 1.592 };
 const AREAS = {
   'Quick keys': [
     ['Åboulevarden', -215, 0, -120, 30, 16, 'Åboulevarden'], ['Store Torv and the cathedral', 98, 138, 203, 98, 60], ['ARoS', -430, -260, -482, -238, 45], ['Havnegade', 330, -170, 400, -240, 20], ['Rådhuset', -235, -330, -281, -383, 60],
@@ -16,14 +18,20 @@ const AREAS = {
     ['The Aula and the grass theatre', -372, 1572, -393, 1612, 62], ['University park and lakes', -205, 1225, -230, 1420, 45], ['Bogtårnet', -560, 1655, -519, 1613, 90, 'Nordre Ringgade'], ['The lower lakes', -150, 1015, -70, 1080, 30], ['Sjællandsgade', -390, 560, -470, 700, 28, 'Sjællandsgade'],
     ['Samsøgade', -250, 640, -400, 800, 34, 'Samsøgade'], ['Ny Munkegade', -230, 520, -270, 760, 30, 'Ny Munkegade'], ['Nørrebrogade and Letbanen', 120, 930, 20, 1200, 40, 'Nørrebrogade'], ['Høegh-Guldbergs Gade', -226, 946, -330, 1010, 45, 'Høegh-Guldbergs Gade'],
   ],
+  'Trøjborg and the shore': [
+    ['Trøjborg: Tordenskjoldsgade', 505, 1491, 640, 1452, 30, 'Tordenskjoldsgade'], ['Nordre Kirkegård', 448, 1290, 478, 1297, 12], ['Skovvejen', 695, 1365, 730, 1480, 34, 'Skovvejen'], ['Riis Skov', 800, 1590, 860, 1660, 24], ['The beach by Riis Skov', 985, 1552, 1040, 1660, 4], ['The marina: Træskibshavnen', 925, 1470, 1000, 1420, 10], ['Østbanetorvet', 545, 760, 575, 850, 14, 'Kystvejen'],
+  ],
   'Den Gamle By and the botanical garden': [
     ['Den Gamle By: the square', -937, 362, -915, 385, 9], ['Den Gamle By: the 1970s', -926, 262, -902, 236, 14], ['Den Gamle By: the canal', -978, 330, -935, 310, 10], ['The greenhouses', -918, 478, -880, 442, 20], ['The post mill', -884, 362, -864, 384, 12], ['The rose garden', -842, 478, -780, 450, 6],
+  ],
+  'The railway station and the harbour in the south': [
+    ['Aarhus H: the front', -190, -588, -179, -624, 24], ['Aarhus H: under the train hall', -224, -683.6, -204, -678, -2], ['Bruuns Bro and the tracks', -269, -712, -258, -706, 14, 'M.P. Bruuns Gade'], ['Bruuns Galleri and EY-Huset', -44, -684, -90, -700, 50, 'Værkmestergade'], ['Godsbanen', -800, -590, -760, -620, 20], ['The harbour crane', 800, -30, 827, 19, 50],
   ],
   'Shops and stations': [
     ['Søndergade', -55, -150, -115, -282, 18], ['Telefontorvet and Busgaden', -62, -64, -90, -95, 14], ['Banegårdspladsen', -272, -560, -250, -450, 20], ['Musikhuset', -492, -400, -554, -328, 20], ['Ridehuset and Vester Allé', -395, -300, -354, -330, 12],
   ],
   'Harbour front': [
-    ['Dokk1', 505, -200, 425, -268, 25], ['Europaplads', 293, -298, 303, -218, 37], ['Toldboden and Skolebakken', 318, 20, 331, -58, 16], ['Navitas', 423, 330, 494, 285, 28], ['Nørreport and Letbanen', 435, 485, 500, 640, 20, 'Kystvejen'], ['Shipping Huset', 726, 656, 759, 772, 22, 'Bernhardt Jensens Boulevard'],
+    ['Dokk1', 505, -200, 425, -268, 25], ['Europaplads', 293, -298, 303, -218, 37], ['Toldboden and Skolebakken', 318, 20, 331, -58, 16], ['Navitas', 423, 330, 494, 285, 28], ['Nørreport and Letbanen', 435, 485, 500, 640, 20, 'Kystvejen'], ['The green point by Navitas', 610, 345, 690, 290, 8], ['Shipping Huset', 726, 656, 759, 772, 22, 'Bernhardt Jensens Boulevard'],
   ],
 };
 export const PLACES = Object.values(AREAS).flat().map(([name, x, y, tx, ty, H, street]) => ({ name, x, y, tx, ty, H, street, h: Math.atan2(ty - y, tx - x) }));

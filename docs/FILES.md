@@ -24,6 +24,13 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/dokk1.js` | Dokk1: folded metal storey, glass hall, terrace, steps, playground figures, and the open street level beneath |
 | `src/aros.js` | ARoS: brick blocks, glass gap with the white hall, louvres, roof and rainbow ring, forecourt and ramps, and the Dome; the rise they stand on is `HILL` in `src/levels.js` |
 | `src/oe.js` | Aarhus Ø: Lighthouse and its two wings, Isbjerget, AARhus, the bathing huts, Salling Tårnet, wooden decks and the boulder shore. Outlines and storeys from OpenStreetMap (`data/osm-oe.json`, fetched by `scripts/fetch-osm.sh`), shapes after photos. The harbour part of the map is the `NORTH` outline in `scripts/build-data.mjs` |
+| `src/navitas.js`, `src/navitas-plan.js` | Navitas: white bands and dark glass, arms on columns, yards, solar roofs, the car park's lift houses. The plan is shared with the map builder |
+| `src/rail-plan.js` | The railway's plan: cutting, bridges, track heights. Shared by the map builder and the game |
+| `src/railway.js` | Tracks, platforms, stairs, bridges and trains at Aarhus H, and the raised tracks over Spanien |
+| `src/station.js` | Aarhus H: front with clock (real time) and neon wings, round corner, hall across the tracks, train hall |
+| `src/bruun.js` | Bruuns Galleri, EY-Huset and the steel rings |
+| `src/docks.js` | The harbour in the south: crane, tanks, silos, chimneys, containers |
+| `src/shapes.js` | Shapes the four above share: flat faces, columns, beams, pitched roofs |
 | `src/tour.js` | The flythrough: route, camera, chapters and changing sky |
 | `src/foot.js` | Walking and flying: looking round, collisions with houses, parked and moving cars |
 | `src/watch.js` | Records frame times, events and errors; the frame graph (key F, then click the counter) |
@@ -49,7 +56,10 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/crew.js`, `src/build.js` | Loading: workers that build surfaces, ground, houses, cars and people at the same time, the houses nearest the start first |
 | `src/light.js` | Light that knows the city: at the start the graphics card works out how much sky every spot sees and what colour the walls around throw back. Also the light that shops and lamps spill on the street at night |
 | `src/camera.js` | The hand behind the camera: unsteady hand, swing and lean in turns, dolly zoom when speeding up and braking (off by default, slider in the panel) |
-| `src/sound.js` | All sound, made in code: engine, tyres per kind of paving, rain, café murmur, traffic, tram and bell, cathedral. Starts at the first key or click. **M** turns it off |
+| `src/sound.js` | Web Audio mix for the engine, tyres, weather, footsteps, cafés, passing traffic, tram and bells. Starts at the first key or click. **M** turns it off |
+| `src/samples.js` | Makes short audio loops in memory, including separate sounds for rain on paving and the car roof |
+| `src/ambience.js` | Uses the banks of the river and harbour, trees, moving gulls and cyclists to place sounds. Checks the buildings in twelve directions for reflections. Bird calls vary with weather and time of day |
+| `public/sound/` | Six short mono clips generated with OpenAI Sound (135 KB total). Loaded on approach. The café, water and freewheel loops include 0.2 seconds of matching sound at each end. Bird call offsets and lengths are in `src/ambience.js` |
 | `src/trees.js` | Street trees: five kinds, leaves in clumps at real size, light coming through |
 | `src/rooms.js` | Behind the glass: rooms with depth worked out per pixel, goods and people from the picture atlas placed by chance, and glass that mirrors the street |
 | `public/goods/` | The atlas: 8 x 8 pictures of 512 px (`goods.webp`) and their outlines (`goods-mask.webp`, white = solid). Swap a cell to change what shops show; widths in metres are in `SIZES` in `src/rooms.js` |
@@ -57,6 +67,7 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/roofs.js` | Skylights, solar panels, vaults, walkways and glazed courts on the large roofs, measured on an aerial photo |
 | `scripts/roofs.json` | Roof type of each house (tile, copper, or a grey tone), read from the aerial photo |
 | `scripts/compare.js` | Development only: shows the game from above beside the aerial photo in `data/orto`. The photo is reference and is never part of the game or its build |
+| `scripts/tour-check.js` | Development only, in the browser console: what the flythrough would touch, and the clearest line along a street |
 | `scripts/fetch-orto.py` | Development only: downloads missing aerial photo tiles; needs a personal Datafordeler key in `.env.local` |
 | `scripts/read-photo.js`, `scripts/crowns.json`, `courts.json`, `shrubs.json` | Development only: reads roof colours, tree crowns, courtyard paving and garden shrubs from the photo; the answers are used by `npm run data` |
 | `scripts/roof-kinds.js` | Development only: first guess at roof kinds from the photo |

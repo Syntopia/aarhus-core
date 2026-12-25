@@ -1,13 +1,13 @@
 # Notes for whoever works on this next
 
-A browser driving game in the real Aarhus: old town, Aarhus Ø, Øgaderne, the university park, Den Gamle By and the botanical garden. three.js and vite, plain ES modules.
+A browser driving game in the real Aarhus: old town, Aarhus Ø, Øgaderne, Trøjborg, the university park, Den Gamle By, the botanical garden, and the railway station with Godsbanen and the harbour in the south. three.js and vite, plain ES modules.
 [README.md](README.md) is the short introduction, with licences; [docs/FILES.md](docs/FILES.md) says what each file does. This file holds what is not obvious from the code: how the map is made, how to use the aerial photos, and what has been decided.
 
 ## Decisions to keep
 
 - Model from what the photos show. Never use an aerial photo, a supplied photo or a Street View picture as a texture, and never ship one.
 - Textures and details are procedural. Do not copy assets from the reference game (mistral-13.vercel.app).
-- Overcast Danish weather is the default look.
+- The game starts at Banegårdspladsen, looking down Park Allé to the town hall (`START` in `src/places.js`), by day with a clear sky and wet roads (`wx` in main.js). The user chose both on 25 December 2026; before that it was Åboulevarden under cloud.
 - No graffiti. No dolly zoom: its setting stays 0.
 - Number plates look Danish. One-way streets carry "Ensrettet" signs.
 - Streets that pass over each other must not meet at grade. Sankt Clemens Bro lies above Åboulevarden: see `src/levels.js`.
@@ -24,7 +24,7 @@ A browser driving game in the real Aarhus: old town, Aarhus Ø, Øgaderne, the u
 ## How the map is made
 
 ```
-npm run fetch      OpenStreetMap: data/osm.json, osm-oe.json, osm-uni.json, osm-west.json and the addresses, osm-addr.json (a name as argument fetches only that one)
+npm run fetch      OpenStreetMap: data/osm.json, osm-oe.json, osm-uni.json, osm-west.json, osm-south.json and the addresses, osm-addr.json and osm-addr-south.json (a name as argument fetches only that one)
 npm run heights    building heights from the municipal 3D model of 2006
 npm run data       scripts/build-data.mjs, about 20 seconds
 ```
@@ -69,6 +69,27 @@ Surfaces are cut from each other in order: each `take()` in build-data gets what
 - Tiles west of x −640 are hidden beyond 430 m from street level, the hand-made things beyond 620 m.
 - `crowns.json` has `west` (trees) and `westshrubs` beside the older list.
 
+### Trøjborg, the cemetery and the shore (the north-east)
+
+- `TROEJBORG` in build-data fills what was left of the frame: southern Trøjborg, Nordre Kirkegård, Østbanetorvet, the edge of Riis Skov, the rest of the marina, the quays by Navitas. No new OpenStreetMap box was needed and the grids did not grow. Its houses are sorted last.
+- Heights are from the 2006 model as elsewhere. Beyond the last houses the slope ran out over the water, so `terrain.mjs` works it out again with the sea at zero and uses that only north-east of (640, 1260).
+- By rule: the trees in Riis Skov (one per 7.5 m) and on the cemetery, gardens and sheds, boats. Jetties are from OpenStreetMap (`MORE` and `SPINES` in `src/boats.js`), so they are taken out of the ground in build-data (`JETTY`, "Bro 2" and so on).
+- The cemetery's service lanes are footways (`inGraves`), so no cars drive there. The beach is its own ground, `sand`, and slopes into the water in `src/ground.js` instead of ending in a quay (`sandy`).
+- Not compared with the aerial photo yet: 14 tiles are missing (`--list`). Roof colours, car parks and trees there are therefore by rule.
+- Street level north of y 1150 and east of x −60: low tiles of the old town more than 700 m away are not drawn (`lowland` in main.js).
+
+### The railway station, Godsbanen and the harbour (the south)
+
+- `SYD` in build-data is the outline. The town stays flat at 0 here; the tracks lie in a cutting 5.6 m below it and rise to 4.6 m above the street at Spanien. In reality the ground itself falls towards the harbour.
+- `src/rail-plan.js` is the plan, shared by build-data and the game: edges of the cutting, bridges, track height (`track`, `railTop`), `onDeck`, `inCut`, and `BLOCK`, the outline of what is built by hand. Change a height there and run `npm run data`.
+- Two levels: Bruuns Bro and Frederiks Allé above, the platforms and Værkmestergade below. `up` tells which one a car, bike or walker is on (`world.level`); roads on a bridge have `u: 1`. Always pass `up` to `world.height`.
+- `src/railway.js` cutting, tracks, platforms, bridges, trains (one of four moves; it is in `post.out.things`); `src/station.js` Aarhus H and the train hall; `src/bruun.js` Bruuns Galleri, EY-Huset and the steel rings; `src/docks.js` crane, tanks, silos, chimneys, containers; `src/shapes.js` shared shapes. Each group has its own view distance in main.js (`south`).
+- Trams run through the cutting: `deep`, `top` and `wire` in `src/tram.js` keep rails, pantograph and wire under the bridges.
+- Round houses in the harbour count as silos (`silo` in build-data): `gone: 2`, drawn without windows. The harbour is asphalt (`QUAYS`), the rail yard `ballast`.
+- Measured: outlines, tracks, platforms, bridges, roofs of the station, the glass roofs on Bruuns Galleri. Judged from the user's photos: facades, train hall, signs. By rule or guessed: containers, huts, lamps, the trains' look and timetable, tank heights without a number in the map. The inside of the shopping centre is not modelled.
+- The aerial photo covers x −600 to 550 and y above about −840. Godsbanen west of that and the harbour have not been compared with it.
+- Google Earth and Street View pictures were given for this area; they were not modelled from.
+
 ### Things OpenStreetMap does
 
 - `roof:orientation=across` means the ridge crosses the longer side of the house. `roof()` in build-data follows it, in the old town only.
@@ -90,6 +111,10 @@ Look at `src/oe.js` or `src/magasin.js`. In short:
 4. In `src/main.js`: add the group to the scene, its `block` to `world.block`, and its materials to the weathering list.
 
 Read positions and storey heights from `data/city.json` rather than typing them.
+
+### Navitas
+
+`src/navitas-plan.js` holds the outlines and heights (used by build-data too, which cuts the house into parts), `src/navitas.js` the look. Two arms stand on columns; one can walk below the northern one. Measured: outlines, yards, roof glass, solar cells, ball courts. Judged from photos: heights, how far the ground floor reaches under the arms, which stretches are concrete or glass. After changing a height, run `npm run data`.
 
 ### House numbers and street names
 
@@ -115,7 +140,7 @@ Several workers build the town at once, and the page only puts the pieces togeth
 ## Aerial photos
 
 - **What:** GeoDanmark spring orthophoto (`orto_foraar`), 12.5 cm per pixel. In `data/orto` as `orto_<east>_<north>.jpg`: squares of 300 m, 2400 pixels wide, named after the lower-left corner in EPSG:25832. `data/orto/orto.json` describes them.
-- **Have:** the whole map, 55 tiles (`--list` shows none missing).
+- **Have:** 55 tiles, all but the north-east (`--list` shows the 14 missing).
 - **Get more:** `python3 scripts/fetch-orto.py --list` shows which tiles touch the map and are missing, without using the key. Without `--list` it downloads them; `--east 575600` limits it to tiles from there on. It needs `DATAFORDELER_KEY` in `.env.local`, a personal key from datafordeler.dk.
 - **Service:** `https://wms.datafordeler.dk/GeoDanmarkOrto/orto_foraar/1.0.0/WMS`, WMS 1.3.0, layer `orto_foraar`.
 
@@ -168,7 +193,7 @@ Corrected from the photos on Aarhus Ø so far: car parks and the ferry terminal 
 
 - `city.junctions` (build-data, "traffic lights") holds 32 junctions: stop lines `s` and crossings `x`, each with a phase, 0 or 1. Where lights stand and which direction they are for is from OpenStreetMap. The two phases follow from the streets' directions; the times, the exact spot of a post and the second post across the junction are by rule.
 - `src/signals.js` runs the phases (red, red and yellow, green, yellow, as in Denmark) and draws all lamps in three draws. It answers questions: `stop` (cars, bikes), `yield` (turning across people), `crossing` and `walk` (people), `tram`, which also asks for an early green.
-- Vehicles are matched to a stop line by place and heading, not by their route. People ask in `signal()` in `src/life.js` before they step out: at the kerb, or at the edge of the crossing where the ground is level. `a.on` is the crossing one is on, `a.red` the one waited for.
+- Vehicles are matched to a stop line by place and heading, not by their route. People ask in `signal()` in `src/life.js` before they step out: at the kerb, or at the edge of the crossing where the ground is level. Only those whose way leads over the crossing ask (`over`); others walk on round the corner. `a.on` is the crossing one is on, `a.red` the one waited for.
 - Cars plan their way 45 m ahead (`a.route`, `ahead45` in `src/life.js`). Who turns left gives way to oncoming cars and to the player (`giveWay`): it compares the two planned paths and stops before the other one's lane. After 30 seconds of waiting one goes anyway. In 90 seconds at each junction this took left-turn collisions from 50 to 15.
 - Where no lights rule, the small street gives way to the larger one (`rank`: tertiary and up, ordinary streets, then living streets and service roads), and equals give way to the right. Give-way signs in the map are not read. If everybody waits, the first in the list goes. In 90 seconds at each of 14 places this took collisions there from 108 to 48, for about 0.1 ms per picture.
 - To test: run `alive.tick` and `letbane.tick` (`alive.agents.rail`) in a loop with a watcher in the middle of a junction, and count who passes on red. On 25 December 2026: 2 of 1166 cars, 1 of 1043 bikes, 0 of 112 trams. The broad crossing at Europaplads still lets some people over, because the ground beside it is level.
@@ -177,7 +202,10 @@ Corrected from the photos on Aarhus Ø so far: car parks and the ferry terminal 
 
 - `src/tour.js`: `ROUTE` is the whole flight, one line per point: place, height, speed, what to look at, chapter name, sky. `track()` turns it into positions every 0.05 s, so it can be tested without playing it.
 - Skies: `lookOf(time, weather)` in main.js is a sky as plain numbers, `mixLook` mixes two and `showLook` shows one. `setTime` and `setWeather` use the same. Every value must be a number in all four times: one that is missing gives NaN when mixed, seen as black windows with a white glow. While a sky changes, the two reflection maps are renewed in turn, only when it has moved enough.
-- After moving a point: test against `solids()` with a few metres to spare, then by drawing the scene in six directions with a view of 2.5 m, which also finds trees, bridges and the hand-made landmarks (these are not in `solids`).
+- What the user wants of it: keep close to what is modelled by hand (ring, Dome, clock, theatre), stay away from plain blocks and blank walls, and fly low among people now and then, for the speed. It starts in Den Gamle By.
+- After moving a point, run `scripts/tour-check.js` in the console: `c.check(from, to)` lists what the drone would touch within 2 m of the drawn scene (trees, lamps, wires and hand-made things too, which `solids()` does not know), in parts of about 100 s. `c.way(points, height, { wide, side, step })` finds the clearest line along a street. On 25 December 2026: 303 seconds, nothing within 1 m.
+- Under the crowns in Søndergade there is room at 3.9 m; in Ryesgade the crowns meet, so there it flies above them.
+- People: a drone at 17 m/s outruns them, so those left behind are put on the pavement 50 to 120 m ahead (`ahead` in `src/life.js`).
 - The flight never changes the player's own time and weather (`time`, `wx`). Taking over fades back to them in 4 seconds; stopping returns to where one was.
 - The car lane under Dokk1's terrace is the open car park at street level. The real automatic car park below ground is not modelled.
 
@@ -194,12 +222,20 @@ Corrected from the photos on Aarhus Ø so far: car parks and the ferry terminal 
 
 ## Moving around
 
+The menu: Map and Tour first, then Drive, Walk and Fly; help, sound, full screen and bug report are icons at the top right (`#tools`). Help is closed at the start (`H`); its lines are in `HELP` in main.js.
+
 Three modes, `E` walk, `X` fly, `C` changes the camera in the car. `src/foot.js` holds walking and flying, `src/places.js` the special places (the first nine have a number key) and `src/map.js` the map: small in the corner, large when clicked or with `P`.
 
 - Driving and walking collide with the distance map (`world.dist`) and round obstacles (`world.block`). Flying uses `solids()`, which knows the height of each house.
 - `who()` in main.js is whoever is being followed: car, walker or flyer. Use it, not `me`, for anything around the player. `me` is always the car.
 - On the large map a click goes to the nearest street within reach: `goal` in main.js, in the car only streets with room for it, and on the level the street belongs to (Sankt Clemens Bro). The places are markers there. The map is drawn from `city.ground` as vectors when it rests, and stretched from the last picture while it moves; a new kind of ground needs a colour in `LAYERS`.
 - A place has a point to stand at and a point to look at. In the car one lands on the nearest road, so a place on a promenade can be up to 90 m off.
+
+## Where people walk
+
+- A broad street is several lines in the map, so a fixed distance from the line puts people on the roadway. `lane(p)` in `src/life.js` looks for the paving on the ground instead, every 2 m on both sides, the first time somebody walks there. `sideOf` is where one walks, or null: no pavement on that side.
+- At the end of a piece `onward` picks among the ways that need less than 9.5 m of roadway (little on a zebra crossing), else one turns back. New kinds of ground people may use belong in `paved`.
+- Measured on 25 December 2026: people in the roadway away from crossings, Skolebakken 26 to 1.6 %, Store Torv 22 to 1.5 %; 1.8 % at fifteen junctions. On Aarhus Ø about 7 %, mostly living streets, where they belong.
 
 ## Bug reports and the frame graph
 
