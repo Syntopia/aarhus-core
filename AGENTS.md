@@ -75,7 +75,7 @@ Surfaces are cut from each other in order: each `take()` in build-data gets what
 - Heights are from the 2006 model as elsewhere. Beyond the last houses the slope ran out over the water, so `terrain.mjs` works it out again with the sea at zero and uses that only north-east of (640, 1260).
 - By rule: the trees in Riis Skov (one per 7.5 m) and on the cemetery, gardens and sheds, boats. Jetties are from OpenStreetMap (`MORE` and `SPINES` in `src/boats.js`), so they are taken out of the ground in build-data (`JETTY`, "Bro 2" and so on).
 - The cemetery's service lanes are footways (`inGraves`), so no cars drive there. The beach is its own ground, `sand`, and slopes into the water in `src/ground.js` instead of ending in a quay (`sandy`).
-- Not compared with the aerial photo yet: 14 tiles are missing (`--list`). Roof colours, car parks and trees there are therefore by rule.
+- Compared with the aerial photo only south of about y 1240 and east of x 610: the terraced houses below the hill have flat dark roofs, the boathouses grey ones. North and west of that, roof colours, car parks and trees are by rule, since the tiles are missing (`--list`).
 - Street level north of y 1150 and east of x −60: low tiles of the old town more than 700 m away are not drawn (`lowland` in main.js).
 
 ### The railway station, Godsbanen and the harbour (the south)
@@ -87,7 +87,7 @@ Surfaces are cut from each other in order: each `take()` in build-data gets what
 - Trams run through the cutting: `deep`, `top` and `wire` in `src/tram.js` keep rails, pantograph and wire under the bridges.
 - Round houses in the harbour count as silos (`silo` in build-data): `gone: 2`, drawn without windows. The harbour is asphalt (`QUAYS`), the rail yard `ballast`.
 - Measured: outlines, tracks, platforms, bridges, roofs of the station, the glass roofs on Bruuns Galleri. Judged from the user's photos: facades, train hall, signs. By rule or guessed: containers, huts, lamps, the trains' look and timetable, tank heights without a number in the map. The inside of the shopping centre is not modelled.
-- The aerial photo covers x −600 to 550 and y above about −840. Godsbanen west of that and the harbour have not been compared with it.
+- The aerial photo covers x −600 to 550 and y above about −840, and that part has been compared: roof colours, the round car park with its open middle, car parks (`southern` in build-data; the bus station and the station square are kept out), trees and scrub (`south` and `shore` in `crowns.json`). Godsbanen west of that and the rest of the harbour have not. The photo shows building sites at Frederiks Hus, RØST and by the round car park; what stands there now is from OpenStreetMap.
 - Google Earth and Street View pictures were given for this area; they were not modelled from.
 
 ### Things OpenStreetMap does
@@ -99,7 +99,7 @@ Surfaces are cut from each other in order: each `take()` in build-data gets what
 - `tunnel=building_passage` is a street under a house. `layer` and `bridge` say what lies above.
 - `onIsles` in build-data marks the harbour islands: flat roofs and none of the old town's styles.
 - Parks are often drawn as grass where the ground is really paved. Check the photo.
-- Upper parts standing on a lower house lost their walls. Build-data now gives them walls from that roof up, but only on the harbour islands; in the old town, for example Scandic Aarhus City (107205208), it is still so.
+- Upper parts standing on a lower house have walls from that roof up, on the whole map (the wall loop and `minH > 2.5` in build-data).
 
 ### Modelling a landmark by hand
 
@@ -111,6 +111,10 @@ Look at `src/oe.js` or `src/magasin.js`. In short:
 4. In `src/main.js`: add the group to the scene, its `block` to `world.block`, and its materials to the weathering list.
 
 Read positions and storey heights from `data/city.json` rather than typing them.
+
+### Vor Frue Kirke in Ryesgade (Catholic)
+
+`src/vorfrue.js`. Not to be confused with the old Vor Frue Kirke at Vestergade. Outlines and total height are from OpenStreetMap; the front, its windows, door and spire were judged from one photo the user gave; the roofs' colour, the small dormers and the bays of the aisles from the aerial photo. By rule: the north and south sides below the roofs, the transepts, the choir and the glass. The houses round it are one outline for the whole block in the map, so their roofs cannot be coloured one by one.
 
 ### Navitas
 
@@ -140,7 +144,7 @@ Several workers build the town at once, and the page only puts the pieces togeth
 ## Aerial photos
 
 - **What:** GeoDanmark spring orthophoto (`orto_foraar`), 12.5 cm per pixel. In `data/orto` as `orto_<east>_<north>.jpg`: squares of 300 m, 2400 pixels wide, named after the lower-left corner in EPSG:25832. `data/orto/orto.json` describes them.
-- **Have:** 55 tiles, all but the north-east (`--list` shows the 14 missing).
+- **Have:** 55 of 91 tiles. Missing: most of Trøjborg and the shore, western Godsbanen, the outer harbour (`--list`).
 - **Get more:** `python3 scripts/fetch-orto.py --list` shows which tiles touch the map and are missing, without using the key. Without `--list` it downloads them; `--east 575600` limits it to tiles from there on. It needs `DATAFORDELER_KEY` in `.env.local`, a personal key from datafordeler.dk.
 - **Service:** `https://wms.datafordeler.dk/GeoDanmarkOrto/orto_foraar/1.0.0/WMS`, WMS 1.3.0, layer `orto_foraar`.
 
@@ -184,7 +188,9 @@ Corrected from the photos on Aarhus Ø so far: car parks and the ferry terminal 
 - `src/skyline.js` holds the small things on roofs and the chimney smoke; `onTop()` in `src/buildings.js` decides where they go.
 - `src/repairs.js` places patches, trenches, sunken setts, skid marks and holes. It returns `dent` and `hit`, which the car's springs (`feel` in main.js) and the sound use, so what you see is also what you feel.
 - `src/wet.js` is the spray and the lamps' streaks on wet asphalt. Drops and wipers are in the last pass of `src/look.js` (`post.screen`), only in the windscreen view.
-- A car's brake lights are told by adding 8 to its instance colour (`vStop` in `src/cars.js`).
+- A car's lights are told by adding 8 to its instance colour: red for braking, green for the left blinker, blue for the right one (`kTold` in `src/cars.js`). Nothing else may set a colour above 4.
+- Blinkers: `turning` in `src/life.js` looks along the planned way (`a.route`) and signals 30 m before a real junction where the car will turn more than about 35°, until it has come round. A curve in one road is no turn. Of about 370 signals in five places, 289 were followed by a turn that way, 22 by one the other way (two turns close together), the rest by a slighter bend. Buses signal as well; the player's car does not.
+- Lamps: OpenStreetMap often marks a lamp as a point on the street's own line. Such a lamp hangs over the street (`strung` in build-data): on a wire between two houses, or from a mast at the kerb (last value of `props.wires`: 1 first end, 2 second end is a mast). A lamp post must never stand in the roadway.
 - `src/life.js`: `pause` (windows, chats), `kerbside` (waiting for cars), `person` (umbrella or not), `stops` (delivery vans; their places are chosen by rule, not known from the real city). `src/birds.js` has the pigeons and gulls.
 - People behind windows are pictures in the shader of `src/rooms.js`; `passer` is the one who walks through.
 - Where patches, vans, birds and chimney pots are is made up by rule. Do not present it as real.
@@ -230,6 +236,13 @@ Three modes, `E` walk, `X` fly, `C` changes the camera in the car. `src/foot.js`
 - `who()` in main.js is whoever is being followed: car, walker or flyer. Use it, not `me`, for anything around the player. `me` is always the car.
 - On the large map a click goes to the nearest street within reach: `goal` in main.js, in the car only streets with room for it, and on the level the street belongs to (Sankt Clemens Bro). The places are markers there. The map is drawn from `city.ground` as vectors when it rests, and stretched from the last picture while it moves; a new kind of ground needs a colour in `LAYERS`.
 - A place has a point to stand at and a point to look at. In the car one lands on the nearest road, so a place on a promenade can be up to 90 m off.
+
+## Touch
+
+- `src/touch.js`. The body has the class `touch` on a phone or tablet, and elsewhere from the first touch until a key is pressed; all of the phone's layout hangs on it.
+- The stick and pedals fill `pad`, key code to a number from 0 to 1, and `on()` in main.js reads it like the keys. That is why steering is gradual. Buttons that act once send a key press.
+- The user wants it simple on phones: no graphics panel and no frame rate there, but small buttons for time and weather. A phone starts on the Low preset with small shadows (`remembered` in `src/panel.js`).
+- Tested with an emulated phone in the browser, upright and on its side, not on a real one.
 
 ## Where people walk
 

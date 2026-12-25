@@ -12,7 +12,7 @@ const AREAS = {
     ['Z-huset and the end of the boulevard', 1250, 1163, 1215, 1206, 36, 'Bernhardt Jensens Boulevard'], ['Bugtpromenaden and the bay', 1395, 1212, 1520, 1240, 10], ['The point below Lighthouse', 1536, 1046, 1514, 1068, 142],
   ],
   'Old town': [
-    ['Aarhus Teater', 186, 52, 230, -30, 24], ['Sankt Clemens Torv and Bro', 70, 14, 0, -70, 14], ['Magasin and Immervad', -28, 116, -75, 62, 20], ['Vor Frue Kirke', -118, 262, -157, 237, 30], ['Latin Quarter: Volden', 45, 185, 75, 250, 14], ['Latin Quarter: Graven', 120, 322, 218, 278, 14], ['Møllestien', -322, 78, -390, 60, 8], ['Vesterbro Torv', -491, 250, -420, 215, 16], ['Mejlgade', 256, 105, 270, 190, 14],
+    ['Aarhus Teater', 186, 52, 230, -30, 24], ['Sankt Clemens Torv and Bro', 70, 14, 0, -70, 14], ['Magasin and Immervad', -28, 116, -75, 62, 20], ['Vor Frue Kirke', -118, 262, -157, 237, 30], ['Vor Frue Kirke, the Catholic church', -136, -505, -177, -500, 50], ['Latin Quarter: Volden', 45, 185, 75, 250, 14], ['Latin Quarter: Graven', 120, 322, 218, 278, 14], ['Møllestien', -322, 78, -390, 60, 8], ['Vesterbro Torv', -491, 250, -420, 215, 16], ['Mejlgade', 256, 105, 270, 190, 14],
   ],
   'Øgaderne and the university': [
     ['The Aula and the grass theatre', -372, 1572, -393, 1612, 62], ['University park and lakes', -205, 1225, -230, 1420, 45], ['Bogtårnet', -560, 1655, -519, 1613, 90, 'Nordre Ringgade'], ['The lower lakes', -150, 1015, -70, 1080, 30], ['Sjællandsgade', -390, 560, -470, 700, 28, 'Sjællandsgade'],

@@ -33,6 +33,7 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/shapes.js` | Shapes the four above share: flat faces, columns, beams, pitched roofs |
 | `src/tour.js` | The flythrough: route, camera, chapters and changing sky |
 | `src/foot.js` | Walking and flying: looking round, collisions with houses, parked and moving cars |
+| `src/touch.js` | Touch controls: stick, pedals and buttons that act as keys, looking round by dragging, and the layout for phones |
 | `src/watch.js` | Records frame times, events and errors; the frame graph (key F, then click the counter) |
 | `src/report.js` | The bug report (key B or Report): text, marks on the picture and reference pictures, saved as a zip |
 | `src/signals.js` | Traffic lights: phases, lamps, and the answers cars, bikes, trams and people get |
@@ -45,6 +46,7 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/roofkinds.js` | Which flat roofs on Aarhus Ø are planted or carry solar panels |
 | `src/musikhus.js` | Musikhuset: glass foyer with its interior, halls and roofs, banners, and the square with the two pools (`FORUM` and `POOLS` in `src/levels.js`) |
 | `scripts/pack.mjs`, `src/unpack.js` | Packs the map and the people small for the browser (originals stay in `data/`), and opens them again in the game |
+| `src/vorfrue.js` | Vor Frue Kirke, the Catholic church in Ryesgade: tower front, spire, chapels, flying buttresses, nave and choir |
 | `src/raadhus.js` | Aarhus Rådhus: marble blocks, vaulted south wing, clock tower (shows the real time), fountains and the south square |
 | `src/tram.js` | Letbanen: tracks, wires, platforms, shelters and moving trams |
 | `src/magasin.js` | Magasin: facade, clock (real time), signs, poster, flags |
@@ -56,10 +58,10 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/crew.js`, `src/build.js` | Loading: workers that build surfaces, ground, houses, cars and people at the same time, the houses nearest the start first |
 | `src/light.js` | Light that knows the city: at the start the graphics card works out how much sky every spot sees and what colour the walls around throw back. Also the light that shops and lamps spill on the street at night |
 | `src/camera.js` | The hand behind the camera: unsteady hand, swing and lean in turns, dolly zoom when speeding up and braking (off by default, slider in the panel) |
-| `src/sound.js` | Web Audio mix for the engine, tyres, weather, footsteps, cafés, passing traffic, tram and bells. Starts at the first key or click. **M** turns it off |
+| `src/sound.js` | Web Audio mix for the engine, tyres, brakes, weather, footsteps, cafés, passing traffic, tram and bells. Starts at the first key or click. **M** turns it off |
 | `src/samples.js` | Makes short audio loops in memory, including separate sounds for rain on paving and the car roof |
 | `src/ambience.js` | Uses the banks of the river and harbour, trees, moving gulls and cyclists to place sounds. Checks the buildings in twelve directions for reflections. Bird calls vary with weather and time of day |
-| `public/sound/` | Six short mono clips generated with OpenAI Sound (135 KB total). Loaded on approach. The café, water and freewheel loops include 0.2 seconds of matching sound at each end. Bird call offsets and lengths are in `src/ambience.js` |
+| `public/sound/` | Seven short mono clips generated with OpenAI Sound (151 KB total). Footsteps load on foot and the rest load on approach. The 19 cuts in steps.mp3 are each 0.26 seconds long. The café, water and freewheel loops include 0.2 seconds of matching sound at each end. Bird call offsets and lengths are in `src/ambience.js` |
 | `src/trees.js` | Street trees: five kinds, leaves in clumps at real size, light coming through |
 | `src/rooms.js` | Behind the glass: rooms with depth worked out per pixel, goods and people from the picture atlas placed by chance, and glass that mirrors the street |
 | `public/goods/` | The atlas: 8 x 8 pictures of 512 px (`goods.webp`) and their outlines (`goods-mask.webp`, white = solid). Swap a cell to change what shops show; widths in metres are in `SIZES` in `src/rooms.js` |

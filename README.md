@@ -1,10 +1,18 @@
 # Aarhus Core
 
+![A red car in front of the cathedral on Store Torv, evening, wet setts](docs/screenshot.jpg)
+
+![Where the game starts: the car at Banegårdspladsen, looking down Park Allé to the town hall](docs/start.jpg)
+
+| | |
+|---|---|
+| ![The railway station at night](docs/station-night.jpg) | ![The cathedral at night, floodlit](docs/cathedral-night.jpg) |
+
 A small, lightweight model of Aarhus that runs in the browser. Drive, walk or fly through the old town, Aarhus Ø, Øgaderne, Trøjborg, the university park, Den Gamle By, the botanical garden, the railway station and the harbour.
 
-**[Open it](https://syntopia.github.io/aarhus-core/)**: about 14.5 MB to download, and it starts in seconds. Best on a computer with a keyboard and a graphics card.
+**[Open it](https://syntopia.github.io/aarhus-core/)**: about 14.5 MB to download, and it starts in seconds. Best on a computer with a keyboard and a graphics card; phones and tablets get touch controls and lighter graphics.
 
-Nearly everything is procedural. Streets, house outlines, heights, house numbers and traffic lights come from open data; brick, windows, roofs, shops, weather, light, most sounds and traffic are made by code. Small clips of birds, water, bicycle freewheels and café chatter load as you approach them. Nearby buildings shape the echoes you hear. Landmarks such as ARoS, Dokk1 and the cathedral are modelled in code by hand. It is not an exact copy: many details are placed by rule.
+Nearly everything is procedural. Streets, house outlines, heights, house numbers and traffic lights come from open data; brick, windows, roofs, shops, weather, light, most sounds and traffic are made by code. Small clips of birds, water, bicycle freewheels and café chatter load as you approach them. Footsteps load when you walk. Nearby buildings shape the echoes you hear. Landmarks such as ARoS, Dokk1 and the cathedral are modelled in code by hand. It is not an exact copy: many details are placed by rule.
 
 ## Run it
 

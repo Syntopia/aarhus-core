@@ -9,9 +9,9 @@ export async function ready(x0, y0, x1, y1) { const done = new Map(), l = []; fo
 const inside = (x, y, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
 const mid = l => l.sort((a, b) => a - b)[l.length >> 1];
 // r red tile, y yellow tile, c green copper, or a number: the grey tone. Only the lit part of a roof counts
-export async function roofs(city, from = 480, west = -706) {
-  const at = await ready(west, from, 600, 1812), out = {};
-  for (const b of city.buildings) { if (b.rt !== undefined || b.c[1] < from || b.c[0] > 560 || b.a < 25 || b.open) continue; const r = b.r[0], X = r.map(p => p[0]), Y = r.map(p => p[1]), st = Math.max(.4, Math.sqrt(b.a / 260)), px = [];
+export async function roofs(city, from = 480, west = -706, east = 560, to = 1812) {
+  const at = await ready(west, from, east + 40, to), out = {};
+  for (const b of city.buildings) { if (b.rt !== undefined || b.c[1] < from || b.c[1] > to || b.c[0] < west - 40 || b.c[0] > east || b.gone || b.a < 25 || b.open) continue; const r = b.r[0], X = r.map(p => p[0]), Y = r.map(p => p[1]), st = Math.max(.4, Math.sqrt(b.a / 260)), px = [];
     for (let x = Math.min(...X); x < Math.max(...X); x += st) for (let y = Math.min(...Y); y < Math.max(...Y); y += st) if (inside(x, y, r) && !b.r.slice(1).some(h => inside(x, y, h))) { const c = at(x, y); if (c) px.push([...c, (c[0] + c[1] + c[2]) / 3]); }
     if (px.length < 12) continue; const lit = px.filter(c => c[3] > 85); if (lit.length < px.length * .2) continue; const n = lit.length, red = lit.filter(c => c[0] - c[2] > 34 && c[0] / c[1] > 1.19).length / n, yel = lit.filter(c => c[0] - c[2] > 34 && c[0] / c[1] <= 1.19 && c[0] > 150).length / n, cop = lit.filter(c => c[1] - c[0] > 12 && c[1] > c[2]).length / n;
     out[b.id] = cop > .45 ? 'c' : red >= yel && px.filter(c => c[3] > 70 && c[0] - c[2] > 26 && c[0] / c[1] > 1.15).length > .24 * px.filter(c => c[3] > 70).length ? 'r' /* many are tiled only towards the street */ : yel > .4 ? 'y' : Math.round(mid(lit.map(c => c[3]))); }

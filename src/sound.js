@@ -6,16 +6,16 @@ import { samples } from './samples.js';
 import { asset } from './unpack.js';
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), CATHEDRAL = [155, 111];
 
-// which paving lies under each metre: 0 asphalt, 1 slabs, 2 sett, 3 cobbles, 4 grass
+// which paving lies under each metre: 0 asphalt, 1 slabs, 2 sett, 3 cobbles, 4 grass, 5 loose ground
 export function paving(city) {
   const [x0, y0, x1, y1] = city.frame, w = Math.ceil(x1 - x0), h = Math.ceil(y1 - y0), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.setTransform(1, 0, 0, 1, -x0, -y0);
-  const fill = (polys, v) => { g.fillStyle = `rgb(${v * 40},0,0)`; for (const p of polys) { g.beginPath(); for (const r of p) { r.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); } g.fill('evenodd'); } }; for (const [k, v] of [['slab', 1], ['yard', 1], ['green', 4], ['sett', 2], ['fan', 2], ['settRoad', 2], ['fanroad', 2], ['stone', 1], ['pebble', 3], ['bed', 4]]) fill(city.ground[k] || [], v); for (const [, polys] of city.lanes || []) fill(polys, 3);
+  const fill = (polys, v) => { g.fillStyle = `rgb(${v * 40},0,0)`; for (const p of polys) { g.beginPath(); for (const r of p) { r.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); } g.fill('evenodd'); } }; for (const [k, v] of [['gravel', 5], ['sand', 5], ['slab', 1], ['yard', 1], ['green', 4], ['sett', 2], ['fan', 2], ['settRoad', 2], ['fanroad', 2], ['stone', 1], ['pebble', 3], ['bed', 4]]) fill(city.ground[k] || [], v); for (const [, polys] of city.lanes || []) fill(polys, 3);
   const d = g.getImageData(0, 0, w, h).data; return (x, y) => { const i = Math.floor(x - x0), j = Math.floor(y - y0); return i < 0 || j < 0 || i >= w || j >= h ? 0 : Math.round(d[(j * w + i) * 4] / 40); };
 }
-export const ROUGH = [.06, .16, .6, 1, .75];
+export const ROUGH = [.06, .16, .6, 1, .75, .06];
 
 const GEARS = [575, 351, 243, 181, 139, 111]; // rpm per metre/second
-const STONE = [0, .22, .65, 1, 0], SPACING = [1, .62, .21, .145, 1];
+const STONE = [0, .22, .65, 1, 0, 0], SPACING = [1, .62, .21, .145, 1, 1];
 
 export function sound(S, scene) {
   const { world, city, rail, agents } = scene;
@@ -85,7 +85,7 @@ export function sound(S, scene) {
     const reverse = gain(0, master), whine = ac.createOscillator();
     whine.type = 'triangle'; whine.connect(reverse); whine.start();
 
-    const road = gain(0, glass), tread = filter('bandpass', 700, .78, road);
+    const road = gain(0, glass), tread = filter('bandpass', 700, 1.2, road);
     spread(white, tread, .86);
     const rumble = gain(0, master);
     spread(white, filter('lowpass', 210, -2, rumble), .54);
@@ -96,7 +96,14 @@ export function sound(S, scene) {
     stones.connect(filter('bandpass', 129, 1.25, gain(1.7, bumps)));
     const skid = gain(0, glass), rubber = filter('bandpass', 870, 14, skid);
     const squeal = filter('bandpass', 1360, 29, gain(.65, skid));
-    loop(white, rubber); loop(white, squeal);
+    const friction = loop(white, rubber); loop(white, squeal);
+    const brake = gain(0, glass), pads = filter('bandpass', 580, 4.2, brake);
+    friction.connect(pads);
+    friction.connect(filter('bandpass', 2080, 82, gain(.85, brake)));
+    const creak = gain(0, master);
+    friction.connect(filter('bandpass', 168, 7, creak));
+    friction.connect(filter('bandpass', 1510, 115, gain(.28, creak)));
+    brake.connect(gain(.24, echo));
 
     const air = gain(0, glass), wind = gain(0, glass);
     spread(white, filter('lowpass', 410, -2, air), .53);
@@ -132,12 +139,12 @@ export function sound(S, scene) {
     const tramN = filter('bandpass', 340, .6, tramG);
     loop(white, tramN);
     N = { white, master, outside, glass, echo, eng, pipe, crank, intake, throat, reverse, whine,
-      road, tread, rumble, spray, bumps, stones, skid, rubber, squeal, air, wind, rain, roof, wiper, blade,
+      road, tread, rumble, spray, bumps, stones, skid, rubber, squeal, brake, pads, creak, air, wind, rain, roof, wiper, blade,
       talkG, talkP, voices, cars, tp, tramG, hum, tramN };
     N.ambience = ambience(ac, scene, N, { set, gain, filter, panner, loop, clip, strike, burst });
   }
 
-  function drive(dt, me, v, { surface, wet, inside }) {
+  function drive(dt, me, v, { surface, wet, inside, rain }) {
     const gas = me.gas || 0, back = me.v < -.1, idle = 835 + 19 * Math.sin(ac.currentTime * 4.7);
     shift = Math.max(0, shift - dt);
     if (back || v < 1 || me.fresh) gear = shift = 0;
@@ -162,13 +169,20 @@ export function sound(S, scene) {
     set(N.reverse.gain, back && !me.afoot ? .014 * clamp(v / 5) : 0);
 
     const speed = clamp(v / 19), grass = surface === 4, stone = STONE[surface];
-    set(N.tread.frequency, (grass ? 980 : 450) + 32 * v);
-    set(N.road.gain, (.13 - .055 * stone) * speed ** 1.18);
+    set(N.tread.frequency, (grass ? 790 : 335) + 19 * v);
+    set(N.road.gain, (.048 - .022 * stone) * speed);
     set(N.rumble.gain, (.14 + (grass ? .17 : .04 * stone)) * speed);
-    set(N.spray.gain, wet * .058 * speed ** 1.3);
+    set(N.spray.gain, me.covered ? 0 : wet * (.012 + .032 * rain) * speed ** 1.3);
     set(N.stones.playbackRate, clamp(v / SPACING[surface] / 32, .24, 4), .045);
     set(N.bumps.gain, stone * (.19 + .18 * speed) * clamp(v / 3), .05);
-    const slide = grass ? 0 : clamp((Math.abs(me.side) - 1.1) / 4) * (1 - wet * .62);
+    // Pad friction follows actual braking. S also selects reverse once stopped.
+    const pressure = me.v > .5 && (me.braking || me.handbrake) ? clamp(-me.acc / 11) : 0;
+    set(N.brake.gain, pressure * clamp(v / 3) * (.072 + .022 * speed), .035);
+    if (pressure) set(N.pads.frequency, 285 + 21 * v, .04);
+    set(N.creak.gain, .24 * pressure * clamp((5 - v) / 3) * clamp(v / 1.4), .024);
+    const scrub = me.handbrake && pressure ? .75 : .09 * pressure;
+    const slip = Math.max((Math.abs(me.side) - 1.1) / 4, scrub * clamp((v - 3) / 11));
+    const slide = grass || surface === 5 ? 0 : clamp(slip) * (1 - wet * .62);
     set(N.skid.gain, .68 * slide, .035);
     if (slide) {
       set(N.rubber.frequency, 720 + 275 * slide + 8 * v + 49 * Math.sin(ac.currentTime * 31), .024);
@@ -212,16 +226,41 @@ export function sound(S, scene) {
     }
   }
 
-  function step(surface, wet, loud = 1) {
+  // steps.mp3 holds 260 ms cuts of walking, running, grass, grit and wet soles.
+  const previous = [];
+  function step(surface, wet, speed) {
     if (!N || ac.state !== 'running' || !S.sound) return;
     heel *= -1;
-    const foot = panner(N.master, heel * .14), grass = surface === 4;
-    foot.connect(gain(.57, N.echo));
-    const pitch = .88 + Math.random() * .24, a = loud * (.86 + .24 * Math.random());
-    burst(foot, 155 * pitch, .75 * a, .24, 0, .009, 1.5);
-    burst(foot, [720, 980, 1210, 1300, 2350][surface] * pitch, a * (grass ? .068 : .16), grass ? .34 : .097);
-    burst(foot, 510 * pitch, .31 * a, .205, .055 + .04 * Math.random(), .015);
-    burst(foot, (grass ? 3100 : 1850) * pitch, a * (.044 + .058 * wet + .064 * STONE[surface]), .32, .066, .027);
+    const bank = clip('steps'), running = speed > 3, soft = surface >= 4;
+    const foot = panner(N.master, heel * .09);
+    foot.connect(gain(.34, N.echo));
+    const level = (.32 + .028 * speed) * (.88 + .24 * Math.random());
+    const pitch = .96 + .025 * heel + .12 * (Math.random() - .5);
+    if (!bank) {
+      burst(foot, 175 * pitch, level, .24, 0, .009, 1.2);
+      burst(foot, 980 * pitch, .18 * level, .23, .019, .012);
+      return;
+    }
+    function play(first, count, volume, to = foot) {
+      const last = previous[first];
+      let cut = Math.floor(Math.random() * (last === undefined ? count : count - 1));
+      if (last !== undefined && cut >= last) cut++;
+      previous[first] = cut;
+      const s = ac.createBufferSource();
+      s.buffer = bank;
+      s.playbackRate.value = pitch;
+      s.connect(gain(level * volume, to));
+      s.start(ac.currentTime, (first + cut) * .26, .26);
+    }
+    // Keep the weight of the shoe under the softer surface sounds.
+    play(running ? 5 : 0, 5, soft ? .61 : 1, soft ? filter('lowpass', 480, -3, foot) : foot);
+    if (running && !soft) play(0, 5, .28);
+    if (surface === 4) play(10, 3, .72);
+    else if (surface === 5) play(13, 3, .73);
+    else {
+      if (surface === 2 || surface === 3) play(13, 3, .24 * STONE[surface]);
+      if (wet) play(16, 3, .48 * wet ** 4);
+    }
   }
 
   function impacts(me, inside) {
@@ -407,13 +446,14 @@ export function sound(S, scene) {
         const dx = x - camera.position.x, dz = -y - camera.position.z;
         return .88 * clamp((e[0] * dx + e[8] * dz) / Math.max(3, Math.hypot(dx, dz)), -1, 1);
       };
+      if (me.afoot && !me.air) clip('steps');
       drive(dt, me, v, opts);
       impacts(me, inside);
       set(N.glass.frequency, inside ? 1450 : me.covered ? 3900 : 15000);
       set(N.outside.gain, inside ? .6 : 1);
       N.ambience(dt, me, camera, side, height, opts);
       set(N.air.gain, (me.covered ? .028 : .057 - night * .019) / (1 + height / 75), .6);
-      set(N.wind.gain, (me.air ? .035 + (me.rush ? .21 : .08) * clamp(me.v / 45) : .084 * clamp(v / 29) ** 2)
+      set(N.wind.gain, (me.air ? .035 + (me.rush ? .21 : .08) * clamp(me.v / 45) : .038 * clamp(v / 29) ** 2)
         + .057 * Math.max(0, wind) ** 1.5 * (me.covered ? .35 : 1), .42);
       const exposed = me.covered ? 0 : rain, phase = wipe * 2 * Math.PI / 1.45;
       const gust = .74 + .44 * clamp(wind);

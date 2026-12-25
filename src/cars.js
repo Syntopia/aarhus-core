@@ -191,9 +191,9 @@ export function bodyMaterial(t, art, night, { lit = 1 } = {}) {
   const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .5, metalness: 0, specularIntensity: .35, clearcoat: 1, clearcoatRoughness: .03, side: THREE.DoubleSide }); made.push(m); m.userData.u = u;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float kind; varying vec3 vP, vO; varying float vK, vStop;').replace('#include <color_vertex>', '#include <color_vertex>\nvStop = 0.;\n#ifdef USE_INSTANCING_COLOR\nvStop = step(4., instanceColor.r); vColor.rgb -= 8. * vStop;\n#endif').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vO = normal; vK = kind;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float kind; varying vec3 vP, vO; varying float vK, vStop, vTurn;').replace('#include <color_vertex>', '#include <color_vertex>\nvStop = 0.; vTurn = 0.;\n#ifdef USE_INSTANCING_COLOR\nvec3 kTold = step(4., instanceColor.rgb); vStop = kTold.r; vTurn = kTold.b - kTold.g; vColor.rgb -= 8. * kTold;\n#endif').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vO = normal; vK = kind;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vP, vO; varying float vK, vStop; uniform sampler2D sheetC, sheetM; uniform vec4 span, axles; uniform float night, lit, brake, inner;
+varying vec3 vP, vO; varying float vK, vStop, vTurn; uniform sampler2D sheetC, sheetM; uniform vec4 span, axles; uniform float night, lit, brake, inner;
 vec3 kMask; vec3 kCol;`).replace('#include <color_fragment>', `#include <color_fragment>
 { vec3 n = normalize(vO); vec2 q; vec2 tot = vec2(span.x + span.z, 3. * span.y);
   if (vK < .5 && abs(vP.z) > inner) for (int i = 0; i < 2; i++) { vec2 d = vP.xy - vec2(i == 0 ? axles.x : axles.y, axles.z); if (length(d) < axles.w || (abs(d.x) < axles.w && d.y < 0.)) discard; }
@@ -209,10 +209,11 @@ vec3 kMask; vec3 kCol;`).replace('#include <color_fragment>', `#include <color_f
   diffuseColor.rgb = mix(kCol, diffuseColor.rgb, kMask.r) * shade; if (vK < .5) { float g = fract(sin(dot(floor(vP.xy * 38.), vec2(12.9, 78.2))) * 43758.5); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.09, .08, .065), smoothstep(.8, .22, vP.y + .16 * sin(vP.x * 5.) * sin(vP.x * 2.3 + 1.)) * (.42 + .22 * g)); } } // road dirt`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(.75, .05, kMask.g), roughness, kMask.r);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(vK > 2.5 ? 1. : 0., .0, kMask.r);')
-      .replace('#include <emissivemap_fragment>', `float front = step(0., vP.x); totalEmissiveRadiance += kCol * kMask.b * (1. - kMask.r) * lit * (front > .5 ? mix(1.1, 5., night) : mix(.12, 1.6, night) + max(brake, vStop) * 5.);`)
+      .replace('#include <emissivemap_fragment>', `float front = step(0., vP.x); totalEmissiveRadiance += kCol * kMask.b * (1. - kMask.r) * lit * (front > .5 ? mix(1.1, 5., night) : mix(.12, 1.6, night) + max(brake, vStop) * 5.);
+{ float side = vP.z * vTurn, there = step(.5, abs(vTurn)) * step(inner + .16, side), rep = step(.62, abs(normalize(vO).z)) * step(abs(vP.x - axles.x + .6), .08) * step(abs(vP.y - .74), .028) * step(vK, .5); float on = there * max(step(.3, kMask.b) * (1. - kMask.r), rep); totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(1., .22, .0) * mix(2.4, 3.2, night), on); diffuseColor.rgb *= 1. - on; } // blinkers: the outer end of the lamps, and a small one behind the front wheel`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat *= max(kMask.r, kMask.g); material.clearcoatRoughness = mix(.02, .03, kMask.r);');
   };
-  m.customProgramCacheKey = () => 'car5'; return m;
+  m.customProgramCacheKey = () => 'car6'; return m;
 }
 
 // ---------- wheels ----------
