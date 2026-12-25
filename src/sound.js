@@ -446,15 +446,22 @@ export function sound(S, scene) {
         const dx = x - camera.position.x, dz = -y - camera.position.z;
         return .88 * clamp((e[0] * dx + e[8] * dz) / Math.max(3, Math.hypot(dx, dz)), -1, 1);
       };
-      if (me.afoot && !me.air) clip('steps');
+      const walking = me.afoot && !me.air;
+      if (walking) clip('steps');
       drive(dt, me, v, opts);
       impacts(me, inside);
       set(N.glass.frequency, inside ? 1450 : me.covered ? 3900 : 15000);
       set(N.outside.gain, inside ? .6 : 1);
       N.ambience(dt, me, camera, side, height, opts);
-      set(N.air.gain, (me.covered ? .028 : .057 - night * .019) / (1 + height / 75), .6);
-      set(N.wind.gain, (me.air ? .035 + (me.rush ? .21 : .08) * clamp(me.v / 45) : .038 * clamp(v / 29) ** 2)
-        + .057 * Math.max(0, wind) ** 1.5 * (me.covered ? .35 : 1), .42);
+      // On foot, let the surroundings provide the background, including waves at the quay.
+      if (walking) {
+        set(N.air.gain, 0, .13);
+        set(N.wind.gain, 0, .13);
+      } else {
+        set(N.air.gain, (me.covered ? .028 : .057 - night * .019) / (1 + height / 75), .6);
+        set(N.wind.gain, (me.air ? .035 + (me.rush ? .21 : .08) * clamp(me.v / 45) : .038 * clamp(v / 29) ** 2)
+          + .057 * Math.max(0, wind) ** 1.5 * (me.covered ? .35 : 1), .42);
+      }
       const exposed = me.covered ? 0 : rain, phase = wipe * 2 * Math.PI / 1.45;
       const gust = .74 + .44 * clamp(wind);
       // A few closer drops on the windscreen or just beside the listener.
