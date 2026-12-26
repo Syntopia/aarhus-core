@@ -19,6 +19,21 @@ export function frame(now, work, info) {
   const i = n % N; at[i] = performance.now(); took[i] = before && now - before < 2000 ? now - before : NaN; script[i] = work; card[i] = NaN; before = now; n++;
   const p = info.programs?.length || 0, g = info.memory.geometries, t = info.memory.textures; if (p > shaders) note('card', 'New shader', p - shaders); if (g > shapes) note('card', 'New shape sent', g - shapes); if (t > pictures) note('card', 'New texture sent', t - pictures); shaders = p; shapes = g; pictures = t;
 }
+// A fast screen (120 times a second) asks for a picture more often than one can be made. Drawn whenever there is room, pictures then come after 8, 17 or 25 ms, in any order.
+// So draw at every second (third, …) refresh instead, when that still gives about 60 a second. What cannot reach that runs free, and now and then a short try shows whether a faster beat would do
+export const beat = { k: 1, refresh: 16.7 };
+export function steady(draw) {
+  let seen = 0, last = 0, wait = 5000, next = 0, trying = true, probe = 11; const gaps = [], took = [], ask = () => { probe = 11; gaps.length = 0; };
+  addEventListener('resize', ask); document.addEventListener('visibilitychange', ask);
+  return t => {
+    const gap = t - seen; seen = t;
+    // the screen's own rhythm only shows while nothing is drawn: under load the browser calls less often. So leave out ten, a tenth of a second
+    if (probe) { if (--probe < 10) gaps.push(gap); if (probe) return; beat.refresh = Math.max(4, Math.min(17, gaps.sort((a, b) => a - b)[4])); beat.k = 1; trying = true; wait = 5000; took.length = 0; last = t; draw(t); return; }
+    if (gap > 250 || gap <= 0) { last = t; took.length = 0; draw(t); return; }
+    if (t - last < (beat.k - .5) * beat.refresh) return; took.push(t - last); last = t; draw(t);
+    if (took.length < (trying ? 24 : 60)) return; const mean = took.reduce((a, b) => a + b, 0) / took.length, k = Math.max(1, Math.round(mean / beat.refresh + .3)); took.length = 0;
+    if (beat.k > 1) { if (mean > beat.k * beat.refresh * 1.15 || t > next) { beat.k = 1; trying = true; } }
+    else { trying = false; if (k > 1 && k * beat.refresh < 18) { beat.k = k; next = t + wait; wait = Math.min(80000, wait * 2); } else if (k === 1) wait = 5000; } }; }
 // how long the graphics card worked, where the browser tells. The answer comes a few pictures later. Only asked for while the graph is open
 let ext, asked = null; const waiting = [];
 export const timer = gl => { ext ??= gl.getExtension('EXT_disjoint_timer_query_webgl2') || false; const off = { begin() {}, end() {} }; if (!ext) return off; return {

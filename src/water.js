@@ -18,7 +18,7 @@ vec3 mirrorBanks(vec3 p,vec3 r){p.y-=wG(p.xz);float f=length(r.xz),k=r.y/max(f,.
 vec3 sky=mix(wLow,wTop,smoothstep(0.,.65,up))*mix(.82,1.22,cl);if(k>4.)return sky;float t=.35,wet=1.;
 for(int i=0;i<16;i++){vec2 q=p.xz+d*t,u=wUv(q);if(u.x<0.||u.y<0.||u.x>1.||u.y>1.||t>130.)break;float s=texture2D(wField,u).r*15.94-8.,y=p.y+t*k;vec4 b=texture2D(wTown,u);
 if(b.a>.02&&s<.3){if(b.a*64.>y){vec2 c=vec2((q.x*d.y-q.y*d.x)*.42+q.x*.1,y/3.3),g=abs(fract(c)-.5);float w=smoothstep(.27,.2,g.x)*smoothstep(.3,.24,g.y),h=h21(floor(c));vec3 a=pow(b.rgb,vec3(2.2))*wLit*.95;a=mix(a,wLow*.16,w*.75);
-a+=wNight*vec3(1.,.66,.34)*(w*step(.58,h)*3.+smoothstep(4.2,2.8,y)*step(.3,h21(floor(q*.16)))*5.*step(wG(q),1.));return mix(a,wLow,smoothstep(50.,160.,t)*.5);}t+=1.5;}
+if(wNight>0.){vec3 sp=textureLod(uShine,wUv(q-d*2.),0.).rgb;a+=wNight*(vec3(1.,.66,.34)*w*step(.64,h)*2.+sp*(pow(b.rgb,vec3(2.2))*1.6*smoothstep(9.,1.5,y)+2.2*smoothstep(3.8,2.6,y)));}return mix(a,wLow,smoothstep(50.,160.,t)*.5);}t+=1.5;}
 else{if(s>-.15&&wet>.5){wet=0.;if(y<.2){if(wG(q)>1.)return vec3(.045,.075,.022)*wLit*(.7+.6*h21(floor(q*3.)));float j=step(.93,fract(q.x*.5+q.y*.5))*.4+step(.9,fract(y*1.7))*.4;return vec3(.20,.19,.165)*wLit*(.55+.35*h21(floor(vec2((q.x+q.y)*.5,y*1.7)))-.3*j)*smoothstep(-2.4,-.6,y);}}t+=max(abs(s)*.95,.45+t*.03);}}
 return sky;}
 `;

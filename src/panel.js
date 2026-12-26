@@ -22,7 +22,7 @@ export function panel(s, { apply, world }) {
   tick('Before | after', 'split'); choose('Show', 'view', index(VIEWS));
   add('h3', { textContent: 'Tone' }); choose('Tone mapping', 'curve', index(CURVES)); slide('Exposure', 'exposure', .3, 2.5, .05); slide('Contrast', 'contrast', .7, 1.4, .02); slide('Saturation', 'saturation', 0, 1.6, .02); slide('Warmth', 'warmth', -1, 1, .05);
   add('h3', { textContent: 'Ambient occlusion' }); tick('On', 'ao'); slide('Strength', 'aoStrength', 0, 3, .05); slide('Radius', 'aoRadius', .2, 5, .1, ' m'); slide('Distance', 'aoFar', 20, 400, 10, ' m'); slide('Directions', 'aoSlices', 1, 6, 1); slide('Steps', 'aoSteps', 2, 10, 1); tick('Full resolution', 'aoFull');
-  add('h3', { textContent: 'Bloom' }); tick('On', 'bloom'); slide('Strength', 'bloomStrength', 0, .2, .01); slide('Starts at', 'bloomFrom', .5, 4, .1);
+  add('h3', { textContent: 'Bloom' }); tick('On', 'bloom'); slide('Strength', 'bloomStrength', 0, 1, .01); slide('Starts at', 'bloomFrom', .5, 4, .1);
   add('h3', { textContent: 'Light and surfaces' }); slide('City light', 'city', 0, 1, .05); slide('Shop light', 'spill', 0, 3, .1); slide('Relief', 'relief', 0, 2, .1);
   add('h3', { textContent: 'Windows' }); tick('Rooms inside', 'rooms'); slide('Reflections', 'glass', 0, 3, .1);
   add('h3', { textContent: 'Finish' }); slide('Sharpen', 'sharpen', 0, 1, .05); slide('Vignette', 'vignette', 0, 1, .02); slide('Film grain', 'grain', 0, 1, .05);

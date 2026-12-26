@@ -68,7 +68,7 @@ export function townMap(city, walls, field) {
 // wetness and grime for the ordinary materials of props and hand-made buildings
 const done = new WeakSet();
 export function weatherize(m, ground = false) {
-  if (done.has(m)) return m; done.add(m); const prev = m.onBeforeCompile, key = prev.toString();
+  if (done.has(m)) return m; done.add(m); const prev = m.onBeforeCompile, key = prev.toString() + m.customProgramCacheKey(); // both: the same code may be given different pieces of shader
   m.onBeforeCompile = (s, r) => { prev?.call(m, s, r); Object.assign(s.uniforms, W);
     s.vertexShader = 'varying vec3 vWw;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
 {vec4 q=vec4(transformed,1.);

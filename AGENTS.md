@@ -53,6 +53,7 @@ Surfaces are cut from each other in order: each `take()` in build-data gets what
 - `rise(x, y)` in `src/levels.js` is the hill, `lift` the street including bridges. `workshop.put` and props add it themselves; the kit works in absolute heights, so add it there.
 - A house has `g`, the height it stands at. On a steep street a long house is cut into pieces of about 14.5 m that step down (id × 100 + i); what cannot be cut is `stiff`, level with a taller foot.
 - Shaders: use `vUp` or `y - wG(p.xz)` for height above the street, never the plain world height.
+- Every mesh may be in only one of `hideFar`'s lists (`south`, `hillside`, `lowland`), or it is hidden and shown again at every look.
 - Tiles on the hill further than 700 m away are not drawn from street level (`hideFar` in main.js); without it Åboulevarden became 6 ms slower.
 - `src/uni.js` holds the Aula, its terrace and arcade, the grass theatre, Bogtårnet, Søauditorierne, ivy, brook and the lakes' shores. `look: 'campus'` gives the other university houses yellow brick and tile.
 - Gardens in Øgaderne: open ground inside the blocks becomes grass with trees, by rule.
@@ -74,6 +75,7 @@ Surfaces are cut from each other in order: each `take()` in build-data gets what
 - `TROEJBORG` in build-data fills what was left of the frame: southern Trøjborg, Nordre Kirkegård, Østbanetorvet, the edge of Riis Skov, the rest of the marina, the quays by Navitas. No new OpenStreetMap box was needed and the grids did not grow. Its houses are sorted last.
 - Heights are from the 2006 model as elsewhere. Beyond the last houses the slope ran out over the water, so `terrain.mjs` works it out again with the sea at zero and uses that only north-east of (640, 1260).
 - By rule: the trees in Riis Skov (one per 7.5 m) and on the cemetery, gardens and sheds, boats. Jetties are from OpenStreetMap (`MORE` and `SPINES` in `src/boats.js`), so they are taken out of the ground in build-data (`JETTY`, "Bro 2" and so on).
+- The graves: `props.graves`, `props.rim` (the hedge round it) and `props.firs` in build-data say where, `src/graves.js` what stands there. The paths and their surfaces are from OpenStreetMap; the plots along them are by rule, after two photos from the user and the southern tip of the aerial photo (all we have of it), where two paths were added by hand. The writing on the stones is unreadable on purpose: no names.
 - The cemetery's service lanes are footways (`inGraves`), so no cars drive there. The beach is its own ground, `sand`, and slopes into the water in `src/ground.js` instead of ending in a quay (`sandy`).
 - Compared with the aerial photo only south of about y 1240 and east of x 610: the terraced houses below the hill have flat dark roofs, the boathouses grey ones. North and west of that, roof colours, car parks and trees are by rule, since the tiles are missing (`--list`).
 - Street level north of y 1150 and east of x −60: low tiles of the old town more than 700 m away are not drawn (`lowland` in main.js).
@@ -259,7 +261,10 @@ Three modes, `E` walk, `X` fly, `C` changes the camera in the car. `src/foot.js`
 
 - Driving and walking collide with the distance map (`world.dist`) and round obstacles (`world.block`). Flying uses `solids()`, which knows the height of each house.
 - `who()` in main.js is whoever is being followed: car, walker or flyer. Use it, not `me`, for anything around the player. `me` is always the car.
-- On the large map a click goes to the nearest street within reach: `goal` in main.js, in the car only streets with room for it, and on the level the street belongs to (Sankt Clemens Bro). The places are markers there. The map is drawn from `city.ground` as vectors when it rests, and stretched from the last picture while it moves; a new kind of ground needs a colour in `LAYERS`.
+- On the large map a click goes to the nearest street within reach: `goal` in main.js, in the car only streets with room for it, and on the level the street belongs to (Sankt Clemens Bro). The places are markers there. The map is drawn from `city.ground` as vectors when it rests, and stretched from the last picture while it moves; a new kind of ground needs a colour in `GROUND` in `src/chart.js`.
+- `src/chart.js` draws the town (`plan`) and the open land, sea and plain houses round it (`around`). Shadows follow the real heights of the houses. `NAMES` lists the buildings that get the landmarks' colour, beside the places marked `solid` in `src/places.js`.
+- A new place needs a line in `LOOK` in `src/places.js`: icon, importance (1 to 3: how soon its name shows) and perhaps `solid`. Without one it is a plain dot. Markers that would cover each other become one with a number; a click on it zooms in (`group`, `press` in `src/map.js`).
+- The large names of the parts of town (`PARTS` in `src/map.js`) are placed by eye.
 - A place has a point to stand at and a point to look at. In the car one lands on the nearest road, so a place on a promenade can be up to 90 m off.
 
 ## Touch
@@ -281,6 +286,7 @@ Three modes, `E` walk, `X` fly, `C` changes the camera in the car. `src/foot.js`
 - `await dev.restore(state)` (the object or the text of `state.json`) goes back to the same place, sky, settings and camera and stops the world; `window.PAUSE = 0` starts it. Cars and people are not put back, but those near by are listed in `state.json`.
 - Each number on the picture has x, y, height, distance, mesh and house id (`marks`). The picture shows only the 3D view, not the map or the panels.
 - `src/watch.js` records every picture's time and what happened: `note(kind, text)` with kind `you`, `load`, `card` or `scene`. Add a `note` where new code does something heavy, and it becomes a dot under the graph. It must stay the first import in main.js, to catch errors at the start.
+- `steady` in `src/watch.js` draws at a fixed beat, every second refresh on a 120 Hz screen, when that still gives about 60 a second; otherwise it draws whenever it can. `beat.k` is the beat. On 26 December 2026 by the university, spread of the times between pictures: 4.2 ms, then 0.3. To measure it the browser pane must be visible.
 - The graph's times are between pictures as shown, so they jump in steps of the screen's rhythm. "Game" and "Graphics card" are real working times; the last one is only measured while the graph is open.
 
 ## Testing
@@ -293,7 +299,7 @@ Start the dev server: `npm run dev`, or `aarhus` (port 5178) from the local `.cl
 - Frame time: render, then `gl.readPixels`, the median of 50. It varies from day to day with what else the computer does (11 or 17 ms for the same street), so always measure the version before the change in the same sitting. On 25 December 2026: 12 to 17 ms in the old town, window 1400 × 800, resolution 1.5×.
 - Try building without touching `dist`: `npx vite build --outDir <somewhere else>`. Served from the root of a server it needs `BASE=/`, or the page stays empty.
 - Cars and other `reflect()` materials have two strengths in `TIMES`/`GREY` in main.js: `car` for what they mirror, `fill` for the daylight on them. Turn down `car` if they shine too much, never `fill`, or everything in the shade goes black.
-- Wet ground mirrors the light map `uSpill` (shops and lamps), so only walls that are lit shine in it.
+- Wet ground and water (`mirrorBanks` in `src/water.js`) mirror the light map `uSpill` (shops and lamps), so only walls that are lit shine in them. Never guess shop fronts by rule there: that made blinding patches in the canals below plain walls.
 - Under cloud the sun is nearly off in `GREY`: real overcast light has no sharp shadows. Do not turn it up for more contrast.
 - The cathedral's floodlight is a formula, `floodAt` in `src/weather.js`, tuned to a night photo: pools at the foot, dim roofs and spire. The fixtures are `props.floods`. `uFloodNear` skips the sum when the cathedral is out of view. Another building needs its own box, not a second copy of the shader.
 - Møllestien has lanterns on the houses (`props.lanterns`); where they really hang is not known.
@@ -301,4 +307,5 @@ Start the dev server: `npm run dev`, or `aarhus` (port 5178) from the local `.cl
 - Flickering faces (z-fighting): `const z = await import('/scripts/zfight.js'); z.sum(z.scan())` in the browser console lists visible faces that overlap in one plane. The whole map no longer fits in a tab's memory: use `z.scan({ box: [x0, y0, x1, y1] })` and take it in parts. Run it after adding geometry. What is left is mostly specks, or hidden behind a cornice. To see it in a picture: keep the camera still, change only `camera.near` by a few percent, and compare; every pixel that changes is fighting (113,000 in 49 views before the clean-up of December 2026, 220 after).
 - The depth buffer is reversed and 32 bit (`reversedDepthBuffer` in main.js), so half a millimetre is enough distance. Shaders that write `gl_Position.z` or read depth need `USE_REVERSED_DEPTH_BUFFER` (see look.js, weather.js), and a `Frustum` needs `camera.reversedDepth`.
 - `pen.hair()` makes each box and cornice 0 to 6 mm larger than the last, so that crossing ones do not share planes. Keep about 1 cm between a box and what is laid on it. Paving kinds and road paint have their own small steps in `src/ground.js`.
+- `weatherize` names a shader after its code and its `customProgramCacheKey`. Materials made by one function with different pieces of shader need their own key, or they all get the first one's look.
 - Look at overcast, clear and night, and at the old town after changing anything shared.

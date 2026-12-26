@@ -38,8 +38,9 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/report.js` | The bug report (key B or Report): text, marks on the picture and reference pictures, saved as a zip |
 | `src/signals.js` | Traffic lights: phases, lamps, and the answers cars, bikes, trams and people get |
 | `src/plates.js` | Low street signs on two legs; the plates on the walls are in `src/buildings.js` |
-| `src/places.js` | The special places, markers on the map (the first nine also have a number key) |
-| `src/map.js` | The map: small in the corner; large, zoomable and clickable with a click on it or key P |
+| `src/places.js` | The special places, markers on the map (the first nine also have a number key), with icon and importance |
+| `src/map.js` | The map: small in the corner; large, zoomable and clickable with a click on it or key P. Markers, groups, names |
+| `src/chart.js` | What the map shows: land, water, streets by importance, tracks, trees, houses with shadows |
 | `src/boats.js` | The marina, and the pontoons in Bassin 7: jetties where the photo shows them, boats by rule, rocking when near |
 | `src/terraces.js` | Roof terraces on Aarhus Ø: floors, dividing walls, plants and furniture |
 | `scripts/sunk.mjs` | Terraces sunk into the roofs of four houses on Aarhus Ø: outlines and depths |
@@ -75,6 +76,7 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `scripts/read-photo.js`, `scripts/crowns.json`, `courts.json`, `shrubs.json` | Development only: reads roof colours, tree crowns, courtyard paving and garden shrubs from the photo; the answers are used by `npm run data` |
 | `scripts/roof-kinds.js` | Development only: first guess at roof kinds from the photo |
 | `src/gamleby.js`, `src/west.js` | Den Gamle By: a table of its houses and how half timber is drawn; and the greenhouses, mill, pavilion, old cars, flags, hedges and walls |
+| `src/graves.js` | Nordre Kirkegård: hedges, headstones, flowers, cypresses and spruces |
 | `scripts/look.js` | Development only: pictures from chosen places, side by side |
 | `src/uni.js`, `scripts/terrain.mjs` | The university: Aula, grass theatre, Bogtårnet, Søauditorierne, lakes; and the hills under Øgaderne and the park |
 | `src/wind.js` | One shared wind with gusts: trees, flags, awnings, water, rain and loose leaves |
