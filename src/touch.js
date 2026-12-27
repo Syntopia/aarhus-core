@@ -2,8 +2,8 @@
 // Everything becomes the same key codes as on a keyboard (`pad`, 0 to 1), so the rest of the game does not know the difference.
 // Shown on a phone or tablet, and on other computers from the first touch until a key is pressed.
 export const TOUCH_HELP = {
-  drive: [['Stick', 'steer'], ['Pedals', 'gas, and brake or reverse'], ['P', 'handbrake, hold'], ['Eye', 'camera'], ['Arrow', 'back to the road, car mended']],
-  walk: [['Stick', 'walk, all the way to run'], ['Drag', 'on the picture to look around'], ['Arrow', 'back to the street']],
+  drive: [['Stick', 'steer'], ['Pedals', 'gas, and brake or reverse'], ['P', 'handbrake, hold'], ['Eye', 'camera'], ['Arrow', 'back to the road, car mended'], ['Door', 'get out']],
+  walk: [['Stick', 'walk, all the way to run'], ['Drag', 'on the picture to look around'], ['Door', 'into the car beside you, or your own'], ['Arrow', 'back to the street']],
   fly: [['Stick', 'fly where you look, all the way for speed'], ['Drag', 'on the picture to look around'], ['Up, down', 'hold']],
 };
 const icon = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`, UP = 'M6 15l6-6 6 6', DOWN = 'M6 9l6 6 6-6';
@@ -12,6 +12,9 @@ const BUTTONS = [
   ['small', 'Camera', icon('M2 12c5-8 15-8 20 0-5 8-15 8-20 0zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6'), 'drive', 0, 'KeyC'],
   ['small', 'Back to the road', icon('M5 5v5h5M5 10a8 8 0 1 1-1 5'), 'drive walk', 0, 'KeyR'],
   ['small', 'Handbrake', 'P', 'drive', 'Space'],
+  ['small', 'Siren and blue lights', icon('M7 18v-6a5 5 0 0 1 10 0v6M4 18h16M12 2v2M4 5l1.5 1.5M20 5l-1.5 1.5'), 'drive blue', 0, 'KeyQ'],
+  ['small', 'Get out', icon('M13 4H5v16h8M10 12h10M16 8l4 4-4 4'), 'drive', 0, 'KeyE'],
+  ['small', 'Get into the car beside you, or your own', icon('M11 4h8v16h-8M4 12h10M10 8l4 4-4 4'), 'walk', 0, 'KeyE'],
   ['pedal brake', 'Brake and reverse', icon(DOWN), 'drive', 'KeyS'], ['pedal', 'Gas', icon(UP), 'drive', 'KeyW'],
   ['pedal', 'Jump', icon(UP), 'walk', 'Space'],
   ['pedal brake', 'Down', icon(DOWN), 'fly', 'KeyQ'], ['pedal brake', 'Up', icon(UP), 'fly', 'Space'],
@@ -22,7 +25,7 @@ body.touch #touch{display:block;position:fixed;left:0;right:0;bottom:0;height:0;
 #stick{position:absolute;left:18px;bottom:36px;width:132px;height:132px;border-radius:50%;background:#15262c80;box-shadow:inset 0 0 0 2px #fff6;touch-action:none}#stick i{position:absolute;left:38px;top:38px;width:56px;height:56px;border-radius:50%;background:#ffffffd0;box-shadow:0 2px 8px #0006}body.touring #stick{display:none}
 #pads{position:absolute;right:18px;bottom:36px;width:176px;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:flex-end;gap:12px}#touch button{display:grid;place-items:center;box-sizing:border-box;padding:0;border:0;color:#fff;font:700 19px/1 inherit;font-family:inherit;background:#15262c80;box-shadow:inset 0 0 0 2px #fff6;touch-action:none}#touch button[hidden]{display:none}#touch button.on{background:#ffffffd0;color:#15262c}#touch button:focus-visible{outline:2px solid #fff;outline-offset:2px}#touch svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 #touch .small,#touch .round{width:48px;height:48px;border-radius:50%}#touch .pedal{width:78px;height:104px;border-radius:16px}#touch .brake{width:78px;height:78px}
-body.touring #pads{right:0;left:0;width:auto;justify-content:center;bottom:30px;transition:opacity .9s}body.touring:not(.tourhelp) #pads{opacity:0;pointer-events:none}body.touch #tour{bottom:84px}body.touch #tour span{display:none}
+body.touring #pads{right:0;left:0;width:auto;justify-content:center;bottom:30px;transition:opacity .9s}body.touring:not(.tourhelp) #pads{opacity:0;pointer-events:none}body.touch #tour{bottom:84px}body.touch #take{bottom:300px}body.touch #tour span{display:none}
 #hud #tools button:is([data-do=time],[data-do=weather]){display:none}body.touch #hud #tools button{width:42px;height:40px}body.touch #hud #tools button:is([data-do=time],[data-do=weather]){display:grid}body.touch #hud #modes button{padding:12px}
 body.touch #tools{top:8px;right:8px}body.touch #modes{top:8px}body.touch #keys{top:62px;right:8px;max-width:calc(100vw - 16px);max-height:calc(100vh - 74px)}body.touch #keys dl+dl{display:none}body.touch #keys dl{grid-template-columns:72px 1fr}
 body.touch #map{left:10px;top:10px;bottom:auto;width:96px;height:96px}body.touch #speed{right:16px;top:62px;bottom:auto;font-size:40px}body.touch #speed small{font-size:12px;margin-top:4px}body.touch #street{bottom:30px;font-size:14px}body.touch #credit{left:176px;right:216px;text-align:center;font-size:8px;bottom:3px}
@@ -32,7 +35,7 @@ export const onPhone = () => matchMedia('(pointer:coarse)').matches && Math.min(
 // phones and every tablet, also a large iPad or one with a keyboard (it says it is a Mac with a mouse): little memory, so the game keeps to light settings
 export const small = () => onPhone() || navigator.maxTouchPoints > 1 && (matchMedia('(pointer:coarse)').matches || /Mac/.test(navigator.platform));
 
-export function touch({ canvas, walker, mode, touring, wake, changed }) {
+export function touch({ canvas, walker, mode, touring, wake, changed, blue }) {
   document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
   const box = Object.assign(document.createElement('div'), { id: 'touch' }), stick = Object.assign(document.createElement('div'), { id: 'stick' }), knob = document.createElement('i'), pads = Object.assign(document.createElement('div'), { id: 'pads' }); stick.append(knob); box.append(stick, pads); document.body.append(box);
   const pad = {}, press = code => { for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code, bubbles: true })); };
@@ -61,5 +64,5 @@ export function touch({ canvas, walker, mode, touring, wake, changed }) {
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch') show(true); }, true);
   addEventListener('pointerup', e => { if (e.pointerType === 'touch') wake(); }); // phones only allow sound once the finger is lifted
   addEventListener('keydown', e => { if (e.isTrusted && !onPhone()) show(false); }); addEventListener('blur', free);
-  return { pad, free, sync() { const m = touring() ? 'tour' : mode(); for (const [b, l] of all) b.hidden = !l.includes(m); }, start() { if (onPhone()) show(true); }, get on() { return document.body.classList.contains('touch'); } };
+  return { pad, free, sync() { const m = touring() ? 'tour' : mode(); for (const [b, l] of all) b.hidden = !l.includes(m) || l.includes('blue') && !blue(); }, start() { if (onPhone()) show(true); }, get on() { return document.body.classList.contains('touch'); } };
 }

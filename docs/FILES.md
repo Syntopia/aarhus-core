@@ -46,6 +46,7 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/alarm.js` | The alarm of a parked car that is hit |
 | `src/shatter.js` | Shop windows that crack and break, and the falling glass |
 | `src/tyres.js` | How the player's car holds the road: grip, locked wheels, slides, rolling over |
+| `src/rides.js` | The types one can drive: weight, engine, grip, size and camera of each |
 | `src/skids.js` | The black marks of the player's sliding tyres |
 | `src/touch.js` | Touch controls: stick, pedals and buttons that act as keys, looking round by dragging, and the layout for phones |
 | `src/watch.js` | Records frame times, events and errors; the frame graph (key F, then click the counter) |

@@ -406,6 +406,21 @@ Corrected from the photos on Aarhus Ø so far: car parks and the ferry terminal 
 - In node, full brakes from 50 km/h: 14 m on dry asphalt, 19 m on wet; braking and steering at once turns the car 52° and 39° in the first second. The numbers are those of an ordinary estate car, not of one model.
 - Skid marks: one draw, 700 strips, oldest first out.
 
+### Taking another car
+
+Built 27 December 2026. On foot, `E` takes the car one stands beside: parked, a delivery van, a bus at the station, or one in the traffic that stands still. If one's own is nearer, or none is within 2.4 m, one gets into one's own. One that moves must stop first (below 0.5 m/s).
+
+- `src/rides.js` is the table of types (`ride`); `m.ride` goes with the player's car, and `tyres.js`, `crash.js`, main.js, `physics.js` and `foot.js` read size and weight from it. Without one they use `PLAIN`, the hatchback the user tuned: `ride('hatch')` must stay the same (`npm test`).
+- `wear` in main.js puts on another body, `swap` does the exchange, `take` and `leave` in `src/life.js` are the two halves. Whatever knows of parked cars must let go of one: `drop` in main.js (physics, grids, `world.block`, alarm). `taken` remembers where one was taken, so its tile does not bring it back.
+- The car left behind is an ordinary parked one from then on, with colour, dents (`pass` in `src/dents.js`) and bus sign. At most eight of a type; then the oldest is gone. Not kept over a reload. `repair` (R, or going to a place) mends only the car one is in.
+- A driver who loses their car is one of the walkers furthest away, put at the door; they walk to the nearest pavement. No passengers.
+- Traffic round cars left in the street: `heed` in `src/life.js` lists them (`agents.around`, also shoved ones) and narrows `free` beside them, `skirt` steers: over in time, on the other side only when nobody comes, back a little first when there is no room to swing out, and the higher number gives way nose to nose. Where there is no way past, it waits; out of sight it is gone after 15 s. Work out where a thing lies along a car's way (`ahead30`), never from its heading: that failed in every bend. With nothing left behind it costs nothing.
+- Ambulance and police car: `Q`, siren and blue lights. `agents.mine` is the player's car among the `sirens`, so the traffic gives way. The lamps and a bus's sign are the uniform `says` in `src/cars.js`.
+- The bus: contact points along its sides (`feelers`), five circles for others to keep clear of (`rings`).
+- Judged: every number in `rides.js`. From the driver's seat one looks out from just outside the windscreen; no inside is modelled.
+- Tested by leaving a car (then a bus) in the lane at about ten places, 45 to 60 s each: no traffic drove through it (at most 1 s, once); where it was not passed, parked cars left no room or nobody came.
+- On 27 December 2026, on a busy computer, 1400 × 800, before and after in turn: station 38.0 and 43.6 ms, then 42.9 and 42.8; Sankt Clemens 36.6 and 35.8, then 37.1 and 38.1; phone settings 17.7, then 17.5. `alive.tick` 1.7 to 2.1 ms before, 1.9 to 2.1 after, the same with four cars left. The start grew by about 7 KB gzipped.
+
 ### Alarms and shop windows (`src/alarm.js`, `src/shatter.js`)
 
 Built 27 December 2026.
@@ -488,7 +503,7 @@ The menu: Map and Tour first, then Drive, Walk and Fly; help, sound, full screen
 
 Space jumps while walking (`leap` in `src/foot.js`): about half a metre, once for each press, indoors too.
 
-Three modes, `E` walk, `X` fly, `C` changes the camera in the car. `src/foot.js` holds walking and flying, `src/places.js` the special places (the first nine have a number key) and `src/map.js` the map: small in the corner, large when clicked or with `P`.
+Three modes, `E` walk (or into the car beside one), `X` fly, `C` changes the camera in the car. `src/foot.js` holds walking and flying, `src/places.js` the special places (the first nine have a number key) and `src/map.js` the map: small in the corner, large when clicked or with `P`.
 
 - Driving and walking collide with the distance map (`world.dist`) and round obstacles (`world.block`). Flying uses `solids()`, which knows the height of each house.
 - `who()` in main.js is whoever is being followed: car, walker or flyer. Use it, not `me`, for anything around the player. `me` is always the car.

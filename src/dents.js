@@ -11,6 +11,8 @@ let now = 0; // counts blows, to know whose are the oldest
 // t: the car's measures; told(row): called when its row changes
 export const panel = (t, told) => ({ t, told, row: 0, last: 0, ...whole() });
 const write = p => { const o = p.row * WIDE * 4; data.fill(0, o, o + WIDE * 4); p.dents.forEach((d, i) => data.set([d.x, d.y, d.z, d.r, d.dx, d.dy, d.dz, d.scar, d.long, d.seed, 0, 0], o + i * 12)); const g = p.glass, a = p.at; data.set([p.lamps, g.front, g.back, g.left, g.right, a.front, a.back, a.left, a.right, 0, 0, 0], o + DENTS * 12); table.value.needsUpdate = true; };
+// the damage goes with the car when it passes from one crowd to another (a parked car somebody takes): `to` gets the row, `from` is whole again
+export const pass = (from, to) => { mend(to); if (from.row) { const { dents, lamps, glass, at, sum, peak, when, side, last, row } = from; Object.assign(to, { dents, lamps, glass, at, sum, peak, when, side, last, row }); owner[row] = to; from.row = 0; Object.assign(from, whole()); from.told?.(0); to.told?.(row); } return to; };
 export const mend = p => { if (!p?.row) return; data.fill(0, p.row * WIDE * 4, (p.row + 1) * WIDE * 4); owner[p.row] = null; p.row = 0; Object.assign(p, whole()); p.told?.(0); table.value.needsUpdate = true; };
 // The table is full: whoever was hit longest ago is whole again, but never the player's own car (firm)
 const claim = p => { p.last = ++now; if (p.row) return; let r = owner.indexOf(null, 1); if (r < 0) { let old = null; for (let i = 1; i < ROWS; i++) if (!owner[i].firm && (!old || owner[i].last < old.last)) old = owner[i]; r = old.row; mend(old); } owner[r] = p; p.row = r; p.told?.(r); };

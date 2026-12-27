@@ -539,6 +539,7 @@ export function sound(S, scene) {
       if (car.call && d < 170) siren(car, d, side);
       if (d < 60) nearest.push({ car, d });
     }
+    if (agents.mine?.call) siren(agents.mine, 5, side); // one's own
     nearest.sort((a, b) => a.d - b.d);
     if (!me.afoot && nearest.length && !clips.has('horn')) clip('horn');
     if (crash || bumped.size) {

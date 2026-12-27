@@ -132,3 +132,14 @@ test('the alarm of a parked car starts from a real knock, blinks, and gives up',
   a.start(c, .5); assert.equal(a.on.size, 0, 'a touch does nothing'); a.start(c, 3); assert.equal(a.on.size, 1); let t = 0; while (a.on.size && t < 60) { a.tick(.1, me); t += .1; } assert.ok(t > 15 && t < 26, 'it ends by itself after ' + t); assert.ok(seen.has(3) && seen.has(0));
   a.start(c, 3); a.tick(.1, { x: 900, y: 0 }); assert.equal(a.on.size, 0, 'nobody hears it from far away');
 });
+test('every type of car reaches its own top speed, a heavy one is slower to go and to turn, and the first car drives as before', async () => {
+  const { grip, thrust, steering, PLAIN } = await import('../src/tyres.js'), { ride } = await import('../src/rides.js'), size = { hatch: { L: 4.2, W: 1.79, H: 1.46, f: 1.27, b: -1.34, cowl: .97, ws: [.95, .1] }, van: { L: 5.1, W: 1.95, H: 2, f: 1.6, b: -1.6, cowl: 1.1, ws: [1.9, 1.3] }, bus: { L: 12, W: 2.55, H: 3.1, f: 3, b: -3, bus: 1 } }, got = {};
+  for (const k in size) { const r = ride(k, size[k]), m = { v: 0, side: 0, w: 0, h: 0, steer: 0, ride: r }; let t = 0, t50 = 0; for (; t < 60; t += .016) { const sp = m.v; grip(m, { pull: thrust(sp, r), brake: 0, mu: .95 * r.grab, drag: sp * (.03 + sp * .0009) * r.drag + .2 }, .016); if (!t50 && sp > 13.9) t50 = t; } assert.ok(Math.abs(m.v - r.top) < .8, `${k} ${m.v * 3.6}`);
+    const q = { v: 9, side: 0, w: 0, h: 0, steer: 0, ride: r }; for (let i = 0; i < 90; i++) { q.steer += (steering(q, 1, .95) - q.steer) * .14; grip(q, { pull: 1, brake: 0, mu: .95 * r.grab, drag: 0 }, .016); } got[k] = [t50, q.h]; for (const [u, w] of r.feelers) assert.ok(Math.abs(u) <= r.L / 2 && Math.abs(w) <= r.W / 2); }
+  assert.ok(got.hatch[0] < got.van[0] && got.van[0] < got.bus[0] && got.hatch[1] > got.van[1] && got.van[1] > got.bus[1], JSON.stringify(got));
+  const h = ride('hatch', size.hatch); for (const k of ['mass', 'front', 'rear', 'turn', 'lock', 'pull', 'power', 'half', 'roll', 'cg']) assert.ok(Math.abs(h[k] - PLAIN[k]) < 1e-6, k);
+});
+test('damage goes with a car that changes hands', async () => {
+  const { beat, panel, pass } = await import('../src/dents.js'), t = { L: 4.2, W: 1.79, H: 1.46, f: 1.27, b: -1.34, r: .325 }; let mine = 0, theirs = 0; const a = panel(t, r => { mine = r; }), b = panel(t, r => { theirs = r; }); beat(a, 2, .6, 9, { time: 900 }); const row = a.row, n = a.dents.length; assert.ok(row && n);
+  pass(a, b); assert.ok(!a.row && !a.dents.length && mine === 0); assert.ok(b.row === row && b.dents.length === n && theirs === row); beat(a, -2, 0, 9, { time: 905 }); assert.ok(a.row && a.row !== row && b.dents.length === n);
+});
