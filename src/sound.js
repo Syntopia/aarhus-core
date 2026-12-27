@@ -4,6 +4,7 @@ import { ambience } from './ambience.js';
 import { SHOPS, ROOM } from './rooms.js';
 import { slipSpeed } from './tyres.js';
 import { samples } from './samples.js';
+import { PACE } from './alarm.js';
 import { asset } from './unpack.js';
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), CATHEDRAL = [155, 111];
 
@@ -295,33 +296,57 @@ export function sound(S, scene) {
   // Several wheels or limbs can touch together. Keep the strongest tap per
   // material, and don't retrigger it while the car is pushing the same load.
   const contacts = new Map(), touching = new WeakMap(), heard = new Map(), bumped = new Set();
+  const isGlass = kind => kind === 'pane' || kind === 'crack' || kind === 'carGlass';
   function impact(kind, speed, x, y, target) {
-    if (!S.sound || ac?.state !== 'running' || speed < (kind === 'car' ? .25 : .65)) return;
-    const now = ac.currentTime, last = touching.get(target);
-    touching.set(target, now);
-    hit = knock = now;
-    if (last !== undefined && last !== now && now - last < .55) return;
+    if (!S.sound || ac?.state !== 'running') return;
+    // Glass comes from a change in visible damage. Don't suppress the metal
+    // impact or the thump through the car body from the same collision.
+    if (!isGlass(kind)) {
+      if (speed < (kind === 'car' ? .25 : .65)) return;
+      const now = ac.currentTime, last = touching.get(target);
+      touching.set(target, now);
+      hit = knock = now;
+      if (last !== undefined && last !== now && now - last < .55) return;
+      // Keep every driver involved, even when only the loudest impact is played.
+      if (kind === 'car' && agents.cars.includes(target)) bumped.add(target);
+    }
     if (speed > (contacts.get(kind)?.speed || 0)) contacts.set(kind, { speed, x, y });
-    // Keep every driver involved, even when only the loudest impact is played.
-    if (kind === 'car' && agents.cars.includes(target)) bumped.add(target);
   }
-  // A shop window: the crack, the sheet coming down, and small pieces that ring on the pavement.
-  function pane(speed, pan, falls) {
-    const h = Math.sqrt(clamp(speed / 12)), p = panner(N.glass, pan);
+  // Let the glass cut through just after the thud of the bodywork.
+  function pane(kind, speed, pan, distance) {
+    const falls = kind === 'pane', car = kind === 'carGlass';
+    const h = Math.sqrt(clamp(speed / 12, .2, 1)) / (1 + (distance / 12) ** 2);
+    if (h < .01) return;
+    const p = panner(N.glass, pan), bank = clip('glass');
     p.connect(gain(.5, N.echo));
+    if (bank) {
+      const s = ac.createBufferSource(), t = ac.currentTime + (car ? .042 : falls ? .008 : .023);
+      const level = h * (falls ? 1.15 : car ? .96 : .82), g = gain(level, p);
+      s.buffer = bank;
+      s.playbackRate.value = (falls ? .89 : car ? 1.06 : 1.19) + .1 * Math.random();
+      s.connect(g);
+      // Only a collapsing shopfront leaves a long trail of bouncing shards.
+      s.start(t);
+      if (!falls) {
+        const end = t + (car ? .64 : .21);
+        g.gain.setValueAtTime(level, t + (car ? .29 : .073));
+        g.gain.exponentialRampToValueAtTime(.0001, end);
+        s.stop(end);
+      }
+      return;
+    }
     burst(p, 3100, .75 * h, .11, 0, .001, .7);
     burst(p, 1250, .5 * h, .16, .004, .002);
     if (!falls) { for (let i = 0; i < 5; i++) burst(p, 4200 + 2600 * Math.random(), .28 * h, .05, .03 + i * .05 * Math.random(), .001, 2); return; }
     burst(p, 5200, .72 * h, .62, .04, .02, .55);
     burst(p, 2600, .5 * h, .5, .16, .03, .6);
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 8; i++) {
       const t = .1 + 1.25 * Math.random() ** 1.5;
       strike(2300 + 3900 * Math.random(), [[1, 1, .11], [1.62, .6, .07], [2.41, .35, .05]], .034 * h * (1.3 - t * .7), clamp(pan + .5 * (Math.random() - .5), -1, 1), .4, t, 14000);
       if (i % 2) burst(p, 3600 + 3600 * Math.random(), .22 * h * (1.3 - t * .7), .07, t, .001, 1.6);
     }
   }
   function collision(kind, speed, pan) {
-    if (kind === 'pane' || kind === 'crack') return pane(speed, pan, kind === 'pane');
     const h = Math.sqrt(clamp(speed / 15)), car = kind === 'car' || kind === 'post', bike = kind === 'bike';
     const pitch = .91 + .18 * Math.random(), p = panner(N.glass, pan);
     p.connect(gain(.42, N.echo));
@@ -358,15 +383,22 @@ export function sound(S, scene) {
     }
   }
 
-  function impacts(me, inside, side) {
+  function impacts(me, inside, side, height) {
     const now = ac.currentTime, change = Math.abs(me.v - lastV);
     let crash = 0;
     if (me.fresh || (me.afoot && horns.length)) clearHorns();
-    if (!me.afoot) for (const [kind, c] of contacts) {
-      const last = heard.get(kind);
-      if (last !== undefined && now - last < .09) continue;
-      collision(kind, c.speed, side(c.x, c.y));
-      if (kind === 'car' || kind === 'bike' || kind === 'person') crash = Math.max(crash, c.speed);
+    for (const [kind, c] of contacts) {
+      const glass = isGlass(kind), last = heard.get(kind);
+      if (last !== undefined && now - last < (glass ? .16 : .09)) continue;
+      if (glass) {
+        if (kind !== 'pane' && contacts.has('pane')) continue;
+        if (kind === 'crack' && contacts.has('carGlass')) continue;
+        pane(kind, c.speed, side(c.x, c.y), Math.hypot(me.x - c.x, me.y - c.y, height));
+      } else {
+        if (me.afoot) continue;
+        collision(kind, c.speed, side(c.x, c.y));
+        if (kind === 'car' || kind === 'bike' || kind === 'person') crash = Math.max(crash, c.speed);
+      }
       heard.set(kind, now);
     }
     contacts.clear();
@@ -507,27 +539,45 @@ export function sound(S, scene) {
   }
   // Parked cars whose alarm has gone off (alarm.js): the four nearest.
   const alarms = new Map();
+  const alarmStarts = [0, PACE[0], PACE[0] + PACE[1]];
+  function stopAlarm(n, car) {
+    set(n.g.gain, 0, .02);
+    n.horn.stop(ac.currentTime + .12);
+    alarms.delete(car);
+  }
   function alarm(me, side, height) {
+    if (!agents.alarms?.size && !alarms.size) return;
+    // Start loading during the delay between the knock and the first flash.
+    const bank = clip('alarm');
     const near = [];
     for (const [car, a] of agents.alarms || []) if (a.t > 0) near.push({ car, a, d: Math.hypot(a.x - me.x, a.y - me.y, height) });
     near.sort((a, b) => a.d - b.d); near.length = Math.min(4, near.length);
     for (const { car, a, d } of near) {
       let n = alarms.get(car);
+      if (n && n.bank !== bank) {
+        stopAlarm(n, car);
+        n = null;
+      }
       if (!n) {
         const p = panner(N.glass, side(a.x, a.y)), g = gain(0, p), f = filter('lowpass', 5200, -3, g);
         p.connect(gain(.5, N.echo));
-        alarms.set(car, n = { p, g, f, horn: loop(N.alarmLoop(a.kind), f) });
+        const horn = ac.createBufferSource();
+        horn.buffer = bank || N.alarmLoop(a.kind);
+        horn.loop = true;
+        horn.loopStart = bank ? alarmStarts[a.kind] : 0;
+        horn.loopEnd = horn.loopStart + PACE[a.kind];
+        horn.connect(f);
+        horn.start(ac.currentTime, horn.loopStart + a.t % PACE[a.kind]);
+        alarms.set(car, n = { p, g, f, horn, bank });
       }
       n.active = true;
-      set(n.g.gain, .085 * clamp((150 - d) / 40) / (1 + (d / 16) ** 2), .03);
+      set(n.g.gain, (bank ? .34 : .085) * clamp((150 - d) / 40) / (1 + (d / 16) ** 2), .03);
       set(n.f.frequency, 5600 / (1 + d / 40), .12);
       set(n.p.pan, side(a.x, a.y), .055);
     }
     for (const [car, n] of alarms) {
       if (n.active) { n.active = false; continue; }
-      set(n.g.gain, 0, .03);
-      n.horn.stop(ac.currentTime + .2);
-      alarms.delete(car);
+      stopAlarm(n, car);
     }
   }
   function traffic(me, side, wet, height, crash) {
@@ -684,6 +734,7 @@ export function sound(S, scene) {
       contacts.clear();
       bumped.clear();
       clearHorns();
+      alarms.forEach(stopAlarm);
       if (N) set(N.master.gain, 0, .04);
     },
     tick(dt, me, camera, opts) {
@@ -695,6 +746,7 @@ export function sound(S, scene) {
         contacts.clear();
         bumped.clear();
         clearHorns();
+        alarms.forEach(stopAlarm);
         lastV = me.afoot ? 0 : me.v;
         me.thump = me.clank = agents.flap = 0;
         return;
@@ -708,8 +760,9 @@ export function sound(S, scene) {
       };
       const walking = me.afoot && !me.air;
       if (walking) clip('steps');
+      if (v > 1 && !clips.has('glass')) clip('glass');
       drive(dt, me, v, opts);
-      const crash = impacts(me, inside, side);
+      const crash = impacts(me, inside, side, height);
       set(N.glass.frequency, inside ? 1450 : me.covered ? 3900 : 15000);
       set(N.outside.gain, inside ? .6 : 1);
       N.ambience(dt, me, camera, side, height, opts);

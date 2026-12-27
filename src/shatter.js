@@ -6,6 +6,10 @@ const FAR = 230, vec = () => Array.from({ length: MOST }, () => new THREE.Vector
 export const broken = { uBrokeA: { value: vec() }, uBrokeB: { value: vec() }, uBrokeN: { value: 0 } }; // A: middle of the pane (x, z), half its width, how badly (above .5: glass is gone). B: where it was hit (along, up), a number of its own
 // The pane at x, y in a list of shops ([x, y, x, y, normal, normal, room, raised]), or null: { x, y: its middle, hw: half its width, u: metres from the middle, n: normal }. A long front in one piece counts as bays of about 4.5 m
 export function paneAt(shops, x, y) { let best = null, near = 1.7; /* some stand back behind pillars */ for (const s of shops) { if (s[7]) continue; const mx = (s[0] + s[2]) / 2, my = (s[1] + s[3]) / 2, d = Math.abs((x - mx) * s[4] + (y - my) * s[5]); if (d >= near) continue; const hw = Math.hypot(s[2] - s[0], s[3] - s[1]) / 2, u = (y - my) * s[4] - (x - mx) * s[5]; if (Math.abs(u) > hw + .1) continue; const n = Math.max(1, Math.round(hw / 2.25)), w = hw / n, k = Math.max(0, Math.min(n - 1, Math.floor((u + hw) / w / 2))), m = -hw + w * (2 * k + 1); near = d; best = { x: mx - s[5] * m, y: my + s[4] * m, hw: w, u: u - m, n: [s[4], s[5]] }; } return best; }
+// The glass of a shelter, a bus stop's (p: where its hut stands and how it is turned) or a tram stop's: panes in the same form as above
+export const PANES = []; // of the tram stops
+export const hutPanes = p => { const c = Math.cos(p.a), s = Math.sin(p.a); return [{ x: p.x - .6 * c, y: p.y - .6 * s, hw: 1.825, n: [c, s] }, { x: p.x + .02 * c - 1.85 * s, y: p.y + .02 * s + 1.85 * c, hw: .6, n: [s, -c] }]; };
+const across = (f, x, y) => (y - f.y) * f.n[0] - (x - f.x) * f.n[1], away = (f, x, y) => Math.abs((x - f.x) * f.n[0] + (y - f.y) * f.n[1]) + Math.max(0, Math.abs(across(f, x, y)) - f.hw);
 export function shatter({ scene, world, shops, phone }) {
   const list = [], write = () => { list.forEach((b, i) => { broken.uBrokeA.value[i].set(b.x, -b.y, b.hw, b.bad); broken.uBrokeB.value[i].set(b.u, b.up, b.seed, 0); }); broken.uBrokeN.value = list.length; };
   // the pieces: one crowd, the oldest taken again first
@@ -14,11 +18,17 @@ export function shatter({ scene, world, shops, phone }) {
   const bits = [], falling = new Set(); let next = 0; const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s3 = new THREE.Vector3(), rnd = Math.random;
   const put = (b, i) => { m4.compose(v.set(b.x, b.z, -b.y), q.setFromEuler(e.set(b.a, b.b, b.c)), s3.set(b.w, 1, b.l)); mesh.setMatrixAt(i, m4); };
   const spill = (p, n, u0, hw, v0) => { const t = [-n[1], n[0]], wide = Math.min(hw, 1.7); for (let k = 0; k < EACH; k++) { const u = Math.max(-hw, Math.min(hw, u0 + (rnd() + rnd() - 1) * wide)), big = rnd() ** 4, size = .018 + .16 * big, i = next, b = { u, x: p.x + t[0] * u + n[0] * .08, y: p.y + t[1] * u + n[1] * .08, z: p.g + .25 + 2.1 * rnd() ** .8, vx: 0, vy: 0, vz: -rnd(), a: rnd() * 6, b: rnd() * 6, c: rnd() * 6, w: size * (.6 + rnd()), l: size * (.6 + rnd() * 1.2), wait: rnd() ** 3 * .35, hop: 0, sa: (rnd() - .5) * 16, sc: (rnd() - .5) * 16 }; const out = (.25 + rnd() * 1.7) * (.7 + v0 * .05), along = (rnd() - .5) * 1.8; b.vx = n[0] * out + t[0] * along; b.vy = n[1] * out + t[1] * along; bits[i] = b; falling.add(i); put(b, i); next = (next + 1) % ALL; } mesh.count = bits.length; mesh.visible = true; mesh.instanceMatrix.needsUpdate = true; };
+  // v m/s against the pane f, u metres from its middle, up metres above the ground
+  const strike = (f, v0, u, up) => { const { x: mx, y: my, hw, n } = f; let b = list.find(b => Math.hypot(b.x - mx, b.y - my) < .3); const was = b?.bad || 0, bad = v0 > BREAK || was > .3 ? Math.min(1, .62 + v0 * .025) : .12 + (v0 - CRACK) * .12; if (was > .5 || bad <= was) return null;
+    if (!b) { if (list.length === MOST) list.shift(); list.push(b = { x: mx, y: my, hw, g: world.height(mx + n[0] * 1.2, my + n[1] * 1.2), seed: rnd() * 50 }); } b.u = u; b.up = b.g + up; b.bad = bad; write(); if (bad < .5) return 'crack'; spill(b, n, u, hw, v0); return 'break'; };
   return { list, mesh,
+    // a shelter is run into at x, y: the pane that is nearest takes it; down: the whole shelter is knocked over, and all its glass falls. Without a shelter, the tram stops are asked
+    shelter(p, x, y, v0, down = false) {
+      if (v0 < CRACK && !down) return null; const l = p ? hutPanes(p) : PANES.filter(f => away(f, x, y) < 1.8); if (!l.length) return null; l.sort((a, b) => away(a, x, y) - away(b, x, y)); let what = null;
+      for (const f of down ? l : l.slice(0, 1)) what = strike(f, down ? Math.max(v0, BREAK + 1) : v0, Math.max(-f.hw, Math.min(f.hw, across(f, x, y))), .75) || what; return what; },
     // something hits the wall at x, y with v m/s. Gives back what became of the pane: 'crack', 'break' or nothing
     hit(x, y, v0, up = .75) {
-      if (v0 < CRACK) return null; const f = paneAt(shops, x, y); if (!f) return null; const { x: mx, y: my, hw, u, n } = f; let b = list.find(b => Math.hypot(b.x - mx, b.y - my) < .3); const was = b?.bad || 0, bad = v0 > BREAK || was > .3 ? Math.min(1, .62 + v0 * .025) : .12 + (v0 - CRACK) * .12; if (was > .5 || bad <= was) return null;
-      if (!b) { if (list.length === MOST) list.shift(); list.push(b = { x: mx, y: my, hw, g: world.height(mx + n[0] * 1.2, my + n[1] * 1.2), seed: rnd() * 50 }); } b.u = u; b.up = b.g + up; b.bad = bad; write(); if (bad < .5) return 'crack'; spill(b, n, u, hw, v0); return 'break'; },
+      if (v0 < CRACK) return null; const f = paneAt(shops, x, y); if (!f) return null; return strike(f, v0, f.u, up); },
     tick(dt, me) {
       if (falling.size) { const h = Math.min(dt, .04); for (const i of falling) { const b = bits[i]; if ((b.wait -= h) > 0) continue; b.vz -= 9.8 * h; b.x += b.vx * h; b.y += b.vy * h; b.z += b.vz * h; b.a += b.sa * h; b.c += b.sc * h; const g = world.height(b.x, b.y) + .006 + .012 * (i % 7) / 7; if (b.z < g && b.vz < 0) { b.z = g; if (!b.hop && b.vz < -2) { b.hop = 1; b.vz *= -.16; b.vx *= .45; b.vy *= .45; } else { b.a = (rnd() - .5) * .12; b.c = (rnd() - .5) * .12; falling.delete(i); } } put(b, i); } mesh.instanceMatrix.needsUpdate = true; }
       if (list.length && !falling.size) { const n = list.length; for (let i = n - 1; i >= 0; i--) if (Math.hypot(list[i].x - me.x, list[i].y - me.y) > FAR) list.splice(i, 1); if (list.length !== n) write(); if (!list.length) { bits.length = next = mesh.count = 0; mesh.visible = false; } } } };
@@ -33,3 +43,13 @@ float g=h11(floor(a)*2.3+B.z),ring=r*(open?2.6:6.5)+.8*g+.6*(fract(a)-.5)*(g-.5)
 if(!open)line=max(line,.85*smoothstep(.09,.01,r));else{vec2 b=vec2(A.z-abs(u),min(o.y,z.y-o.y));float low=o.y<z.y*.5?1.:0.,t1=.03+(.06+.62*zig(o.y*1.7,B.z+3.))*zig(o.y*4.3,B.z),t2=.03+(low>.5?.5:1.)*zig(o.x*1.6,B.z+7.*low)*zig(o.x*3.9,B.z+low),R=(1.1+2.6*A.w)*(.62+.6*zig(a,B.z+11.));float d=min(min(b.x-t1,b.y-t2),(R-r)*.8);gone=smoothstep(-e,e,d);line=max(max(line,.10)*(1.-gone),smoothstep(e*1.5+.004,e*.5,abs(d))*.7);}
 return vec2(gone,line);}return vec2(0.);}
 `;
+// Clear glass of shelters, drawn as flat boxes in a crowd; low and high: from where to where above the foot of the box's own shape
+export const clearGlass = (low, high, opacity = .26) => { const m = new THREE.MeshStandardMaterial({ color: 0xa9c0c6, transparent: true, opacity, roughness: .05, depthWrite: false }); m.onBeforeCompile = s => { Object.assign(s.uniforms, broken);
+  s.vertexShader = 'varying vec3 vGp,vGn;varying vec2 vGo;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+{mat4 g=modelMatrix;
+#ifdef USE_INSTANCING
+g=g*instanceMatrix;
+#endif
+bool x=abs(normal.x)>.5;vGp=(g*vec4(position,1.)).xyz;vGn=normalize(mat3(g)*(x?vec3(1.,0.,0.):vec3(0.,0.,1.)));vGo=vec2((x?position.z:position.x)+3.,position.y-${low.toFixed(3)});}`);
+  s.fragmentShader = 'varying vec3 vGp,vGn;varying vec2 vGo;float h11(float p){return fract(sin(p*127.1)*43758.5453);}\n' + SMASHED + s.fragmentShader.replace('#include <opaque_fragment>', `if(uBrokeN>0){vec3 n=normalize(vGn);vec2 k=smashed(vGp,n,vec3(n.z,0.,-n.x),vGo,vec2(6.,${(high - low).toFixed(3)}),length(fwidth(vGp)));if(k.x>.99)discard;outgoingLight=mix(outgoingLight,outgoingLight*2.+.25*ambientLightColor,k.y);diffuseColor.a=mix(diffuseColor.a,.85,k.y)*(1.-k.x);}
+#include <opaque_fragment>`); }; m.customProgramCacheKey = () => 'shelter' + low + '_' + high; return m; };

@@ -73,6 +73,9 @@ test('the search for overlapping faces finds the same in boxes as in one go', as
   const n = async box => (await scan({ scene, box })).length; assert.equal(await n(), 1); assert.equal(await n([0, 0, 5, 5]), 1); assert.equal(await n([-5, 0, 0, 5]) + await n([0, 0, 1.5, 5]) + await n([1.5, 0, 5, 5]), 1); assert.equal(await n([200, 0, 205, 5]), 0); console.log = log;
 });
 
+test('the figures on the start screen hold', async () => {
+  const { figures } = await import('../scripts/figures.mjs'), now = figures(), said = JSON.parse(fs.readFileSync(new URL('../src/figures.json', import.meta.url), 'utf8')); for (const k of ['houses', 'km2', 'landmarks', 'rooms']) assert.equal(said[k], now[k], k + ': run npm run figures'); assert.ok(Math.abs(said.bytes - now.bytes) < 1e6, 'run npm run figures');
+});
 test('the published tiles make a whole town', async () => {
   const read = f => fs.readFileSync(new URL(`../public/data/${f}.bin`, import.meta.url)), core = JSON.parse(zlib.gunzipSync(read('core'))), [nx, ny] = core.tiles;
   const tiles = Array.from({ length: nx * ny }, (_, k) => { const b = read(`tiles/${k % nx}_${k / nx | 0}`); let at = 20; const [text, ...blocks] = Array.from({ length: 5 }, (_, i) => b.subarray(at, at += b.readUInt32LE(i * 4))); assert.equal(at, b.length); return { text, blocks }; }), city = join(core, tiles.map(t => JSON.parse(zlib.gunzipSync(t.text))));
@@ -81,7 +84,7 @@ test('the published tiles make a whole town', async () => {
 test('every tile of the outer town is there, whole, and its shop names are on the sheet', async () => {
   const read = f => fs.readFileSync(new URL(`../public/data/${f}`, import.meta.url)), o = JSON.parse(zlib.gunzipSync(read('outer.bin'))), words = new Set(o.words), far = JSON.parse(zlib.gunzipSync(read('far.bin'))), [nx, ny] = JSON.parse(zlib.gunzipSync(read('core.bin'))).tiles;
   assert.equal(fs.readdirSync(new URL('../public/data/wards', import.meta.url)).length, o.wards.length); assert.equal(far.length, o.wards.length); assert.equal(o.hills.v.length, o.hills.w * o.hills.h);
-  for (const [i, j] of o.wards) { const b = read(`wards/${i}_${j}.bin`); let at = 20; const parts = Array.from({ length: 5 }, (_, k) => b.subarray(at, at += b.readUInt32LE(k * 4))); assert.equal(at, b.length); const c = JSON.parse(zlib.gunzipSync(parts[0]));
+  for (const [i, j] of o.wards) { const b = read(`wards/${i}_${j}.bin`); let at = 20; const parts = Array.from({ length: 5 }, (_, k) => b.subarray(at, at += b.readUInt32LE(k * 4))); assert.equal(at, b.length); const c = JSON.parse(zlib.gunzipSync(parts[0])); for (const l of c.steel || []) for (const [x, y] of l) assert.ok(!(x > -600 && x < 100 && y > -780 && y < -600), 'rails of the outer town across the station');
     assert.ok(c.buildings.length < 1000, 'more houses than numbers'); for (const h of c.buildings) { assert.ok(Number.isFinite(h.H) && h.H > 0); for (const w of h.w) for (const s of w[7] || []) assert.ok(words.has(s[1]), s[1]); } for (const k of ['signals', 'men']) for (const s of c.props[k]) assert.ok(c.junctions[s[3]]);
     if (!(i >= 0 && j >= 0 && i < nx && j < ny)) assert.equal(zlib.gunzipSync(parts[1]).length, 524288); }
 });
@@ -102,6 +105,10 @@ test('the car reaches 120 km/h and no more, and gets to 100 in a sensible time',
   const { grip, thrust } = await import('../src/tyres.js'), m = { v: 0, side: 0, w: 0, h: 0, steer: 0 }; let t = 0, to100 = 0; for (; t < 40; t += .016) { const sp = m.v; grip(m, { pull: thrust(sp), brake: 0, mu: .95, drag: sp * (.03 + sp * .0009) + .2 }, .016); if (!to100 && m.v > 100 / 3.6) to100 = t; }
   assert.ok(m.v * 3.6 > 119 && m.v * 3.6 < 122, `${m.v * 3.6}`); assert.ok(to100 > 6 && to100 < 12, `${to100}`);
 });
+test('reversing picks up about three times as fast as the tyres alone would, on wet roads too, and stays below 30 km/h', async () => {
+  const { grip, reverse } = await import('../src/tyres.js'), run = (mu, boosted) => { const m = { v: 0, side: 0, w: 0, h: 0, steer: 0 }; let to = 0; for (let t = 0; t < 10; t += .016) { const { pull, boost } = reverse(m.v); grip(m, { pull, boost: boosted ? boost : 0, brake: 0, mu, drag: .2 }, .016); if (!to && m.v < -4) to = t; } return [to, m.v]; };
+  for (const mu of [.95, .62]) { const [slow] = run(mu, false), [fast, v] = run(mu, true); assert.ok(slow / fast > 2.6 && slow / fast < 3.6, `${slow} ${fast}`); assert.ok(v < -7 && v > -8.2, `${v}`); }
+});
 test('posts bend at town speed, break when hit fast, and a blow beside the middle turns the car', async () => {
   const { against, blow, KINDS, tree } = await import('../src/crash.js');
   const hit = (kind, kmh, off, step = .016) => { const m = { x: 0, y: 0, h: 0, v: kmh / 3.6, side: 0, w: 0 }, p = { x: 2.4, y: off, r: .15, kind, bx: 0, by: 0, used: 0 }; let broke = false; for (let t = 0; t < .6; t += step) { const n = Math.max(1, Math.ceil(Math.hypot(m.v, m.side) * step / .08)), dt = step / n; for (let i = 0; i < n; i++) { m.x += (Math.cos(m.h) * m.v - Math.sin(m.h) * m.side) * dt; m.y += (Math.sin(m.h) * m.v + Math.cos(m.h) * m.side) * dt; m.h += m.w * dt; if (!broke && against(m, p, dt)?.broke) broke = true; } } return { m, p, broke, bent: Math.hypot(p.bx, p.by) }; };
@@ -121,10 +128,41 @@ test('a blow leaves a dent where it lands, a push leaves none, blows add up, and
   const at = meet({ x: 0, y: 0, h: 0, L: 4.2, W: 1.8 }, { x: 4.1, y: .5, h: Math.PI, L: 4.2, W: 1.8 }); assert.ok(at[0] > 1.9 && at[1] < 0 && at[2] > 1.9 && at[3] < 0); assert.equal(meet({ x: 0, y: 0, h: 0, L: 4, W: 2 }, { x: 9, y: 0, h: 0, L: 4, W: 2 }), null);
 });
 
+test('only new or substantially worse car glass damage cues a crack', async () => {
+  const { beat, panel, mend } = await import('../src/dents.js');
+  const car = panel({ L: 4.2, W: 1.79, H: 1.46, f: 1.27, b: -1.34, r: .325 });
+  const cracks = (time, speed) => beat(car, 2, 0, speed, { time }).has('glass');
+  assert.equal(cracks(1, 3), false);
+  assert.equal(cracks(2, 9), true);
+  assert.equal(cracks(3, 9), false);
+  assert.equal(cracks(4, 16), true);
+  assert.equal(cracks(5, 20), false);
+  mend(car);
+});
+
 test('a blow breaks only the pane it lands on, and only a shop has panes', async () => {
   const { paneAt } = await import('../src/shatter.js'), short = [0, 0, 4, 0, 0, -1, 1, false], long = [10, 0, 46, 0, 0, -1, 1, false], raised = [60, 0, 64, 0, 0, -1, 1, true];
   const a = paneAt([short], 3, -.4); assert.ok(Math.abs(a.x - 2) < 1e-6 && Math.abs(a.hw - 2) < 1e-6 && Math.abs(Math.abs(a.u) - 1) < 1e-6);
   const b = paneAt([long], 20, -.4); assert.ok(b.hw < 3 && Math.abs(b.x - 20) <= b.hw + 1e-6, 'a front of 36 m is several panes'); assert.equal(paneAt([short, long], 7, -.4), null); assert.equal(paneAt([short], 2, -3), null); assert.equal(paneAt([raised], 62, -.4), null);
+});
+
+test('each alarm cut starts with the flash and a second hit keeps its phase', async () => {
+  const { alarms, PACE } = await import('../src/alarm.js');
+  for (const [kind, period] of PACE.entries()) {
+    let lights;
+    const a = alarms(), car = { x: 0, y: 0, own: { seed: (kind + .5) / 3, light: v => { lights = v; } } };
+    a.start(car, 6);
+    assert.equal(a.on.get(car).kind, kind);
+    a.tick(.19, car);
+    assert.equal(lights, 3);
+    a.tick(period / 2, car);
+    assert.equal(lights, 0);
+    a.start(car, 6);
+    a.tick(period / 2, car);
+    assert.equal(lights, 3);
+    a.clear();
+    assert.equal(lights, 0);
+  }
 });
 
 test('the alarm of a parked car starts from a real knock, blinks, and gives up', async () => {

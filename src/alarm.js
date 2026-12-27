@@ -1,5 +1,7 @@
 // The alarm of a parked car that is hit: its warning lights blink and it makes itself heard (sound.js reads `on`), until it gives up. How long, how hard a knock it takes and which of three sounds a car has are by rule.
-const PACE = [.84, .74, .64], FAR = 200; // seconds from one blink to the next, for each sound; metres after which nobody hears it
+// One blink per cut in alarm.mp3. The horn, low sweep and double chirp run back to back.
+export const PACE = [.84, .74, .64];
+const FAR = 200;
 export const KNOCK = 1.1; // m/s
 export function alarms() {
   const on = new Map(), hush = o => { o.own.light(0); on.delete(o); };

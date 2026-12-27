@@ -1,5 +1,6 @@
 // Short, shared Web Audio buffers. Only the street reflections need the device's sample rate.
 // Wrap the tails of individual sounds onto the start so the loops need no fade or silent gap.
+import { PACE } from './alarm.js';
 const random = Math.random, noise = () => 2 * random() - 1, tau = 2 * Math.PI;
 
 export function samples(ac) {
@@ -135,7 +136,7 @@ export function samples(ac) {
   // Car alarms: the car's own horn, a rising wail, and two quick notes in turn.
   const alarms = [];
   function alarmLoop(kind) {
-    const length = [.84, .74, .64][kind];
+    const length = PACE[kind];
     return alarms[kind] ??= make(22050, length, 1, (d, rate) => {
       let p = 0, p2 = 0;
       for (let i = 0; i < d.length; i++) {

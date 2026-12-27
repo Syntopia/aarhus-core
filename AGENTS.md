@@ -27,7 +27,7 @@ A browser driving game in the real Aarhus: old town, Aarhus Ø, Øgaderne, Trøj
 npm run fetch      OpenStreetMap: data/osm.json, osm-oe.json, osm-uni.json, osm-west.json, osm-south.json and the addresses, osm-addr.json and osm-addr-south.json, and the bus lines, osm-bus.json (a name as argument fetches only that one)
 npm run heights    building heights from the municipal 3D model of 2006
 npm run terrain    the lie of the land in the outer town
-npm run data       scripts/build-data.mjs, about 20 seconds, then scripts/outer.mjs
+npm run data       scripts/build-data.mjs, about 20 seconds, then npm run outer (which also counts the figures on the start screen)
 ```
 
 `npm run data` writes `data/city.json` (readable, for looking things up) and what the game loads: `public/data/core.bin` (roads, lines, junctions, hills) and `public/data/tiles/x_y.bin`, one for each 512 m with its houses, ground, props and four pieces of 256 m of the grids. `scripts/tiles.mjs` cuts the town up and checks that the tiles joined give the same town. `src/tiles.js` opens them.
@@ -76,6 +76,9 @@ Built 27 December 2026 after the user's pictures in `data/references/` (referenc
 - `src/marks/plan.js` is the table, read by the game **and** by `scripts/ward.mjs` and `build-data.mjs`: place, reach, and `own`, the OpenStreetMap houses it draws itself. Such a house is not drawn by the tile but still blocks. `ROWS` are terraced rows, `BARE` places without scattered trees and cars, `SPLIT` cuts a house in two so that a street passes (block B4 in Gellerup), `TAGS` gives houses a colour and storeys, `HARD` is shore that is a quay though grass lies behind. After a change there run `npm run outer`. An `own` house without a module that draws it is invisible.
 - Things that move go through `t.mover` or `extra.moving` (which gets the player as third argument); lamps through `extra.lamps`. Reeds, brooks, fences and lookout towers are tools too.
 - Storcenter Nord (`nord.js`) and INCUBA Next (`incuba.js`) are after photos, drawings and pieces of the aerial photo from the user; the two Google Earth pictures sent with them were not used. INCUBA's tower has 12, 16, 18 and 20 storeys, as the map and the architects' drawings say; seen from the street, a setback hides half a row, which was once miscounted as fewer. `PAVED` in `plan.js` are squares with slabs that the map leaves out or calls grass. Left out: the steps up to Storcenter Nord's entrance; the round place by INCUBA is sunk in reality and lies on the ground here.
+- City Vest (`cityvest.js`, 28 December 2026) is after four photos from the user: light concrete, a frame tower, the coloured wall with its name. The ground falls 9 m along it. The eastern and northern fronts are by rule.
+- The far view and the map leave out only houses with `gone: 1`, so that landmarks drawn by a module show there too.
+- **The outer town's tiles lay no rails inside the inner town** (`ctx.town` in `ward.mjs`): `src/railway.js` does, down in the cutting. Until 28 December 2026 both did, and tracks lay across Bruuns Bro. `npm test` checks.
 - Skejby hospital (`auh.js`): the white ward blocks are two long stepped outlines (`OVER`) on top of the brick wings, from the aerial photo. Its two bridges to the Forum stand on one pier each in the tiles (`SPLIT`), so one can pass below.
 - The rowing stadium (`rowing.js`), Gellerup Kirke (`kirke.js`) and Gellerupbadet (`badet.js`), 27 December 2026, are after 18 pictures from the user, listed in `data/references/NEW.md`. The pool inside the bath is not modelled.
 - Heights in a module are above the ground at one point (`z`); on a slope take the highest corner.
@@ -224,6 +227,17 @@ Read positions and storey heights from `data/city.json` rather than typing them.
 - On 26 December 2026, 1400 × 800: 6 to 9 ms per picture in the rooms; Salling's roof adds 0 to 2 ms to the town, measured with and without it in turn. The start grew by about 6 KB gzipped; a room is fetched near its door.
 - `worker: { format: 'es' }` in `vite.config.js` is needed because the worker fetches the room it is asked for.
 
+### The southern harbour quarter, Comwell, De Fem Søstre and Domen
+
+Built 28 December 2026 after pictures from the user (reference only).
+
+- `src/mindet.js` (Mindet 6), `src/sydhavn.js` (TRÆ, the red bridge, Kulbroen, Kultårnet, Höfn, Kulhuset, RØST, Akson Tower), `src/citytower.js` (Aarhus City Tower with Comwell), `src/dlg.js` (De Fem Søstre on the grain pier), `src/domen.js` (the dome on Pier 2). `src/sydhavn-plan.js` says which houses each draws, and where one can walk on Kulbroen and its bridges.
+- They are fetched one after another once all houses stand (`raise` in main.js), not at the start. Until then their plain stand-ins show (`wait` in `src/distant.js`). A new one needs its ids in the plan, a `raise`, and a place in `coming` and the skip list in main.js.
+- What the map lacks as a house but flying should meet (`DLG.tall`, `DOME.tall`) is added to `solid`, and needs `y` and `roof`.
+- `growth` in `src/hedge.js` puts leaves on roofs, walls and tubs.
+- Measured: outlines, the bridges' lines, the dome's circle and height. Judged: the rest of what a picture shows. By rule: sides no picture shows. Each file's first lines say which. The user also sent Google Earth pictures of the pier and De Fem Søstre; they were not modelled from. Only Kulbroen and its bridges can be walked on; the dome and City Tower's terrace cannot be entered.
+- On 28 December 2026, phone settings, last commit and this in turn, twice: station 10.3 and 13.4 ms, then 10.4 and 10.6; Sankt Clemens Bro 10.2 and 10.8, then 10.1 and 10.2; at the dome 7.6 and 7.6, then 8.5 and 7.7; at City Vest 8.8 and 9.2, then 10.8 and 9.0. Computer settings were only compared at the station, before City Vest and the dome: no difference.
+
 ### Navitas
 
 `src/navitas-plan.js` holds the outlines and heights (used by build-data too, which cuts the house into parts), `src/navitas.js` the look. Two arms stand on columns; one can walk below the northern one. Measured: outlines, yards, roof glass, solar cells, ball courts. Judged from photos: heights, how far the ground floor reaches under the arms, which stretches are concrete or glass. After changing a height, run `npm run data`.
@@ -266,6 +280,10 @@ Built 27 December 2026, so that the map can grow and phones can carry it. Distan
 - The start still reads all 36 tiles of the inner town, because hand-made places, traffic and props want all of it. The outer town does not (`src/wards.js`). Phones still get unpacked textures.
 - Development scripts call `settle(x, y)` in `scripts/settle.js`, which goes there and waits until all is in. `zfight`, `tour-check`, `look` and `compare` do it themselves and are all asynchronous now.
 - Measured on 27 December 2026, old and new in turn. Graphics memory after the start, 1400 × 800: 1551 MB, then 1085; phone settings 841, then 401. (Earlier figures left out the daylight map, 150 MB, which `gpu-mem.js` did not count.) Buffers held in ordinary memory: 1153 MB, then about 320; phone 1002, then 218. Time per picture in the street the same, from the air 60 against 72 ms on a busy computer. Flying across the town at 50 m/s: median 16.5 against 22 ms, slowest hundredth 33 to 36 against 45. Start 3.8 against 4.4 s. None of it tried on a real phone.
+
+## The figures on the start screen
+
+`scripts/figures.mjs` counts buildings (20 m² or more), area, landmarks, rooms and megabytes in the finished town and writes `src/figures.json`; `vite.config.js` puts them into `index.html`, so they show before anything is fetched. `npm run data` and `npm run outer` run it, and `npm test` fails when they no longer hold. A landmark built by hand in the inner town needs its name in `BY_HAND` there. The code counts as 3 MB in the total (2.9 measured).
 
 ## When loading fails
 
@@ -404,6 +422,7 @@ Corrected from the photos on Aarhus Ø so far: car parks and the ferry terminal 
 - The steering is limited to what the tyres hold, and helps to catch a slide. In a corner they hold about twice what real ones do (`corner`), because the user found a real car's turning too slow (27 December 2026). It fades as the brakes go on.
 - On level ground the car never rolls over, as in reality. It takes a kerb hit sideways (tips from about 7.5 m/s, below that it hops) or a very hard blow from the side. Then it is a body rolling from corner to corner (`tumble`), slides to rest, and is put on its wheels after about 2 s.
 - In node, full brakes from 50 km/h: 14 m on dry asphalt, 19 m on wet; braking and steering at once turns the car 52° and 39° in the first second. The numbers are those of an ordinary estate car, not of one model.
+- Reversing pulls three times as hard as a real car, because the user found it too slow (`reverse`): the tyres carry the first part, `boost` is added past them. It levels off near 8 m/s.
 - Skid marks: one draw, 700 strips, oldest first out.
 
 ### Taking another car
@@ -427,6 +446,7 @@ Built 27 December 2026.
 
 - A parked car hit at 1.1 m/s or more, by the player or by a car that was shoved into it, blinks on both sides and sounds one of three alarms for 17 to 24 s. The four nearest are heard; beyond 200 m they stop. Value 3 for a car's blinkers (`src/cars.js`) means both sides.
 - A shop window cracks from 2.2 m/s straight at it and breaks from 4.5. `paneAt` finds the pane; a long front counts as bays of about 4.5 m. At most 12 are broken at once, the oldest is mended first, and all are whole again 230 m away. The shader (`SMASHED`, used in `src/rooms.js`) draws cracks and what stays in the frame; the rest falls as loose pieces, 1300 at most, 420 on phones. Only shops have such panes, not ordinary windows or the landmarks'.
+- Shelters at bus stops and tram stops break by the same limits (28 December 2026): `shelter` in `src/shatter.js`, their panes from `hutPanes` and `PANES`, the look from `clearGlass`. A bus shelter that is knocked over loses all its glass. The shelters down on the railway platforms do not break.
 - All limits and times are judged or by rule. The car does not drive in through a broken window.
 - On 27 December 2026, 1400 × 800: with and without the glass code in turn, no difference at the station or Sankt Clemens Bro. Everything since the commit before (larger map, landmarks, hedges, damage) together: 22 to 22.3 ms, then 23.1 to 23.9 at the station; phone settings 13.4, then 14.4.
 

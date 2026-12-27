@@ -15,6 +15,7 @@ export const MARKS = [
   { id: 'bro', name: 'Den Uendelige Bro', at: [695, -3471], r: 45, far: 800, own: [] },
   { id: 'dyrehaven', name: 'Marselisborg Dyrehave', at: [570, -3870], r: 220, far: 450, own: [884155722, 1118032262] },
   { id: 'gellerup', name: 'Gellerupparken', at: [-4330, 260], r: 330, far: 900, own: [92200114, 92199824, 92199983, 92200057, 92199984, 92199829, 92199856, 92200035, 92200019] },
+  { id: 'cityvest', name: 'City Vest', at: [-4494, -172], r: 115, far: 800, own: [142188282] },
   { id: 'bazar', name: 'Bazar Vest', at: [-4584, 840], r: 90, far: 600, own: [10062258] },
   { id: 'brabrand', name: 'Brabrand Sø', at: [-4560, -1180], r: 300, far: 450, own: [] },
   { id: 'rowing', name: 'Aarhus Rostadion', at: [-6205, -655], r: 115, far: 700, own: [307125261, 316093626] },
@@ -40,7 +41,7 @@ export const BARE = [[[-764.5, -1262], [-538, -1228], [-538, -1252], [-761, -128
 // A house with a street through it: the pieces that stand on the ground. The rest is drawn by the landmark
 export const SPLIT = { 1117094876: [[[-2371.1, 3746.4], [-2369.3, 3747.1], [-2370, 3748.9], [-2371.8, 3748.2]]], 1099094144: [[[-2398.8, 3851.5], [-2396.9, 3852.2], [-2397.7, 3854], [-2399.5, 3853.3]]], 1256857920: [[[-1314.9, 1831.2], [-1314, 1835.6], [-1312.3, 1843.9], [-1296.7, 1840.3], [-1298.4, 1832.4], [-1299.4, 1827.3]], [[-1300.5, 1822.3], [-1301.4, 1818.2], [-1285, 1814.9], [-1270.2, 1811.9], [-1263.7, 1810.4], [-1259.4, 1809.3], [-1249.5, 1806.8], [-1255.5, 1780.5], [-1265.3, 1783.2], [-1290.7, 1789.3], [-1290, 1792.5], [-1296.5, 1794.1], [-1321.6, 1800.2], [-1318.5, 1814.6], [-1316.1, 1826.2]]], 92200114: [[[-4197.7, 173.2], [-4185.4, 175.1], [-4189.4, 200.6], [-4201.6, 198.4]], [[-4215.2, 284.3], [-4202.9, 286.2], [-4192.5, 220.3], [-4204.8, 218.3]]] };
 // What the pictures show of the houses round a landmark and the map does not say: a box, a kind of house, its tags
-export const TAGS = [[[-2580, 3480, -1870, 4260], /hospital/, { 'building:colour': '#9a6048', 'building:levels': '3' }], [[-4556, -56, -4499, 17], /yes/, { 'building:colour': '#8a5a48', 'building:levels': '2', 'roof:shape': 'flat' }] /* the parish wings by Gellerup Kirke */];
+export const TAGS = [[[-2580, 3480, -1870, 4260], /hospital/, { 'building:colour': '#9a6048', 'building:levels': '3' }], [[-4556, -56, -4499, 17], /yes/, { 'building:colour': '#8a5a48', 'building:levels': '2', 'roof:shape': 'flat' }] /* the parish wings by Gellerup Kirke */, [[-4550, -278, -4430, -70], /yes/, { 'building:colour': '#d6d5ce', height: '10.2', 'roof:shape': 'flat' }] /* City Vest: the plain one seen from afar */, [[-4500, -305, -4455, -278], /yes/, { 'building:colour': '#c9cbc9', height: '3.6', 'roof:shape': 'flat' }] /* its petrol station */];
 // Water's edge that is a quay or stones, though grass or sand lies behind it
 export const HARD = [[400, -2060, 740, -1840]];
 export const OWN = new Set(MARKS.flatMap(m => m.own));

@@ -34,7 +34,7 @@ export function posts({ scene, falling, hits, lamps, signals }) {
       if (!K.stiff) { const r = K.wood ? K.tall / 70 : .085; p.stump = new THREE.Mesh(new THREE.CylinderGeometry(r * .94, r, .16, 9), K.wood ? WOOD : STEEL); p.stump.position.set(p.x, foot(p) + .07, -p.y); p.stump.rotation.set(.05, p.x, .06); p.stump.castShadow = p.stump.receiveShadow = true; scene.add(p.stump); }
       if (!falling.able()) { p.flatT = 0; p.dir = [dx, dy]; p.start = Math.atan(Math.hypot(p.bx, p.by) / LOW) * (K.wood ? .55 : 1); return; } // without the physics it simply falls over
       clear(p); const [speed, turn] = K.stiff ? [V * .55, 0] : flung(V, K.tall), l = Math.hypot(p.bx, p.by), lean = K.stiff ? 0 : Math.atan(l / LOW) * (K.wood ? .4 : .7), ax = l ? [-p.by / l, 0, -p.bx / l] : [0, 0, 1];
-      p.draw ||= p.make().map(([g, m, t]) => [g, m, t ? 1 : 0]); p.shape ||= piece(K.shape, () => p.draw);
+      p.draw ||= p.make().filter(e => !e[3]).map(([g, m, t]) => [g, m, t ? 1 : 0]); p.shape ||= piece(K.shape, () => p.draw);
       const t = p.item ||= { x: p.x, y: p.y, a: p.a, z: foot(p) + .1, pieces: [p.shape], refs: [], scale: p.size, tint: p.make().find(e => e[2])?.[2], done: () => mend(p) }; t.tilt = [...ax.map(k => k * Math.sin(lean / 2)), Math.cos(lean / 2)]; t.v = [dx * speed, -dy * speed]; /* the foot goes ahead, so it falls back over the car */ t.off = [p.bx, p.by]; t.spin = [dy * turn, K.stiff ? (Math.random() - .5) * 2 : 0, dx * turn]; falling.snap(t); },
     // the tile it stands in goes away
     forget(blocks) { for (const b of blocks) { const p = b[5]; if (p && live.has(p)) p.item?.loose ? falling.tidy(p.item) : mend(p); } },

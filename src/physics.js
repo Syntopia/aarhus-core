@@ -47,7 +47,13 @@ export function physics({ scene, world, city, grid, S, phone, alive, stops }) {
 
   // ---------- what the worker answers ----------
   const answer = ({ data }) => { if (data.ready) { out.on = true; return; } if (data.error) return fault(data.error); busy = false; Object.assign(out.stats, { took: data.took, bodies: data.bodies, squares: data.patches }); const l = data.out; for (const [id, b] of data.limbs) if (pieces[id] && known.has(pieces[id].of)) pieces[id].limbs = b; if (data.push) { out.push = data.push; out.hard = data.hard; }
-    for (const [id, x, y, z, v] of data.blows || []) { const o = pieces[id], t = o && !o.off && known.has(o.of) && (o.of.agent || o.of); if (t?.harm) { const p = t.harm(), h = facing(o.q); out.blows.push([t, o.p[0] + Math.cos(h) * x + Math.sin(h) * z, -o.p[2] + Math.sin(h) * x - Math.cos(h) * z, v]); /* main.js: alarms and shop windows */ beat(p, x, z, v, { time: performance.now() / 1000, r: .6, top: y > p.t.H * .85, y: Math.max(.4, Math.min(.9, y)) }); if (t.type) t.dark = p.lamps; } }
+    for (const [id, x, y, z, v] of data.blows || []) {
+      const o = pieces[id], t = o && !o.off && known.has(o.of) && (o.of.agent || o.of); if (!t?.harm) continue;
+      const p = t.harm(), h = facing(o.q);
+      const broke = beat(p, x, z, v, { time: performance.now() / 1000, r: .6, top: y > p.t.H * .85, y: Math.max(.4, Math.min(.9, y)) });
+      out.blows.push([t, o.p[0] + Math.cos(h) * x + Math.sin(h) * z, -o.p[2] + Math.sin(h) * x - Math.cos(h) * z, v, broke.has('glass')]);
+      if (t.type) t.dark = p.lamps;
+    }
     if (data.contacts) for (const [id, impulse] of data.contacts) {
       const o = pieces[id];
       if (!o || o.off || !known.has(o.of)) continue;

@@ -30,6 +30,9 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/railway.js` | Tracks, platforms, stairs, bridges and trains at Aarhus H, and the raised tracks over Spanien |
 | `src/station.js` | Aarhus H: front with clock (real time) and neon wings, round corner, hall across the tracks, train hall |
 | `src/bruun.js` | Bruuns Galleri, EY-Huset and the steel rings |
+| `src/sydhavn-plan.js` | The southern harbour quarter: which houses are drawn by hand, and where one can walk on Kulbroen |
+| `src/mindet.js`, `src/sydhavn.js` | Mindet 6; TRÆ with its red bridge, Kulbroen, Kultårnet and the houses beside them |
+| `src/citytower.js`, `src/dlg.js`, `src/domen.js` | Aarhus City Tower with Comwell; De Fem Søstre; the timber dome on Pier 2 |
 | `src/docks.js` | The harbour in the south: crane, tanks, silos, chimneys, containers |
 | `src/shapes.js` | Shapes the four above share: flat faces, columns, beams, pitched roofs |
 | `src/tour.js` | The flythrough: route, camera, chapters and changing sky |
@@ -40,11 +43,11 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/crash.js`, `src/posts.js` | What a blow does to the car; lamps, traffic lights and trees that bend and break |
 | `src/marks.js` | Landmarks of the outer town: fetched, built and dropped as one comes and goes |
 | `src/marks/plan.js`, `src/marks/kit.js` | Where they stand and which houses of the map they replace (shared with the map builder); the tools they are built with |
-| `src/marks/*.js` | One landmark each: Marselisborg Slot, Mindeparken, the marina, the Infinite Bridge, the deer park, Gellerupparken, Bazar Vest, Storcenter Nord, INCUBA Next, the rowing stadium, Gellerup Kirke, Gellerupbadet, the hospital and so on; `deer.js` and `shore.js` are shared |
+| `src/marks/*.js` | One landmark each: Marselisborg Slot, Mindeparken, the marina, the Infinite Bridge, the deer park, Gellerupparken, Bazar Vest, Storcenter Nord, City Vest, INCUBA Next, the rowing stadium, Gellerup Kirke, Gellerupbadet, the hospital and so on; `deer.js` and `shore.js` are shared |
 | `src/edge.js` | The belt of trees and the barriers that hide the edge of the map |
 | `src/dents.js` | Damage to cars: dents, scraped paint, dead lamps, cracked glass |
 | `src/alarm.js` | The alarm of a parked car that is hit |
-| `src/shatter.js` | Shop windows that crack and break, and the falling glass |
+| `src/shatter.js` | Shop windows and the glass of bus and tram shelters that crack and break, and the falling pieces |
 | `src/tyres.js` | How the player's car holds the road: grip, locked wheels, slides, rolling over |
 | `src/rides.js` | The types one can drive: weight, engine, grip, size and camera of each |
 | `src/skids.js` | The black marks of the player's sliding tyres |
@@ -101,6 +104,7 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/panel.js` | Graphics panel. **G** opens it; settings are remembered in the browser |
 | `src/crew.js`, `src/build.js` | Loading: workers that build surfaces, ground, houses, cars and people at the same time, the houses nearest the start first |
 | `src/tiles.js`, `scripts/tiles.mjs` | The town in tiles of 512 m: cutting it up, and opening it in the game |
+| `scripts/figures.mjs`, `src/figures.json` | Counts the figures on the start screen; the result, which `vite.config.js` writes into the page |
 | `scripts/outer.mjs`, `scripts/ward.mjs`, `scripts/raise.mjs`, `scripts/shapes.mjs` | The outer town: which tiles changed, one tile from raw map to finished data, streets that pass above others, and the geometry both builders share |
 | `scripts/fetch-terrain.mjs` | The lie of the land out there, from Mapterhorn |
 | `src/wards.js`, `src/ward-lay.js` | The outer town's tiles as they come and go: the page's side, and the worker's |
@@ -114,7 +118,7 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/sound.js` | Web Audio mix for the engine, tyres, brakes, weather, footsteps, cafés, passing traffic, tram and bells. Starts at the first key or click. **M** turns it off |
 | `src/samples.js` | Makes short audio loops in memory, including separate sounds for rain on paving and the car roof |
 | `src/ambience.js` | Uses the banks of the river and harbour, trees, moving gulls and cyclists to place sounds. Checks the buildings in twelve directions for reflections. Bird calls vary with weather and time of day |
-| `public/sound/` | Eight short mono clips generated with OpenAI Sound (159 KB total). Footsteps load on foot and the rest load on approach. Nearby drivers react to collisions using three cuts in horn.mp3 (see `presses` in `src/sound.js`). The 19 cuts in steps.mp3 are each 0.26 seconds long. The café, water and freewheel loops include 0.2 seconds of matching sound at each end. Bird call offsets and lengths are in `src/ambience.js` |
+| `public/sound/` | Ten short mono clips generated with OpenAI Sound (182 KB total). Footsteps load on foot. Glass loads when the car moves, and the length of the sound depends on what broke. The first parked car alarm loads alarm.mp3, with one cut per hazard flash (see `PACE` in `src/alarm.js`). Nearby drivers react to collisions using three cuts in horn.mp3 (see `presses` in `src/sound.js`). The 19 cuts in steps.mp3 are each 0.26 seconds long. The café, water and freewheel loops include 0.2 seconds of matching sound at each end. Bird call offsets and lengths are in `src/ambience.js` |
 | `src/trees.js` | Street trees: five kinds, leaves in clumps at real size, light coming through |
 | `src/hedge.js` | Hedges: a core of twigs covered with leaves, in pieces |
 | `src/rooms.js` | Behind the glass: rooms with depth worked out per pixel, goods and people from the picture atlas placed by chance, and glass that mirrors the street |

@@ -42,7 +42,7 @@ import { terraces } from './terraces.js';
 import { foot as onFoot, solids } from './foot.js';
 import { against, blow as struck } from './crash.js';
 import { posts as yielding } from './posts.js';
-import { PEDAL, footing, grip, hold, steering, thrust, trip, tumble } from './tyres.js';
+import { PEDAL, footing, grip, hold, steering, thrust, reverse, trip, tumble } from './tyres.js';
 import { ride } from './rides.js';
 import { skids } from './skids.js';
 import { alarms } from './alarm.js';
@@ -77,6 +77,7 @@ import { cathedral } from './church.js';
 import { aros as museumInside, LEDGES } from './aros-door.js';
 import { HALLS } from './halls.js';
 import { SALLING } from './rooftop-plan.js';
+import { CITY, DLG, DOME, DOMES, HARBOUR, KULBRO, PIER, SOUTH } from './sydhavn-plan.js';
 import { DOKK } from './ledge.js';
 import { ROUGH, paving, sound } from './sound.js';
 import { panel, remembered } from './panel.js';
@@ -102,7 +103,7 @@ async function start() {
   const COUNT = packed.city.tiles, city = unite(packed.city, await Promise.all(packed.tiles.map(t => openText(t.text)))), [GW, GH, CELL] = city.grid, [X0, Y0] = city.frame, cells = await gridOf(packed.tiles, COUNT, city.grid), home = START, NEAR = 330;
   // the ground comes in tiles too, nearest first; the start needs those within NEAR metres
   const soils = Array.from({ length: COUNT[0] * COUNT[1] }, (_, k) => [Math.hypot(Math.max(0, Math.abs(X0 + (k % COUNT[0] + .5) * TILE - home.x) - TILE / 2), Math.max(0, Math.abs(Y0 + ((k / COUNT[0] | 0) + .5) * TILE - home.y) - TILE / 2)), k]).sort((a, b) => a[0] - b[0]), soil = []; let lay = d => soil.push(d); const under = new Set(soils.filter(e => e[0] < NEAR).map(e => e[1])); let paved; const firm = new Promise(ok => { paved = ok; }), earth = team.ground(soils.map(e => e[1]), d => lay(d));
-  if (city.hills) { setHills(city.hills); hillMap(city); } const solid = solids(city); const world = {
+  if (city.hills) { setHills(city.hills); hillMap(city); } const solid = solids(city); solid.add(DLG.tall); solid.add(DOME.tall); const world = {
     block: [],
     // up = on the upper level, which only matters where a street passes over another (levels.js)
     dist(x, y, up) { if (up && both(x, y)) return deckDist(x, y); const u = (x - X0) / CELL - .5, v = (y - Y0) / CELL - .5;return (cells.smooth(u, v) - 128) / 16; },
@@ -120,6 +121,7 @@ async function start() {
   // Aarhus H and what lies around it (src/rail-plan.js). far = beyond this one does not see it from street level
   world.kind = (x, y) => cells.kind(Math.floor((x - X0) / CELL), Math.floor((y - Y0) / CELL));
   const south = [[railway, 520], [station, 560], [bruun, 900], [docks, 1500]].map(([make, far]) => { const g = make(city, mat, night, world); scene.add(g.group); world.block.push(...g.block); g.far = far; return g; }), trains = south[0];
+  for (const b of city.buildings) if (HARBOUR.includes(b.id) || SOUTH.includes(b.id) || CITY.includes(b.id) || PIER.includes(b.id) || DOMES.includes(b.id)) { b.skip = () => true; b.noRoof = true; } // drawn by mindet.js, sydhavn.js, citytower.js, dlg.js and domen.js, which come once the town stands
   if (city.hills.over) for (const m of overpasses(city.hills.over, mat)) scene.add(m); // raised streets of the outer town
   const posts = signposts(city, letters.at, night); world.block.push(...posts.block);
   const tops = roofs(city, mat); scene.add(tops.group); const maps = townMaps({ renderer, city, cells, walls: new Map(city.buildings.map((b, i) => [b, wallColour(b, i)])), K: SPAN.K });
@@ -183,14 +185,30 @@ async function start() {
     lightAll(group); mirrorCars(); return { model: m, paint, tags, group, ride: ride(type, m.t), wheel: [m.wheel, m.wheel.clone().rotateY(Math.PI)], blob: type === 'hatch' ? alive.blobGeo : new THREE.PlaneGeometry(m.t.L * (m.t.bus ? 1.08 : 1.12), m.t.W * 1.4).rotateX(-Math.PI / 2).translate(0, .025, 0), ready: post.warm(group, scene, camera) }; })();
   // damage: dents.js. A blow of so many m/s at a place in the town; the plates go with the metal
   const bendTags = () => { for (const p of tags) { const a = p.userData.at, d = shift(harm, a.x, a.y, a.z), [l, k] = [-.2, .2].map(z => shift(harm, a.x, a.y, z)[0]); p.position.set(a.x + d[0], a.y + d[1], a.z + d[2]); p.visible = Math.abs(l - k) + Math.abs(d[0] - (l + k) / 2) < .012; /* bent: the one drawn on the body shows, which follows the metal */ } }, repair = () => { mend(harm); mine.dark = 0; bendTags(); };
-  const dent = (px, py, v, o) => { const c = Math.cos(me.h), s = Math.sin(me.h), x = px - me.x, y = py - me.y; beat(harm, x * c + y * s, x * s - y * c, v, { time: performance.now() / 1000, ...o }); mine.dark = harm.lamps; bendTags(); };
+  const dent = (px, py, v, o) => {
+    const c = Math.cos(me.h), s = Math.sin(me.h), x = px - me.x, y = py - me.y;
+    const broke = beat(harm, x * c + y * s, x * s - y * c, v, { time: performance.now() / 1000, ...o });
+    if (broke.has('glass')) audio.impact('carGlass', v, px, py);
+    mine.dark = harm.lamps; bendTags();
+  };
   // me and another car: a parked one or one in traffic. Both share the blow, where they touch
-  const crumple = (v, o) => { if (!o?.harm || v < .3) return; alarm.start(o, v); const at = o.own ? o.at || { x: o.x, y: o.y, h: o.a } : o, p = o.harm(), q = meet({ x: me.x, y: me.y, h: me.h, L: model.t.L, W: model.t.W }, { x: at.x, y: at.y, h: at.h, L: p.t.L, W: p.t.W }); if (!q) return; const time = performance.now() / 1000; beat(harm, q[0], q[1], v * .6, { time, r: .62 }); beat(p, q[2], q[3], v * .6, { time, r: .62 }); if (o.type) o.dark = p.lamps; mine.dark = harm.lamps; bendTags(); };
+  const crumple = (v, o) => {
+    if (!o?.harm || v < .3) return;
+    alarm.start(o, v);
+    const at = o.own ? o.at || { x: o.x, y: o.y, h: o.a } : o, p = o.harm();
+    const q = meet({ x: me.x, y: me.y, h: me.h, L: model.t.L, W: model.t.W }, { x: at.x, y: at.y, h: at.h, L: p.t.L, W: p.t.W });
+    if (!q) return;
+    const time = performance.now() / 1000;
+    const ours = beat(harm, q[0], q[1], v * .6, { time, r: .62 }), theirs = beat(p, q[2], q[3], v * .6, { time, r: .62 });
+    if (ours.has('glass') || theirs.has('glass')) audio.impact('carGlass', v, at.x, at.y);
+    if (o.type) o.dark = p.lamps;
+    mine.dark = harm.lamps; bendTags();
+  };
   const mine = { type: 'hatch' }; alive.agents.mine = mine; alive.dress(() => { lightAll(alive.group); mirrorCars(); });
   const wheels = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([f, s]) => { const g = new THREE.Group(), w = new THREE.Mesh(alive.types.hatch.wheel, alive.wheelMat); w.castShadow = true; g.add(w); car.add(g); return { g, w, f, s }; });
   scene.add(car); const blob = new THREE.Mesh(alive.blobGeo, alive.blobMat); blob.position.y = .02; car.add(blob); const marks = skids(scene);
   // what a hard knock sets off: the alarm of a parked car (alarm.js), a shop window in pieces (shatter.js)
-  const alarm = alarms(), windows = shatter({ scene, world, shops: SHOPS, phone: lean.on }), smash = (x, y, v) => { const what = windows.hit(x, y, v); if (what) audio.impact(what === 'break' ? 'pane' : 'crack', v, x, y, {}); }; alive.agents.alarms = alarm.on;
+  const alarm = alarms(), windows = shatter({ scene, world, shops: SHOPS, phone: lean.on }), smash = (x, y, v, p = null /* a bus shelter */, down = false) => { const what = p ? windows.shelter(p, x, y, v, down) : windows.hit(x, y, v) || windows.shelter(null, x, y, v) || (p = v > 2 && world.block.find(b => b[5]?.kind.shape === 'hut' && !b[5].broken && Math.hypot(b[0] - x, b[1] - y) < 1.6)?.[5]) && windows.shelter(p, x, y, v); if (what) audio.impact(what === 'break' ? 'pane' : 'crack', v, x, y); }; alive.agents.alarms = alarm.on;
   const me = { x: 0, y: 0, h: 0, v: 0, side: 0, steer: 0, yaw: 0, acc: 0, z: 0, pitch: 0, roll: 0, spin: 0 };
   const wear = o => { const b = bodyOf(o.type); shell.clear(); shell.add(b.group); model = b.model; axF = model.t.f; axB = model.t.b; paintMat = b.paint; tags = b.tags; me.ride = b.ride; paintMat.color.set(o.colour); const u = paintMat.userData.u; u.mine.value = 0; u.says.value = o.sign || 0; harm = metal(model.t, r => { u.mine.value = r; }); harm.firm = true; if (o.harm) handOver(o.harm, harm); wheels.forEach(({ g, w, f, s }) => { w.geometry = b.wheel[s < 0 ? 1 : 0]; g.position.set(f > 0 ? axF : axB, model.r, s * model.z); }); blob.geometry = b.blob; mine.type = o.type; mine.dark = harm.lamps; me.blue = !!o.call; bendTags(); }; wear({ type: 'hatch', colour: '#8f1214' });
   // Into another car (alive.take in life.js). The one so far stays behind where it stands, with its colour and its dents
@@ -215,7 +233,7 @@ async function start() {
   tool('full').hidden = !document.fullscreenEnabled; addEventListener('fullscreenchange', () => { const on = !!document.fullscreenElement; tool('full').classList.toggle('off', on); tool('full').setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen'); }); const whole = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
   for (const b of document.querySelectorAll('#tools button')) b.onclick = () => { b.blur(); ({ help, sound: hush, full: whole, report: () => report?.open(), time: () => setTime((time + 1) % 4), weather: () => setWeather((wx + 1) % 4) })[b.dataset.do](); };
   const fingers = touch({ canvas: renderer.domElement, walker, mode: () => mode, touring: () => !!tour?.on, wake: () => audio.wake(), changed: () => setMode(mode), blue: () => !!me.ride.blue });
-  const nave = insides({ renderer, scene, post, walker, audio: () => audio, S, arrive, note, folk: () => alive.cast, sky: () => ({ time, look: shownLook, dir }) }, [cathedral, museumInside, ...HALLS], [...LEDGES, SALLING, DOKK]);
+  const nave = insides({ renderer, scene, post, walker, audio: () => audio, S, arrive, note, folk: () => alive.cast, sky: () => ({ time, look: shownLook, dir }) }, [cathedral, museumInside, ...HALLS], [...LEDGES, SALLING, DOKK, KULBRO]);
   const setMode = m => { if (m !== mode) nave.cancel(); const p = walker.p, was = mode; if (m !== 'walk' && (nave.inside || nave.ledge)) { nave.out(); walker.aim(camera, tmpV); } if (m !== was) fingers.free(); if (m !== was) { note('you', { drive: 'Driving', walk: 'Walking', fly: 'Flying' }[m]); if (was === 'drive') { Object.assign(me, { v: 0, side: 0, acc: 0, yaw: 0, gas: 0, steer: 0 }); paintMat.userData.u.brake.value = 0; } if (m === 'walk') was === 'drive' ? walker.stand(...(([u, w]) => [me.x + Math.cos(me.h) * u - Math.sin(me.h) * w, me.y + Math.sin(me.h) * u + Math.cos(me.h) * w])(model.t.bus ? [4.9, -2.2] : [model.t.van ? 1 : 0, me.ride.wide + .87]), me.h, me.up) : walker.stand(p.x, p.y); if (m === 'fly') { const d = camera.getWorldDirection(new THREE.Vector3()); walker.hover(camera.position.x, -camera.position.z, camera.position.y, Math.atan2(-d.z, d.x), Math.asin(d.y), 14); } if (m === 'drive') { if (was === 'fly' || Math.hypot(p.x - me.x, p.y - me.y) > 14) go(p.x, p.y, p.h); snap = true; walker.free(); } mode = m; } fingers.sync(); $('#how').innerHTML = [...(fingers.on ? TOUCH_HELP : HELP)[m], ...m === 'drive' && me.ride.blue ? [[fingers.on ? 'Lamp' : 'Q', 'siren and blue lights']] : []].map(([k, t]) => `<dt>${k}</dt><dd>${t}</dd>`).join(''); $('#speed small').textContent = m === 'fly' ? 'm above ground' : 'km/h'; for (const b of document.querySelectorAll('#modes [data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === m && !tour?.on); $('#modes [data-tour]').setAttribute('aria-pressed', !!tour?.on); if (list?.open) list.tell(); };
   // ---------- the flythrough ----------
   let before = null; tour = flight({ p: walker.p, S, sky: (a, b, k) => showLook(mixLook(lookOf(...a), lookOf(...b), k), false),
@@ -243,7 +261,7 @@ async function start() {
   // a post, a tree or a shelter: it bends as long as the car leans on it, and breaks when it has taken what it can (crash.js, posts.js)
   function yieldTo(p, b, dt) { const q = b.post ||= { get bx() { return p.bx; }, set bx(v) { p.bx = v; }, get by() { return p.by; }, set by(v) { p.by = v; }, get used() { return p.used; }, set used(v) { p.used = v; }, set touched(v) { p.touched = v; }, x: b[0], y: b[1], r: b[2], kind: p.kind }, r = against(me, q, dt); if (!r) return; p.near = true;
     p.lost = (performance.now() - (p.since || 0) > 400 ? 0 : p.lost) + r.hit; p.since = performance.now(); jolt(Math.min(4, r.hit * 3)); me.shaken = Math.min(1, Math.max(me.shaken || 0, p.lost / 12)); audio.impact(p.kind.wood ? 'wood' : 'post', Math.max(r.hit * 4, p.lost), b[0], b[1], p);
-    if (r.broke) { const c = Math.cos(me.h), s = Math.sin(me.h); bent.snap(p, c * me.v - s * me.side, s * me.v + c * me.side); } else bent.press(p, r.hit); if (r.hit > .01) dent(b[0] + p.bx, b[1] + p.by, r.hit * 1.8 /* all of it on one narrow place */, { r: .36 + b[2], y: .55 }); }
+    if (p.kind.shape === 'hut') smash(b[0], b[1], r.broke ? Math.max(6, p.lost) : Math.max(p.lost, r.hit * 4), p, r.broke); if (r.broke) { const c = Math.cos(me.h), s = Math.sin(me.h); bent.snap(p, c * me.v - s * me.side, s * me.v + c * me.side); } else bent.press(p, r.hit); if (r.hit > .01) dent(b[0] + p.bx, b[1] + p.by, r.hit * 1.8 /* all of it on one narrow place */, { r: .36 + b[2], y: .55 }); }
   const apart = (x, y, up) => !!up !== !!me.up && (both(x, y) || both(me.x, me.y)); // one of us is on the bridge, the other below it
   function drive(dt) {
     me.up = level(me.x, me.y, me.up);
@@ -257,7 +275,7 @@ async function start() {
       me.steer += (steering(me, want, mu) - me.steer) * (1 - Math.exp(-dt * (want ? 9 : 11) * me.ride.quick));
       // the pedal takes a moment to go down: a short press slows the car, a long hard one locks the wheels
       const foot = slow ? Math.max(+brake, me.v < 0 ? +gas : 0) : 0; me.pedal = (me.pedal || 0) + (foot - (me.pedal || 0)) * Math.min(1, dt * (foot ? 4.5 : 12)); me.held = me.pedal > .85 ? (me.held || 0) + dt : 0;
-      const pull = slow ? 0 : gas ? gas * thrust(me.v, me.ride) : brake ? -3.6 * brake * Math.max(0, 1 + me.v / 8) : 0, now = grip(me, { pull, brake: PEDAL * me.pedal, hand, keep: footing(me.held), mu, drag: sp * (.03 + sp * .0009) * me.ride.drag + (gas || brake ? .2 : 1.1) }, dt); acc = now.ax; me.locked = moving > 2 && (now.front || now.rear);
+      const back = !slow && !gas && brake ? reverse(me.v, me.ride) : null, pull = slow ? 0 : gas ? gas * thrust(me.v, me.ride) : back ? back.pull * brake : 0, now = grip(me, { pull, boost: back ? back.boost * brake : 0, brake: PEDAL * me.pedal, hand, keep: footing(me.held), mu, drag: sp * (.03 + sp * .0009) * me.ride.drag + (gas || brake ? .2 : 1.1) }, dt); acc = now.ax; me.locked = moving > 2 && (now.front || now.rear);
       // tyre marks
       if (moving > 2.5 && (me.locked || Math.abs(me.side) > 1.6)) { const c = Math.cos(me.h), s = Math.sin(me.h), black = paved < 4 ? Math.min(.42, .14 + moving * .02) * (1 - wet * .55) : 0; wheels.forEach(({ f, s: q }, i) => { const u = f > 0 ? axF : axB, l = -q * me.ride.track, x = me.x + c * u - s * l, y = me.y + s * u + c * l, slips = (f > 0 ? now.front : now.rear) || Math.abs(me.side + me.w * u - (f > 0 ? me.v * Math.tan(me.steer) : 0)) > 1.8; marks(i, x, y, world.height(x, y, me.up), slips ? black : 0); }); me.marked = true; } else if (me.marked) { for (let i = 0; i < 4; i++) marks(i, 0, 0, 0, 0); me.marked = false; }
       // sideways against a kerb: the wheels stop, the car wants on
@@ -332,6 +350,10 @@ async function start() {
   let tombs = null; everyHouse.then(() => arrive(() => { const g = cemetery.build(); weatherizeAll(g.group, mat); lightAll(g.group); g.group.updateMatrixWorld(true); post.warm(g.group, scene, camera).then(() => arrive(() => { scene.add(g.group); keep(g.group); tombs = g; pack(); })); }));
   // Salling's roof terrace: fetched last, built in small steps
   let terrace = null; everyHouse.then(() => import('./rooftop.js')).then(m => { const work = m.build(city, mat, night), next = () => { const { value: g, done } = work.next(); if (!done) return arrive(next); weatherizeAll(g.group, mat); lightAll(g.group); g.group.updateMatrixWorld(true); post.warm(g.group, scene, camera).then(() => arrive(() => { scene.add(g.group); keep(g.group); terrace = g; SALLING.tend = m.guests(); pack(); })); }; arrive(next); });
+  // Mindet and Sydhavnskvarteret. Until each has arrived the plain houses stand there
+  const coming = new Set([HARBOUR, SOUTH, CITY, PIER, DOMES]); plain.wait((x, z) => coming.has(HARBOUR) && Math.hypot(x - 485, z - 553) < 110 || coming.has(PIER) && Math.hypot(x - 630, z - 480) < 130 || coming.has(CITY) && Math.hypot(x - 110, z - 620) < 60 || coming.has(SOUTH) && Math.hypot(x - 245, z - 760) < 170);
+  const raise = (load, ids) => everyHouse.then(load).then(m => { const work = m.build(city, mat, night, { folk: () => alive.cast }), next = () => { const { value: g } = work.next(); if (!g) return arrive(next); weatherizeAll(g.group, mat); lightAll(g.group); g.group.updateMatrixWorld(true); post.warm(g.group, scene, camera).then(() => arrive(() => { scene.add(g.group); keep(g.group); g.far = 700; for (const o of g.group.children) { o.geometry.boundingBox || o.geometry.computeBoundingBox(); if (o.geometry.boundingBox.max.y > 45) o.userData.near = 6000; } /* the towers are seen from all over town */ south.push(g); world.block.push(...g.block); hits.add(g.block); things.lights.push(...g.lamps); coming.delete(ids); if (g.guests) KULBRO.tend = g.guests; pack(); })); }; arrive(next); }).catch(e => console.warn('A quarter could not be built', e));
+  raise(() => import('./mindet.js'), HARBOUR); raise(() => import('./sydhavn.js'), SOUTH); raise(() => import('./citytower.js'), CITY); raise(() => import('./dlg.js'), PIER); raise(() => import('./domen.js'), DOMES);
   // the light of shops and lamps on the ground, block by block (townmaps.js), as soon as the shops near by are known
   const allLight = everyHouse.then(() => { alive.shops(); audio.hearShops(); team.lamps(lampsOf()); maps.lamps((i, j, x0, y1) => team.spill({ i, j, x0, y1, w: 256, h: 256, ...outer?.shine(x0, y1), shops: SHOPS.filter(s => Math.abs(s[0] - x0 - 128) < 190 && Math.abs(s[1] - y1 - 128) < 190) }, d => arrive(() => maps.glow(d.i, d.j, d.d)))); }); Promise.all([allLight, folk]).then(team.rest);
   await stage('Paving the streets', .93); const land = ground(rest, city, mat); scene.add(land.group); alive.seat(land.seats);
@@ -359,8 +381,13 @@ async function start() {
     if (push && p) { const heavy = p === me ? 1 : 2.5; let e = push[0] * heavy, n = -push[1] * heavy; const hit = Math.hypot(e, n), vx = p === me ? Math.cos(me.h) * me.v - Math.sin(me.h) * me.side : p.vx, vy = p === me ? Math.sin(me.h) * me.v + Math.cos(me.h) * me.side : p.vy, v = Math.hypot(vx, vy), most = Math.min(v, (p === me ? 13 : 60) * dt), k = hit > most ? most / hit : 1; e *= k; n *= k;
       if (p === me) { const c = Math.cos(me.h), s = Math.sin(me.h); me.v += e * c + n * s; me.side += n * c - e * s; if (hit > .03) me.thump = Math.max(me.thump, Math.min(1, hit * 2.2)); } else { p.vx += e; p.vy += n; } p.x += e * dt; p.y += n * dt; }
     if (p === me) for (const contact of falling.contacts) { audio.impact(...contact); if (contact[0] === 'car') crumple(contact[1], contact[4]); }
-    falling.contacts.length = 0; for (const [t, x, y, v] of falling.blows) { alarm.start(t, v); smash(x, y, v); } falling.blows.length = 0;
-    falling.tick(dt, p, mode === 'drive' ? 'car' : 'foot', camera); bent.tick(dt, camera, me); alarm.tick(dt, p); windows.tick(dt, p); };
+    falling.contacts.length = 0;
+    for (const [t, x, y, v, cracked] of falling.blows) {
+      alarm.start(t, v); smash(x, y, v);
+      if (cracked) audio.impact('carGlass', v, x, y);
+    }
+    falling.blows.length = 0;
+    falling.tick(dt, p, mode === 'drive' ? 'car' : 'foot', camera); bent.tick(dt, camera, me); alarm.tick(dt, p); windows.tick(dt, p || who()); };
   // in the cathedral the town stands still and is not drawn
   const indoors = (now, began) => { const real = Math.min(.1, (now - last) / 1000); last = now; if (!window.PAUSE) { if (!nave.step(real, on)) { clock.end(); return; } walker.aim(camera, tmpV); hud(real); } else audio.pause(); nave.show(camera); count(now); clock.end(); frame(now, performance.now() - began, renderer.info); drawGraph(); };
   const count = now => { frames++; if (now - mark > 1000) { const text = `${Math.round(frames * 1000 / (now - mark))} fps · ${(renderer.info.render.triangles / 1e6).toFixed(1)}M triangles · ${renderer.info.render.calls} draws`; if (showFps) $('#fps').textContent = text; gfx.stats(text); frames = 0; mark = now; } };

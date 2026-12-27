@@ -41,7 +41,7 @@ const shape = (d, o, mat) => { const g = new THREE.BufferGeometry(); g.setAttrib
 // made: metres beyond which the hand-made houses are plain too. paved: the same for the ground
 export function distant(list, plains, { made, paved }) {
   const group = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92 }), flat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), tiles = new Map(), floor = []; const linear = s => { s.vertexShader = s.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb=pow(vColor.rgb,vec3(2.2));'); }; /* the colours are kept as they look, like those of the real houses */ mat.onBeforeCompile = s => { windows(s); linear(s); s.vertexShader = s.vertexShader.replace('vWall=aWall;', 'vWall=aWall/64.;'); }; mat.customProgramCacheKey = () => 'distant'; flat.onBeforeCompile = linear; flat.customProgramCacheKey = () => 'distant ground';
-  const show = (m, on) => { if (m) m.layers.mask = on ? 1 : 0; }, tail = new THREE.Vector3(); let veil = null;
+  const show = (m, on) => { if (m) m.layers.mask = on ? 1 : 0; }, tail = new THREE.Vector3(); let veil = null, late = null;
   const add = ({ key, o, sets }, of = '') => { const t = { of, marked: MARKS.some(m => Math.hypot(m.at[0] - o[0] - 55, m.at[1] + o[1] + 55) < m.r + 60), x: o[0] + 55, z: o[1] + 55, real: false, m: sets.map(s => s && shape(s, o, mat)) }; for (const m of t.m) if (m) { m.name = 'distant'; group.add(m); } show(t.m[1], false); tiles.set(of + key, t); return t.m.filter(Boolean); }; for (const t of list) add(t);
   /* marked: near a landmark at the edge of the inner town, which is not there until somebody comes near */ if (paved < Infinity) for (const { o, set } of plains) { const m = shape(set, o, flat); m.name = 'distant ground'; group.add(m); floor.push([m, m.geometry.boundingSphere.center.clone().add(m.position), m.geometry.boundingSphere.radius]); }
   return { group, meshes: [...tiles.values()].flatMap(t => t.m.filter(Boolean)),
@@ -49,9 +49,11 @@ export function distant(list, plains, { made, paved }) {
     add, remove(key) { const t = tiles.get(key); if (!t) return; tiles.delete(key); for (const m of t.m) if (m) { group.remove(m); m.geometry.dispose(); } },
     // f(x, z): a landmark of the outer town built by hand (marks.js) stands there, so its plain stand-in is hidden
     veil(f) { veil = f; },
+    // f(x, z): hand-made houses there are still on their way (main.js), so the stand-ins show however near one is
+    wait(f) { late = f; },
     // one shape of the far view (far.js), with windows or as ground
     view: (d, o, ground) => { const m = shape(d, o, ground ? flat : mat); m.name = 'far view'; return m; },
     // the real houses of a tile stand, or are gone again
     real(key, on) { const t = tiles.get(key); if (t) { t.real = on; show(t.m[0], !on); } },
-    tick(p) { for (const t of tiles.values()) if (t.m[1]) show(t.m[1], !veil?.(t.x, t.z) && (t.of || Math.hypot(t.x - p.x, t.z - p.z) > made || t.marked)); for (const [m, c, r] of floor) show(m, tail.copy(c).sub(p).length() + r > paved - 80); } };
+    tick(p) { for (const t of tiles.values()) if (t.m[1]) show(t.m[1], !veil?.(t.x, t.z) && (t.of || Math.hypot(t.x - p.x, t.z - p.z) > made || t.marked || late?.(t.x, t.z))); for (const [m, c, r] of floor) show(m, tail.copy(c).sub(p).length() + r > paved - 80); } };
 }

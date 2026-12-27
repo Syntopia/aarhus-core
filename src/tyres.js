@@ -7,6 +7,8 @@ export const PLAIN = { mass: 1350, front: 1.2, rear: 1.35, high: .56, turn: 1.7,
 const G = 9.81, LOCKED = .8 /* a sliding tyre holds less than a rolling one */, FORE = .66 /* share of the brakes at the front */;
 // what the engine gives (m/s²): grip decides at first, then its power, and at its top speed it is held back
 export const thrust = (v, c = PLAIN) => Math.min(c.pull, c.power / Math.max(1, v)) * Math.max(0, Math.min(1, (c.top + .5 - v) / .5));
+// backwards, three times as quick as a real car, because the user found reversing too slow. The tyres carry the first part; the rest (`boost`) comes on top, or a wet road would swallow it and the steering with it. Levels off near 8 m/s
+export const reverse = (v, c = PLAIN) => { const k = Math.max(0, 1 + v / 8); return { pull: -3.6 * k, boost: -7.2 * k * Math.min(1, c.pull / PLAIN.pull) }; };
 export const PEDAL = 10.5; // brakes at full pressure
 // In a corner the tyres hold this much more than real ones: with a real car's grip the game felt sluggish to steer. It fades as the brakes go on, so hard braking still slides.
 const corner = mu => .85 / mu + .85 /* wet roads tell less in a corner than under the brakes */, more1 = (mu, c) => 1 + (corner(mu) - 1) * c.cling, cling = (mu, brake, hand, keep, c) => hand ? 1 : 1 + (more1(mu, c) - 1) * (1 - Math.min(1, brake / 6) * (1 - keep));
@@ -26,14 +28,14 @@ export function steering(m, want, mu) { const c = m.ride || PLAIN, v = Math.abs(
 const side = (vy, v, most, firm) => -most * Math.sin(1.45 * Math.atan(firm * Math.atan2(vy, Math.max(.6, Math.abs(v))))); // the tyre pushes back against being dragged sideways, up to a peak and then a little less
 // one axle: load on it, what the engine and the brakes want along it, how it moves over the ground. Returns the force along and across the wheel, and whether it is locked
 function axle(load, mu, pull, brake, vx, vy, firm, more, keep = 0) { const most = mu * load, v = Math.hypot(vx, vy); if (keep) brake = Math.min(brake, most * (FEEL + (1 - keep) * 2)); if (brake > most * .98 && v > .8) { const f = most * LOCKED / v; return [-vx * f, -vy * f, 1]; } let x = pull - Math.sign(vx) * Math.min(brake, Math.abs(vx) * 40); x = Math.max(-most * .92, Math.min(most * .92, x)); return [x, side(vy, vx, more * Math.sqrt(Math.max(0, most * most - x * x)), firm), 0]; }
-// m: v along, side to the left, w turning (rad/s), h, steer. q: { pull, brake (m/s²), hand (handbrake), keep (see footing), mu, drag }. Moves v, side, w and h by dt and returns what the wheels do.
+// m: v along, side to the left, w turning (rad/s), h, steer. q: { pull, brake (m/s²), hand (handbrake), keep (see footing), mu, drag, boost (m/s² past the tyres) }. Moves v, side, w and h by dt and returns what the wheels do.
 export function grip(m, q, dt) {
   m.w ||= 0; const car = m.ride || PLAIN, { front: FRONT, rear: REAR, high: HIGH, turn: TURN } = car, L = FRONT + REAR; let slidF = 0, slidR = 0, ax = 0, ay = 0; const n = Math.max(1, Math.ceil(dt / .003)), t = dt / n;
   for (let i = 0; i < n; i++) {
     const v = m.v, sp = Math.hypot(v, m.side), c = Math.cos(m.steer), s = Math.sin(m.steer), shift = Math.max(-.22, Math.min(.22, -(m.ax || 0) * HIGH / (G * L)));
     const keep = q.hand ? 0 : q.keep || 0, more = cling(q.mu, q.brake, q.hand, keep, car), loadF = G * (REAR / L + shift), loadR = G * (FRONT / L - shift), yF = m.side + m.w * FRONT, yR = m.side - m.w * REAR;
     const f = axle(loadF, q.mu, q.pull * .55, q.brake * FORE, c * v + s * yF, c * yF - s * v, 11, more, keep), r = axle(loadR, q.mu * (q.hand || q.brake > 4 && !keep ? 1 : 1.3), q.pull * .45, q.brake * (1 - FORE) + (q.hand ? 9 : 0), v, yR, 19, more, keep /* firmer behind: without braking the car runs wide rather than round */);
-    const fx = f[0] * c - f[1] * s, fy = f[0] * s + f[1] * c; ax = fx + r[0] - q.drag * Math.sign(v) * Math.min(1, Math.abs(v) / (q.drag * t || 1)); ay = fy + r[1];
+    const fx = f[0] * c - f[1] * s, fy = f[0] * s + f[1] * c; ax = fx + r[0] + (q.boost || 0) - q.drag * Math.sign(v) * Math.min(1, Math.abs(v) / (q.drag * t || 1)); ay = fy + r[1];
     // below walking pace tyres simply roll where they point, and forces divided by next to no speed would only shake
     const k = Math.max(0, Math.min(1, ((m.shaken > 0 ? Math.max(sp, Math.abs(m.w) * 1.4) : sp) /* a car spun round by a blow goes on turning */ - 1.2) / 2)), roll = v * Math.tan(m.steer) / L, ease = 1 - Math.exp(-t * 14);
     m.v += (ax + m.w * m.side * k) * t; if (v * m.v < 0 && !q.pull) m.v = 0; m.side += (ay - m.w * v) * t * k; m.w += (fy * FRONT - r[1] * REAR) / TURN * t * k;
