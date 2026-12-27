@@ -45,7 +45,7 @@ export function props(city, night) {
   // trees
   const uTime = { value: 0 }, leafMat = leafMaterial(uTime), bark = barkMaterial(uTime), models = [[0, 1], [1, 2], [2, 3], [0, 4], [3, 5], [4, 6]].map(([k, s]) => treeModel(k, s)), sorts = models.map(() => []), tall = models.flatMap((m, i) => m.big ? [i] : []), low = models.flatMap((m, i) => m.big ? [] : [i]);
   // neighbours along a street are mostly the same kind
-  P.trees.forEach(([x, y, h], i) => { const set = h > 12.5 ? tall : low, at = hash(Math.floor(x / 60), Math.floor(y / 60), 3) * .999, k = set[(at * set.length + (hash(i, 9) < .18 ? 1 : 0) | 0) % set.length], m = models[k]; sorts[k].push([x, y, hash(i) * 6.28, h / m.top, new THREE.Color().setHSL(m.hue - .03 + .05 * hash(i, 2), .34, .80 + .14 * hash(i, 3))]); block.push([x, y, .28]); });
+  P.trees.forEach(([x, y, h], i) => { const set = h > 12.5 ? tall : low, at = hash(Math.floor(x / 60), Math.floor(y / 60), 3) * .999, k = set[(at * set.length + (hash(i, 9) < .18 ? 1 : 0) | 0) % set.length], m = models[k]; sorts[k].push([x, y, hash(i) * 6.28, h / m.top, new THREE.Color().setHSL(m.hue - .03 + .05 * hash(i, 2), .27, .80 + .14 * hash(i, 3))]); block.push([x, y, .28]); });
   models.forEach((m, i) => { put(m.wood, bark, sorts[i].map(l => l.slice(0, 4)), { cell: 80, lite: m.woodLite }); put(m.leaves, leafMat, sorts[i], { cell: 80, lite: m.leavesLite, distant: m.leavesFar }); });
   // lamps on posts and lamps hung on wires between the houses
   const nearA = p => { let b = 1e9, a = 0; for (const r of city.roads) for (let i = 1; i < r.g.length; i++) { const s = r.g[i - 1], q = r.g[i], d = Math.hypot((s[0] + q[0]) / 2 - p[0], (s[1] + q[1]) / 2 - p[1]); if (d < b) { b = d; a = Math.atan2(q[1] - s[1], q[0] - s[0]); } } return a; };

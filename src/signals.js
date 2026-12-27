@@ -5,6 +5,7 @@ import { box, cyl, merge } from './props.js';
 import { KERB } from './ground.js';
 import { lift } from './levels.js';
 import { hash } from './textures.js';
+import { glare } from './glare.js';
 export const YELLOW = 4, CLEAR = 2, READY = 2; // seconds: yellow, everybody red, red and yellow together
 const RED = 1, AMBER = 2, GREEN = 4, near = (p, q, d) => Math.abs(p - q) < d;
 export function signals(city, night, put, solid) {
@@ -22,8 +23,10 @@ export function signals(city, night, put, solid) {
   const lamps = [], lens = (tex, size, l) => { if (!l.length) return; const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(size, size).rotateY(Math.PI / 2), new THREE.MeshBasicMaterial({ map: tex }), l.length), a = new THREE.Matrix4(); l.forEach(([[x, y, h], z], i) => { m.setMatrixAt(i, a.makeRotationY(h).setPosition(x + Math.cos(h) * .126, z + KERB + lift(x, y), -(y + Math.sin(h) * .126))); m.setColorAt(i, new THREE.Color(0, 0, 0)); }); m.frustumCulled = false; group.add(m); lamps.push([m, l]); };
   const COL = { [RED]: [1, .022, .012], [AMBER]: [1, .4, .015], [GREEN]: [.02, .85, .32] };
   lens(disc, .21, cars.flatMap(s => [[s, 3.29, RED], [s, 3, AMBER], [s, 2.71, GREEN]])); lens(stand, .23, men.map(s => [s, 2.55, RED])); lens(go, .23, men.map(s => [s, 2.29, GREEN]));
+  const GLOW = { [RED]: 3.4, [AMBER]: 2.6, [GREEN]: 2.6 }, halo = glare(lamps.reduce((k, [, l]) => k + l.length, 0)); group.add(halo.mesh);
   let shown = ''; const show = () => { const n = night.value, now = list.map(l => l.phase * 8 + l.step * 2 + (walk(l, 1 - l.phase) ? 1 : 0)).join() + (n * 20 | 0); if (now === shown) return; shown = now;
-    for (const [m, l] of lamps) { l.forEach(([s, , which], i) => { const j = list[s[3]], is = m === lamps[0][0] ? light(j, s[4]) : walk(j, s[4]) ? GREEN : RED, k = is & which ? 1.5 + n * .4 : .035 * (1 - n * .8); for (let e = 0; e < 3; e++) m.instanceColor.array[i * 3 + e] = COL[which][e] * k; }); m.instanceColor.needsUpdate = true; } };
+    for (const [m, l] of lamps) { l.forEach(([s, , which], i) => { const j = list[s[3]], is = m === lamps[0][0] ? light(j, s[4]) : walk(j, s[4]) ? GREEN : RED, k = is & which ? GLOW[which] * (1 - n * .25) : .035 * (1 - n * .8); for (let e = 0; e < 3; e++) m.instanceColor.array[i * 3 + e] = COL[which][e] * k; }); m.instanceColor.needsUpdate = true; }
+    let o = 0; for (const [m, l] of lamps) l.forEach(([[x, y, h, j, p], z, which]) => { const big = m === lamps[0][0], q = list[j], is = big ? light(q, p) : walk(q, p) ? GREEN : RED; if (!(is & which)) return; const k = (big ? 1.7 : .7) * (which === RED ? 1.5 : 1), c = COL[which]; halo.set(o++, x + Math.cos(h) * .14, z + KERB + lift(x, y), -(y + Math.sin(h) * .14), big ? .62 : .38, c[0] * k, c[1] * k, c[2] * k, Math.cos(h), -Math.sin(h)); }); halo.show(o); };
 
   return { group, list, light, walk,
     tick(dt) { for (const l of list) { l.t += dt; for (const x of l.x) x.busy -= dt; const other = l.ask !== null && l.ask !== l.phase; l.hold = l.ask === l.phase && l.t < l.long[l.phase] + 20; // a tram that comes gets its green early, or keeps it for a while

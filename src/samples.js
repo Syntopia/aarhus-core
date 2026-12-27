@@ -93,5 +93,29 @@ export function samples(ac) {
       level *= decay;
     }
   });
-  return { white, motor, joints, drops, taps, street };
+
+  // One high-low cycle per service, shared by all vehicles of that type.
+  // The next horn starts as the previous one dies away, even across the seam.
+  const horns = {};
+  function sirenLoop(type) {
+    const police = type === 'poli', beat = police ? .305 : .505;
+    return horns[type] ??= make(16000, 2 * beat, 1, (d, rate) => {
+      const tones = police ? [620, 825] : [414, 553];
+      for (let j = 0; j < 2; j++) {
+        const start = j * d.length / 2;
+        for (let i = 0; i < (beat + .06) * rate; i++) {
+          const t = i / rate, attack = 1 - Math.exp(-t / .009);
+          const env = attack * Math.exp(-Math.max(0, t - beat + .009) / .012);
+          // A slight rise as the horn opens, stronger on the ambulance.
+          const p = tau * tones[j] * (t - (police ? .00022 : .00083) * attack);
+          const body = Math.sin(p) + (police ? .13 : .72) * Math.sin(2 * p - .7);
+          const buzz = Math.sin(3 * p) + .4 * Math.sin(5 * p);
+          const brass = police ? .57 * buzz : .45 * buzz + .34 * Math.sin(4 * p + .5);
+          const edge = .9 + .66 * Math.exp(-t / .05) + .10 * Math.sin(tau * 12 * t);
+          d[(start + i) % d.length] += (j ? .54 : .59) * env * (body + edge * brass);
+        }
+      }
+    });
+  }
+  return { white, motor, joints, drops, taps, street, sirenLoop };
 }

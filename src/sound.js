@@ -53,7 +53,7 @@ export function sound(S, scene) {
   }
 
   function build() {
-    const { white, motor, joints, drops, taps, street } = samples(ac);
+    const { white, motor, joints, drops, taps, street, sirenLoop } = samples(ac);
     const out = ac.createDynamicsCompressor();
     out.threshold.value = -10; out.knee.value = 9; out.ratio.value = 8; out.attack.value = .002; out.release.value = .18;
     // Keep headroom for several nearby impacts in the compressor's attack time.
@@ -138,9 +138,9 @@ export function sound(S, scene) {
     });
     const tramN = filter('bandpass', 340, .6, tramG);
     loop(white, tramN);
-    N = { white, master, outside, glass, echo, eng, pipe, crank, intake, throat, reverse, whine,
+    N = { white, sirenLoop, master, outside, glass, echo, eng, pipe, crank, intake, throat, reverse, whine,
       road, tread, rumble, spray, bumps, stones, skid, rubber, squeal, brake, pads, creak, air, wind, rain, roof, wiper, blade,
-      talkG, talkP, voices, cars, tp, tramG, hum, tramN };
+      talkG, talkP, voices, cars, tp, tramG, hum, tramN, glass };
     N.ambience = ambience(ac, scene, N, { set, gain, filter, panner, loop, clip, strike, burst });
   }
 
@@ -228,12 +228,13 @@ export function sound(S, scene) {
 
   // steps.mp3 holds 260 ms cuts of walking, running, grass, grit and wet soles.
   const previous = [];
+  let room = null; // the echo of the room one is in, when it is not the street's
   function step(surface, wet, speed) {
     if (!N || ac.state !== 'running' || !S.sound) return;
     heel *= -1;
     const bank = clip('steps'), running = speed > 3, soft = surface >= 4;
     const foot = panner(N.master, heel * .09);
-    foot.connect(gain(.34, N.echo));
+    foot.connect(gain(room ? .8 : .34, room || N.echo));
     const level = (.32 + .028 * speed) * (.88 + .24 * Math.random());
     const pitch = .96 + .025 * heel + .12 * (Math.random() - .5);
     if (!bank) {
@@ -292,11 +293,32 @@ export function sound(S, scene) {
     }
   }
 
+  // Keep the sirens separate even when two emergency vehicles pass one another.
+  const sirens = new Map();
+  function siren(car, d, side) {
+    let n = sirens.get(car);
+    if (!n) {
+      const p = panner(N.glass, side(car.x, car.y)), g = gain(0, p);
+      const f = filter('lowpass', 2400, -3, g), horn = loop(N.sirenLoop(car.type), f);
+      p.connect(gain(.58, N.echo));
+      n = { p, g, f, horn, time: ac.currentTime, distance: d };
+      sirens.set(car, n);
+    }
+    const elapsed = ac.currentTime - n.time;
+    const closing = elapsed > 0 ? clamp((n.distance - d) / elapsed, -45, 45) : 0;
+    n.time = ac.currentTime; n.distance = d; n.active = true;
+    // Doppler shifts the whole horn, including the spacing between blasts.
+    set(n.horn.playbackRate, 343 / (343 - closing), .065);
+    set(n.g.gain, .095 * clamp((170 - d) / 40) / (1 + (d / 21) ** 2), .085);
+    set(n.f.frequency, 4100 / (1 + d / 48), .12);
+    set(n.p.pan, side(car.x, car.y), .055);
+  }
   function traffic(me, side, wet, height) {
     // Keep each sound attached to the same vehicle as their distances cross.
     const nearest = [];
     for (const car of agents.cars) if (car.p) {
       const d = Math.hypot(car.x - me.x, car.y - me.y, height);
+      if (car.call && d < 170) siren(car, d, side);
       if (d < 60) nearest.push({ car, d });
     }
     nearest.sort((a, b) => a.d - b.d);
@@ -315,6 +337,12 @@ export function sound(S, scene) {
       set(n.f.frequency, (230 + a.v * 61 + wet * 440) * doppler, .08);
     }
     for (const n of N.cars) if (!n.car) set(n.g.gain, 0, .15);
+    for (const [car, n] of sirens) {
+      if (n.active) { n.active = false; continue; }
+      set(n.g.gain, 0, .055);
+      n.horn.stop(ac.currentTime + .32);
+      sirens.delete(car);
+    }
 
     let best = 90, tram;
     for (const t of rail.trams) for (const p of t.pts) {
@@ -424,6 +452,7 @@ export function sound(S, scene) {
   });
 
   return {
+    room(to) { room = to; }, town(level) { if (N) set(N.outside.gain, level, .2); }, // indoors, see church-sound.js
     hearShops, wake, step, bells() { bellIn = 0; },
     get on() { return ac?.state === 'running'; }, get nodes() { return { ac, ...N }; },
     pause() {

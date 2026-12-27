@@ -1,5 +1,6 @@
 // Cars. Each body is a smooth solid described by a distance function (flanks, bonnet, nose, tail, cabin blended together)
 // and turned into a mesh; windows, lamps, shut lines and plates are drawn on a sheet and projected from four sides.
+import { smaller } from './lean.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FADE } from './fade.js';
@@ -12,11 +13,13 @@ const T = {
   saloon: { L: 4.72, W: 1.85, H: 1.44, belt: .94, cowl: .95, nose: .72, deck: 1.03, f: 1.45, b: -1.43, r: .34, ws: [1.06, .1], rw: [-1.78, -.72], style: 3, ev: 1 },
   suv:    { L: 4.46, W: 1.86, H: 1.64, belt: 1.07, cowl: 1.09, nose: .92, deck: 1.1, f: 1.33, b: -1.35, r: .36, ws: [.98, .16], rw: [-2.06, -1.62], style: 4, spoiler: 1, clad: 1, rails: 1 },
   van:    { L: 4.95, W: 1.95, H: 1.94, belt: 1.12, cowl: 1.16, nose: .95, deck: 1.2, f: 1.55, b: -1.5, r: .34, ws: [1.62, .92], rw: [-2.44, -2.36], style: 5, van: 1, clad: 1 },
+  ambu:   { L: 5.7, W: 2.0, H: 2.5, belt: 1.27, cowl: 1.31, nose: 1.07, deck: 1.36, f: 1.92, b: -1.72, r: .36, ws: [1.98, 1.08], rw: [-2.8, -2.7], style: 5, van: 1, clad: 1, amb: 1 },
+  poli:   { L: 4.5, W: 1.86, H: 1.64, belt: 1.07, cowl: 1.09, nose: .94, deck: 1.1, f: 1.35, b: -1.35, r: .36, ws: [.98, .16], rw: [-2.08, -1.7], style: 4, spoiler: 1, clad: 1, pol: 1 },
   bus:    { L: 12, W: 2.55, H: 3.08, belt: 1.15, f: 3.3, b: -2.75, r: .48, bus: 1 },
 };
 const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, ss = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); };
 const smax = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0); return Math.max(a, b) + h * h / (4 * k); }, smin = (a, b, k) => -smax(-a, -b, k);
-const cabinZ = (t, x, y) => { const u = y - t.belt; return t.W / 2 - .07 - u * (t.van ? .13 : .34) - u * u * (t.van ? .06 : .22) - .07 * clamp((-x - .4) / (t.L / 2)) ** 2 * (t.van ? 0 : 1.6) - .05 * clamp((x - .2) / 1.2) ** 2; };
+const cabinZ = (t, x, y) => { const u = y - t.belt; return t.W / 2 - .07 - u * (t.amb ? .05 : t.van ? .13 : .34) - u * u * (t.amb ? .035 : t.van ? .06 : .22) - .07 * clamp((-x - .4) / (t.L / 2)) ** 2 * (t.van ? 0 : 1.6) - .05 * clamp((x - .2) / 1.2) ** 2; };
 const line = ([x0, x1], y0, y1) => y => x0 + (x1 - x0) * (y - y0) / (y1 - y0);
 
 function solid(t) {
@@ -81,13 +84,15 @@ function extras(t, fine) {
     for (let i = 0; i < p.count; i++) { let a = p.getX(i), b = p.getY(i), c = p.getZ(i); const f = v => Math.sign(v) * Math.abs(v) ** .72; p.setXYZ(i, Math.max(-.035, f(a) * .075) * k, f(b) * .072 * k * (t.van ? 1.3 : 1), f(c) * .108 * k); } e.computeVertexNormals();
     out.push(tag(e.translate(x, y + .015, s * (z + .15)), t.van ? 2 : 1), bar(.05, .03, .14, x, y - .055, s * (z + .05), 2), bar(.006, .1 * k, .17 * k, x - .037 * k, y + .015, s * (z + .15), 3));
     if (t.rails && fine) out.push(tag(new THREE.CapsuleGeometry(.016, 1.55, 3, 8).rotateZ(Math.PI / 2).translate(-.72, t.H - .012, s * (cabinZ(t, -.7, t.H) - .055)), 2)); }
+  if (t.amb) { const pod = (w, h, d, x, y) => { const g = new THREE.CapsuleGeometry(.5, .8, fine ? 5 : 2, fine ? 14 : 7).rotateX(Math.PI / 2).scale(w, h, d / 1.8).translate(x, y, 0); out.push(tag(g, 4)); }; pod(.62, .26, 1.45, .86, t.H - .05); pod(.2, .15, 1.3, -2.58, t.H - .02); }
+  if (t.pol) { const g = new THREE.CapsuleGeometry(.5, .8, fine ? 5 : 2, fine ? 14 : 7).rotateX(Math.PI / 2).scale(.27, .13, 1.12 / 1.8).translate(-.42, t.H + .055, 0); out.push(tag(g, 4), bar(.2, .06, .8, -.42, t.H, 0, 2)); }
   if (!t.bus && !t.van) out.push(tag(new THREE.SphereGeometry(1, 10, 6).scale(.075, .038, .02).translate(t.rw[1] + .3, t.H - .012, 0), 1));
   return out;
 }
 
 // ---------- the sheet ----------
 // Danish plates since 2009: white with a thin red line inside the edge, a blue field with the stars and DK, two letters and five figures. The numbers are made up.
-const NUMBERS = ['BK 27 614', 'CV 41 903', 'DE 60 258', 'EH 19 472', 'CR 83 156', 'DM 35 790', 'AZ 52 318'], PW = .504, PH = .12;
+const NUMBERS = ['BK 27 614', 'CV 41 903', 'DE 60 258', 'EH 19 472', 'CR 83 156', 'DM 35 790', 'AZ 52 318', 'DB 28 604'], PW = .504, PH = .12;
 function plateArt(g, text, X = 0, Y = 0) { // centred, metres, y down
   const box = (x, y, w, h, r, c) => { g.fillStyle = c; g.beginPath(); g.roundRect(X + x, Y + y, w, h, r); g.fill(); }, a = PW / 2, b = PH / 2; box(-a, -b, PW, PH, .012, '#f4f4f1'); box(-a + .0035, -b + .0035, PW - .007, PH - .007, .009, '#d8281f'); box(-a + .0085, -b + .0085, PW - .017, PH - .017, .005, '#f4f4f1');
   box(-a + .0085, -b + .0085, .037, PH - .017, .003, '#1456c4'); const cx = X - a + .027, cy = Y - b + .041; g.fillStyle = '#f7cf2e'; for (let i = 0; i < 12; i++) { const t = i / 6 * Math.PI, x = cx + Math.cos(t) * .0125, y = cy + Math.sin(t) * .0125; g.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? .0011 : .0027, u = k / 5 * Math.PI - Math.PI / 2; g.lineTo(x + Math.cos(u) * r, y + Math.sin(u) * r); } g.fill(); }
@@ -100,7 +105,7 @@ export function plates(model) {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 244; const g = c.getContext('2d'); g.scale(1024 / PW, 244 / PH); plateArt(g, NUMBERS[model.t.style], PW / 2, PH / 2); const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
   const mat = reflect(new THREE.MeshStandardMaterial({ map, roughness: .4 }), .6), body = new THREE.Mesh(model.near, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), ray = new THREE.Raycaster(); return model.t.plates.map((y, i) => { const s = i ? -1 : 1, at = (h, z) => { ray.set(new THREE.Vector3(s * 5, h, z), new THREE.Vector3(-s, 0, 0)); return s * (ray.intersectObject(body)[0]?.point.x ?? 0); }, lo = Math.max(at(y - PH / 2, 0), at(y - PH / 2, .2)), hi = Math.max(at(y + PH / 2, 0), at(y + PH / 2, .2)), m = new THREE.Mesh(new THREE.BoxGeometry(PW, PH, .006), [0, 1, 2, 3, 5].reduce((l, k) => (l[k] = new THREE.MeshStandardMaterial({ color: 0xe8e8e4, roughness: .5 }), l), Object.assign([], { 4: mat }))); m.rotation.order = 'YXZ'; m.rotation.set(-Math.atan2(lo - hi, PH), s * Math.PI / 2, 0); m.position.set(s * ((lo + hi) / 2 + .006), y, 0); return m; });
 }
-const SPAN = t => t.bus ? [12.4, 3.3, 3] : [5.2, 2.1, 2.1], rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
+const SPAN = t => t.bus ? [12.4, 3.3, 3] : t.amb ? [6.1, 2.8, 2.3] : [5.2, 2.1, 2.1], rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
 const dressSheet = (q, srgb) => { if (srgb) q.colorSpace = THREE.SRGBColorSpace; q.anisotropy = 8; return q; };
 function sheet(t, px) {
   const [SX, SY, SZ] = SPAN(t), W = Math.round((SX + SZ) * px), H = Math.round(3 * SY * px), make = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c.getContext('2d'); }, C = make(), M = make();
@@ -113,12 +118,21 @@ function sheet(t, px) {
   const poly = (p, r = 0) => g => { g.beginPath(); const n = p.length; if (!r) { p.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); return; } g.moveTo((p[0][0] + p[n - 1][0]) / 2, (p[0][1] + p[n - 1][1]) / 2); for (let i = 0; i < n; i++) { const q = p[(i + 1) % n]; g.arcTo(p[i][0], p[i][1], (p[i][0] + q[0]) / 2, (p[i][1] + q[1]) / 2, r); } g.closePath(); }, path = p => g => { g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); }, box = (x, y, w, h, r = 0) => g => rr(g, x, y, w, h, r);
   const GLASS = 'rgb(0,255,0)', TRIM = 'rgb(0,40,0)', SHINY = 'rgb(0,200,0)', LAMP = 'rgb(0,255,255)', GAP = '#0a0b0c', gap = p => { stroke(path(p.map(([x, y]) => [x, y - .006])), 'rgba(255,255,255,.35)', .004, 'rgba(255,0,0,0)'); stroke(path(p), GAP, .0085); };
   const clip = (p, fn) => { for (const g of [C, M]) { g.save(); p(g); g.clip(); } fn(); C.restore(); M.restore(); };
-  t.plates = []; const plate = (y, x = 0) => { t.plates.push(y); both(box(x - PW / 2, y - PH / 2, PW, PH, .012), '#f4f4f1', SHINY); C.save(); C.translate(x, y); C.scale(C.getTransform().a < 0 ? -1 : 1, -1); plateArt(C, NUMBERS[t.bus ? 6 : t.style]); C.restore(); };
-  if (t.bus) busArt(); else carArt();
+  t.plates = []; const plate = (y, x = 0) => { t.plates.push(y); both(box(x - PW / 2, y - PH / 2, PW, PH, .012), '#f4f4f1', SHINY); C.save(); C.translate(x, y); C.scale(C.getTransform().a < 0 ? -1 : 1, -1); plateArt(C, NUMBERS[t.bus ? 6 : t.pol ? 7 : t.style]); C.restore(); };
+  function text(s, x, y, sz, col, mask, w) { for (const [g, c] of [[C, col], [M, mask]]) { g.save(); g.translate(x, y); g.scale(g.getTransform().a < 0 ? -1 : 1, -1); g.font = `700 ${sz * 100}px "DIN Alternate","Avenir Next",Arial,sans-serif`; g.scale(.01, .01); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = c; g.fillText(s, 0, 0, w ? w * 100 : undefined); g.restore(); } }
+  // the ambulance: two rows of green checks along the waist and the edge of the roof, the star of life, blue lamps. After a photo from the user; the number is made up
+  const GREEN = '#00804f', checks = (x0, x1, y, s = .17) => { for (let i = 0, x = x0; x < x1 - .01; x += s, i++) both(box(x, y + (i % 2 ? 0 : s * .82), Math.min(s, x1 - x), s * .82), GREEN, SHINY); }, blue = (x, y, w, h) => both(box(x, y, w, h, .012), '#1d5cff', LAMP);
+  const livery = h => { checks(-h, h, .62); checks(-h, .98, t.H - .36, .15); text('AMBULANCE', -.62, 1.16, .30, GREEN, SHINY, 1.62); const X = -.05, Y = 1.72, disc = (r, c) => both(g => { g.beginPath(); g.arc(X, Y, r, 0, 7); }, c, SHINY); disc(.25, '#a3182b'); disc(.175, '#f1f2ee'); for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3, c = Math.cos(a), s = Math.sin(a); both(poly([[-.035, -.15], [.035, -.15], [.035, .15], [-.035, .15]].map(([u, v]) => [X + u * c - v * s, Y + u * s + v * c])), '#1c3f9c', SHINY); } stroke(path([[X, Y - .11], [X, Y + .11]]), '#f1f2ee', .012, SHINY); text('Præhospitalet', -1.55, 1.72, .15, '#15181a', SHINY); text('5510', 1.72, .98, .12, '#15181a', SHINY); };
+  // the police car: white, a band of yellow-green low down, leaning blue blocks, a row of dashes along the doors. After a photo from the user (27 December 2026); the roof lamps are by rule
+  const LIME = '#b9cf12', NAVY = '#17409f', lean = (x0, x1, y0, y1, col, k = .3) => both(poly([[x0, y0], [x1, y0], [x1 - (y1 - y0) * k, y1], [x0 - (y1 - y0) * k, y1]]), col, SHINY);
+  const police = h => { const R = t.r + .125, fa = t.f - R, ba = t.b + R; both(box(ba - .1, .36, fa - ba + .2, .075), LIME, SHINY); lean(-.12, .46, .42, .74, LIME); lean(fa - .12, fa + .16, .435, .74, NAVY); lean(ba - .16, ba + .2, .435, .74, NAVY); both(box(-h, .36, h + t.b - R + .12, .38), LIME, SHINY); both(box(t.f + R - .1, .36, h, .38), LIME, SHINY);
+    text('POLITI', .44, .855, .155, NAVY, SHINY, .56); for (let x = -1.86; x < 1.55; x += .062) if (x < .06 || x > .8) { lean(x, x + .036, .80, .868, NAVY); if (x < .02 || x > .86) stroke(path([[x + .006, .892], [x - .012, .945]]), '#1c2030', .007, SHINY); }
+    lean(.62, .82, .985, 1.055, NAVY); lean(-.52, -.32, .985, 1.055, NAVY); lean(-1.62, -1.44, .985, 1.62, NAVY, .55); };
   function carArt() {
-    const h = t.L / 2, w = t.W / 2, wx = line(t.ws, t.cowl, t.H), rx = line(t.rw, t.deck, t.H), lo = t.belt + .025, hi = t.H - (t.van ? .24 : .115), mid = t.van ? .28 : (t.f + t.b) / 2 + .1, S = t.style, sill = t.clad ? .36 : .27, front0 = t.f - t.r - .13;
+    const h = t.L / 2, w = t.W / 2, wx = line(t.ws, t.cowl, t.H), rx = line(t.rw, t.deck, t.H), lo = t.belt + .025, hi = t.H - (t.amb ? .5 : t.van ? .24 : .115), mid = t.amb ? .74 : t.van ? .28 : (t.f + t.b) / 2 + .1, S = t.style, sill = t.amb ? .5 : t.clad ? .36 : .27, front0 = t.f - t.r - .13;
     const flank = () => {
       both(box(-h, 0, t.L, sill, 0), '#17191b', TRIM); if (t.clad) for (const ax of [t.f, t.b]) both(g => { g.beginPath(); g.arc(ax, t.r, t.r + .125, 0, 7); }, '#17191b', TRIM);
+      if (t.amb) livery(h); if (t.pol) police(h);
       const wf = y => wx(y) - .16, rf = y => rx(y) + (S === 3 ? .2 : S === 2 ? .15 : .2), pane = (a, b) => { const p = [[a(lo), lo], [a(hi), hi], [b(hi), hi], [b(lo), lo]]; return poly(p, .045); };
       const ex = .022, all = t.van ? pane(() => mid + .02, wf) : pane(rf, wf), frame = t.van ? [[mid, lo - ex], [mid, hi + ex], [wf(hi) + ex, hi + ex], [wf(lo) + ex * 2, lo - ex]] : [[rf(lo) - ex * 2, lo - ex], [rf(hi) - ex, hi + ex], [wf(hi) + ex, hi + ex], [wf(lo) + ex * 2, lo - ex]];
       both(poly(frame, .05), '#0d0f10', SHINY); if (S === 2 || S === 3) stroke(path([[rf(lo) - .02, lo - ex], [wf(lo) + .02, lo - ex]]), '#c9cdd0', .012, SHINY);
@@ -126,7 +140,7 @@ function sheet(t, px) {
         for (const x of [mid + .22, mid - .72]) { if (t.van && x < mid) continue; both(poly([[x - .16, lo - .1], [x - .24, lo + .24], [x - .2, lo + .3], [x - .08, lo + .28], [x + .02, lo - .1]], .05), '#1b2024', GLASS); both(box(x - .24, lo + .29, .11, .13, .04), '#1b2024', GLASS); } both(poly([[mid - .5, lo + .02], [mid - .5, hi - .05], [mid + .5, hi - .05], [mid + .62, lo + .02]], .04), 'rgba(120,140,150,.12)', 'rgba(0,255,0,1)'); });
       both(box(mid - .045, lo - ex, .09, hi - lo + 2 * ex), '#101213', SHINY); const q = t.b + .42; if (!t.van) both(poly([[Math.max(rf(lo) + .14, q - .42), lo - ex], [Math.max(rf(hi) + .1, q - .5), hi + ex], [Math.max(rf(hi) + .1, q - .5) + .035, hi + ex], [Math.max(rf(lo) + .14, q - .42) + .035, lo - ex]]), '#101213', SHINY);
       // doors
-      const fx = Math.min(front0, t.ws[0] - .06), bot = sill + .02; gap([[fx - .04, t.belt - .01], [fx, t.belt - .25], [fx, bot + .06], [fx - .05, bot]]); gap([[mid, lo - ex], [mid, bot]]); if (!t.van) { const a = t.b + t.r + .1; gap([[t.b - .02, lo - ex], [t.b + .05, t.r * 2 + .16], [a - .02, t.r + .22], [a, bot]]); gap([[fx - .05, bot], [a, bot]]); } else { gap([[fx - .05, bot], [t.b + .5, bot]]); gap([[t.b + .5, bot], [t.b + .5, t.H - .3]]); stroke(path([[-h + .15, 1.16], [mid - .08, 1.16]]), '#131517', .022, TRIM); }
+      const fx = Math.min(front0, t.ws[0] - .06), bot = sill + .02; gap([[fx - .04, t.belt - .01], [fx, t.belt - .25], [fx, bot + .06], [fx - .05, bot]]); gap([[mid, lo - ex], [mid, bot]]); if (!t.van) { const a = t.b + t.r + .1; gap([[t.b - .02, lo - ex], [t.b + .05, t.r * 2 + .16], [a - .02, t.r + .22], [a, bot]]); gap([[fx - .05, bot], [a, bot]]); } else { gap([[fx - .05, bot], [t.b + .5, bot]]); gap([[t.b + .5, bot], [t.b + .5, t.H - .3]]); stroke(path([[-h + .15, t.amb ? 1.36 : 1.16], [mid - (t.amb ? 2 : .08), t.amb ? 1.36 : 1.16]]), '#131517', .022, TRIM); }
       for (const x of t.van ? [mid + .16, mid - .18] : [mid + .15, t.b + .16]) { both(box(x - .02, t.belt - .147, .22, .05, .025), 'rgba(0,0,0,.45)', 'rgba(255,0,0,0)'); C.fillStyle = 'rgba(0,0,0,.6)'; M.fillStyle = 'rgb(120,0,0)'; for (const g of [C, M]) { rr(g, x - .015, t.belt - .15, .2, .03, .015); g.fill(); } stroke(path([[x, t.belt - .108], [x + .17, t.belt - .108]]), '#dfe3e4', .007, 'rgb(170,120,0)'); }
       if (!t.van) { stroke(g => { g.beginPath(); g.roundRect(-h + .42, t.belt - .27, .15, .15, .035); }, GAP, .007); }
       gap([[h - .62, t.r * 2 + .1], [h - .44, .6], [h - .2, .57]]); gap([[-h + .52, t.r * 2 + .06], [-h + .3, .58], [-h, .56]]);
@@ -136,16 +150,18 @@ function sheet(t, px) {
     function lampSide(x, s) { if (s > 0) { const l = poly([[x, hy - .055], [x, hy + .055], [x - .3, hy + .085], [x - .22, hy - .03]], .02); both(l, '#1b2024', GLASS); stroke(path([[x - .2, hy + .05], [x, hy + .03]]), '#f4f8ff', .016, LAMP); } else if (tall) both(box(x, ty - .16, .2, .36, .03), '#a00f15', LAMP); else both(poly([[x, ty - .07], [x, ty + .07], [x + .34, ty + .05], [x + .24, ty - .05]], .02), '#a00f15', LAMP); }
     right(flank); left(flank);
     front(() => {
-      both(box(-2, 0, 4, .25), '#17191b', TRIM); const cz = y => cabinZ(t, t.ws[0], y), y0 = t.cowl + .005, y1 = t.H - .075, scr = [[-cz(y0) + .035, y0], [-cz(y1) + .075, y1], [cz(y1) - .075, y1], [cz(y0) - .035, y0]], ins = scr.map(([x, y]) => [x * .965, y + (y < 1.2 ? .025 : -.02)]);
+      both(box(-2, 0, 4, t.amb ? .52 : .25), '#17191b', TRIM); if (t.amb) { checks(-1.02, 1.02, .54, .145); checks(-.75, .75, t.H - .29, .13); } const cz = y => cabinZ(t, t.ws[0], y), y0 = t.cowl + .005, y1 = t.H - (t.amb ? .33 : .075), scr = [[-cz(y0) + .035, y0], [-cz(y1) + .075, y1], [cz(y1) - .075, y1], [cz(y0) - .035, y0]], ins = scr.map(([x, y]) => [x * .965, y + (y < 1.2 ? .025 : -.02)]);
       both(poly(scr, .05), '#0a0b0c', SHINY); clip(poly(ins, .05), () => { both(box(-2, 0, 4, 3), '#0b1013', GLASS); for (const x of [-.37, .37]) { both(box(x - .23, 0, .46, y0 + .27, .1), '#1a1f23', GLASS); both(box(x - .12, y0 + .26, .24, .14, .05), '#1a1f23', GLASS); } both(box(-.11, y1 - .1, .22, .06, .02), '#050606', GLASS); both(box(-2, 0, 4, y0 + .05), '#121517', GLASS); }); stroke(path([[-.62, y0 + .035], [-.02, y0 + .055]]), '#08090a', .016, TRIM); stroke(path([[.02, y0 + .04], [.6, y0 + .05]]), '#08090a', .016, TRIM);
       gap([[-w * .8, t.nose + .02], [-w * .5, t.nose - .045], [w * .5, t.nose - .045], [w * .8, t.nose + .02]]);
       if (!t.ev) { both(poly([[-.47, hy - .05], [-.5, hy + .035], [.5, hy + .035], [.47, hy - .05]], .02), '#0c0e0f', SHINY); for (let i = 0; i < 3; i++) stroke(path([[-.46, hy - .035 + i * .026], [.46, hy - .035 + i * .026]]), '#2c3134', .006, SHINY); if (S === 2 || S === 4) stroke(path([[-.5, hy + .035], [.5, hy + .035]]), '#c9cdd0', .012, SHINY); both(g => { g.beginPath(); g.arc(0, hy + (S === 1 ? .005 : 0), .042, 0, 7); }, '#d6dadc', SHINY); } else both(g => { g.beginPath(); g.arc(0, hy + .03, .032, 0, 7); }, '#d6dadc', SHINY);
       both(poly([[-.62, .27], [-.56, .4], [.56, .4], [.62, .27]], .03), '#0c0e0f', TRIM); for (let i = 0; i < 4; i++) stroke(path([[-.55, .29 + i * .028], [.55, .29 + i * .028]]), '#24282a', .007, TRIM);
       for (const s of [-1, 1]) { both(poly([[s * .66, .29], [s * .64, .42], [s * .8, .45], [s * .82, .3]], .03), '#101213', TRIM); const l = poly([[s * .44, hy - .035], [s * .46, hy + .045], [s * (w + .1), hy + .09], [s * (w + .1), hy - .055], [s * .6, hy - .06]], .02); both(l, '#1b2024', GLASS); clip(l, () => { for (const x of [.56, .68]) both(g => { g.beginPath(); g.arc(s * x, hy + .003, .036, 0, 7); }, '#7f8a92', 'rgb(0,255,90)'); stroke(path([[s * .47, hy + .038], [s * .62, hy + .05], [s * w, hy + .07]]), '#f6faff', .016, LAMP); }); }
-      plate(t.ev ? hy - .1 : .47);
+      if (t.amb) for (const s of [-1, 1]) blue(s * .33 - .07, hy - .035, .14, .04);
+      if (t.pol) { for (const s of [-1, 1]) { both(box(s > 0 ? w - .3 : -w - .1, .36, .4, .3), LIME, SHINY); blue(s * .3 - .06, hy - .012, .12, .035); } both(box(-.12, t.nose - .02, .24, .06), NAVY, SHINY); }
+      plate(t.amb ? .4 : t.ev ? hy - .1 : .47);
     });
     rear(() => {
-      both(box(-2, 0, 4, t.clad ? .42 : .34), '#17191b', TRIM); const cz = y => cabinZ(t, t.rw[0], y), y0 = t.deck + (t.van ? .06 : .045), y1 = t.H - (t.spoiler ? .1 : .075) - (t.van ? .1 : 0), win = [[-cz(y0) + .09, y0], [-cz(y1) + .1, y1], [cz(y1) - .1, y1], [cz(y0) - .09, y0]];
+      both(box(-2, 0, 4, t.clad ? .42 : .34), '#17191b', TRIM); if (t.amb) { checks(-1.02, 1.02, .74, .145); checks(-.9, .9, t.H - .36, .15); text('AMBULANCE', 0, 1.2, .2, GREEN, SHINY, 1.2); } if (t.pol) { both(box(-2, .42, 4, .24), LIME, SHINY); text('POLITI', 0, .955, .1, NAVY, SHINY, .4); } const cz = y => cabinZ(t, t.rw[0], y), y0 = t.deck + (t.van ? .06 : .045), y1 = t.H - (t.spoiler ? .1 : .075) - (t.amb ? .42 : t.van ? .1 : 0), win = [[-cz(y0) + .09, y0], [-cz(y1) + .1, y1], [cz(y1) - .1, y1], [cz(y0) - .09, y0]];
       const pane = (p) => { both(poly(p, .06), '#0a0b0c', SHINY); clip(poly(p.map(([x, y]) => [x * .96, y + (y < (y0 + y1) / 2 ? .022 : -.02)]), .05), () => { both(box(-2, 0, 4, 3), '#0b0f12', GLASS); for (const x of [-.4, .4]) both(box(x - .14, y0, .28, .16, .05), '#1a1f23', GLASS); for (let i = 1; i < 8; i++) stroke(path([[-2, y0 + (y1 - y0) * i / 8], [2, y0 + (y1 - y0) * i / 8]]), 'rgba(120,80,50,.28)', .003, 'rgba(0,255,0,0)'); }); };
       if (t.van) { pane([[-w + .22, y0], [-w + .24, y1], [-.07, y1], [-.07, y0]]); pane([[.07, y0], [.07, y1], [w - .24, y1], [w - .22, y0]]); gap([[0, .44], [0, t.H - .1]]); } else { pane(win); if (S !== 3) stroke(path([[.0, y0 + .02], [.33, y0 + .07]]), '#08090a', .015, TRIM); }
       const g0 = .56, gx = tall ? w - .26 : w - .2; gap(S === 3 ? [[-w + .24, t.deck - .01], [-gx, g0 + .1], [-gx + .06, g0], [gx - .06, g0], [gx, g0 + .1], [w - .24, t.deck - .01]] : [[-w + .15, t.deck + .1], [-gx, t.deck - .05], [-gx, g0 + .06], [-gx + .06, g0], [gx - .06, g0], [gx, g0 + .06], [gx, t.deck - .05], [w - .15, t.deck + .1]]);
@@ -155,11 +171,10 @@ function sheet(t, px) {
     });
     top(() => {
       const bx = h - .22; gap([[t.ws[0] + .02, -w * .86], [t.ws[0] + .5, -w * .8], [bx, -w * .62]]); gap([[t.ws[0] + .02, w * .86], [t.ws[0] + .5, w * .8], [bx, w * .62]]); both(poly([[t.ws[0] - .3, -.75], [t.ws[0] + .02, -.7], [t.ws[0] + .07, 0], [t.ws[0] + .02, .7], [t.ws[0] - .3, .75]], .04), '#0e1011', TRIM);
-      if (S === 3 || S === 4) both(box(t.rw[1] + .12, -.48, t.ws[1] - t.rw[1] - .3, .96, .08), '#0a0d0f', GLASS); else if (!t.van) for (const z of [-.5, .5]) stroke(path([[t.rw[1] + .1, z], [t.ws[1] - .05, z]]), 'rgba(0,0,0,.5)', .014, 'rgba(120,0,0,.6)'); if (S === 3) gap([[t.rw[0] - .02, -w * .8], [t.rw[0] - .1, -w * .72], [t.rw[0] - .1, w * .72], [t.rw[0] - .02, w * .8]]); if (t.van) for (let i = 0; i < 6; i++) stroke(path([[-2.2 + i * .5, -.7], [-2.2 + i * .5, .7]]), 'rgba(0,0,0,.25)', .02, 'rgba(255,0,0,0)');
+      if (t.pol) both(poly([[.02, -.9], [-.16, -.9], [-.16, .9], [.02, .9]]), NAVY, SHINY); else if (S === 3 || S === 4) both(box(t.rw[1] + .12, -.48, t.ws[1] - t.rw[1] - .3, .96, .08), '#0a0d0f', GLASS); else if (!t.van) for (const z of [-.5, .5]) stroke(path([[t.rw[1] + .1, z], [t.ws[1] - .05, z]]), 'rgba(0,0,0,.5)', .014, 'rgba(120,0,0,.6)'); if (S === 3) gap([[t.rw[0] - .02, -w * .8], [t.rw[0] - .1, -w * .72], [t.rw[0] - .1, w * .72], [t.rw[0] - .02, w * .8]]); if (t.van) for (let i = 0; i < 6; i++) stroke(path([[-2.2 + i * .5, -.7], [-2.2 + i * .5, .7]]), 'rgba(0,0,0,.25)', .02, 'rgba(255,0,0,0)');
     });
   }
   function busArt() {
-    const text = (s, x, y, sz, col, mask) => { for (const [g, c] of [[C, col], [M, mask]]) { g.save(); g.translate(x, y); g.scale(g.getTransform().a < 0 ? -1 : 1, -1); g.font = `600 ${sz}px "Avenir Next",Arial,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = c; g.fillText(s, 0, 0); g.restore(); } };
     const flank = doors => () => {
       both(box(-6.2, 0, 12.4, .42), '#1b1d1f', TRIM); const y0 = 1.12, y1 = 2.55; both(box(-5.75, y0, 11.55, y1 - y0, .08), '#0b0d0e', SHINY); const D = doors ? [4.25, .15, -4.1] : [];
       for (let x = -5.65; x < 5.6; x += 1.42) { both(box(x, y0 + .05, 1.36, y1 - y0 - .1, .05), '#0b1013', GLASS); for (const s of [.25, .85]) both(box(x + s, y0, .3, .42, .08), '#20262b', GLASS); stroke(path([[x + .02, y1 - .38], [x + 1.34, y1 - .38]]), '#15191b', .02, GLASS); }
@@ -170,6 +185,7 @@ function sheet(t, px) {
     rear(() => { both(box(-1.5, 0, 3, .45), '#1b1d1f', TRIM); both(box(-.95, 1.75, 1.9, .85, .08), '#0b0f12', GLASS); both(box(-.9, .75, 1.8, .7, .04), '#16181a', TRIM); for (let i = 0; i < 9; i++) stroke(path([[-.86, .81 + i * .073], [.86, .81 + i * .073]]), '#2b2f31', .02, TRIM); both(box(-.3, 2.66, .6, .2, .03), '#0a0a08', SHINY); text('4A', 0, 2.755, .18, '#ffb02e', LAMP); for (const s of [-1, 1]) { const x = s > 0 ? 1.03 : -1.17; both(box(x, 1.2, .14, .3, .03), '#d3161c', LAMP); both(box(x, 1.03, .14, .15, .03), '#d97a1e', GLASS); both(box(x, .86, .14, .15, .03), '#e6e3da', GLASS); } plate(.58); });
     top(() => { for (const [x, l] of [[-4.6, 2.2], [-1.3, 2.6], [2.4, 1.6]]) { both(box(x, -.8, l, 1.6, .1), '#b9b7ad', TRIM); for (let i = 0; i < 6; i++) stroke(path([[x + .2 + i * .2, -.6], [x + .2 + i * .2, .6]]), '#8d8b83', .03, TRIM); } });
   }
+  if (t.bus) busArt(); else carArt();
   const tex = (g, srgb) => dressSheet(new THREE.CanvasTexture(g.canvas), srgb);
   return { color: tex(C, 1), mask: tex(M), size: new THREE.Vector4(SX, SY, SZ, 0) };
 }
@@ -217,16 +233,18 @@ ${FADE('vExtra.x')}
     vec3 r = n.x > .3 && vP.x > 5. ? vec3((.9 - vP.z) / 1.8, (vP.y - 2.645) / .25, 0.) : n.x < -.3 && vP.x < -5. ? vec3((vP.z + .3) / .6, (vP.y - 2.665) / .19, 1.) : abs(n.z) > .62 && abs(vP.x - 4.35) < .75 ? vec3(n.z > 0. ? (vP.x - 3.6) / 1.5 : (5.1 - vP.x) / 1.5, (vP.y - 2.685) / .21, 0.) : vec3(-1.);
     vec2 w = r.z > .5 ? vec2(448. + 192. * r.x, 1.) : vec2(448. * r.x, 1.); float on = textureGrad(signs, vec2(w.x / 640., 1. - (vExtra.y - clamp(r.y, .03, .97)) / rows), dFdx(vec2(vP.x + vP.z, 0.)) * .5, dFdy(vec2(0., vP.y)) * 4. / rows).r;
     if (r.x > 0. && r.x < 1. && r.y > 0. && r.y < 1.) { kCol = mix(vec3(.004), vec3(1., .5, .06), vExtra.y > .5 ? on : 0.); kMask = vec3(0., .5, 1.); } }` : ''}
+  ${t.amb || t.pol ? `if (vK > 3.5) { kCol = vec3(.05, .20, .62); kMask = vec3(0., 1., 1.); }` : ''}
   if (!gl_FrontFacing) { kCol = vec3(.006); kMask = vec3(0.); }
   float shade = vK > 1.5 ? 1. : mix(.5, 1., smoothstep(.16, .62, vP.y));
   diffuseColor.rgb = mix(kCol, diffuseColor.rgb, kMask.r) * shade; if (vK < .5) { float g = fract(sin(dot(floor(vP.xy * 38.), vec2(12.9, 78.2))) * 43758.5); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.09, .08, .065), smoothstep(.8, .22, vP.y + .16 * sin(vP.x * 5.) * sin(vP.x * 2.3 + 1.)) * (.42 + .22 * g)); } } // road dirt`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(.75, .05, kMask.g), roughness, kMask.r);')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(vK > 2.5 ? 1. : 0., .0, kMask.r);')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(vK > 2.5 && vK < 3.5 ? 1. : 0., .0, kMask.r);')
       .replace('#include <emissivemap_fragment>', `float front = step(0., vP.x); totalEmissiveRadiance += kCol * kMask.b * (1. - kMask.r) * lit * (front > .5 ? mix(1.1, 5., night) : mix(.12, 1.6, night) + max(brake, vStop) * 5.);
+${t.amb || t.pol ? `if (kMask.b > .5 && kMask.r < .5 && kCol.b > 2.2 * kCol.r) { float beat = vK > 3.5 ? step(.12, abs(vP.z)) * step(fract(abs(vP.z) * 5.), .7) : 1.; totalEmissiveRadiance = kCol * (vK > 3.5 ? .10 : .3) + vec3(.02, .14, 1.) * mix(13., 10., night) * beat * step(.5, vExtra.y) * step(0., (vExtra.y - 1.5) * vP.z); } // blue lamps: left and right in turn while on call` : ''}
 { float side = vP.z * vTurn, there = step(.5, abs(vTurn)) * step(inner + .16, side), rep = step(.62, abs(normalize(vO).z)) * step(abs(vP.x - axles.x + .6), .08) * step(abs(vP.y - .74), .028) * step(vK, .5); float on = there * max(step(.3, kMask.b) * (1. - kMask.r), rep); totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(1., .22, .0) * mix(2.4, 3.2, night), on); diffuseColor.rgb *= 1. - on; } // blinkers: the outer end of the lamps, and a small one behind the front wheel`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat *= max(kMask.r, kMask.g); material.clearcoatRoughness = mix(.02, .03, kMask.r);');
   };
-  m.customProgramCacheKey = () => 'car8' + (t.bus ? 'bus' : ''); return m;
+  m.customProgramCacheKey = () => 'car10' + (t.bus ? 'bus' : t.amb ? 'amb' : t.pol ? 'pol' : ''); return m;
 }
 
 // ---------- wheels ----------
@@ -248,8 +266,8 @@ export function carModel(name, cells, px) {
 }
 // The models take most of a second, so a worker makes them (build.js): shapes as plain arrays and the paint sheets as pictures. carsFrom() puts them together again
 export async function makeCars() {
-  const plain = g => ({ a: Object.fromEntries(Object.entries(g.attributes).map(([k, v]) => [k, [v.array, v.itemSize, v.normalized]])), i: g.index?.array }), pic = t => createImageBitmap(t.image, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), out = {};
-  for (const n of ['small', 'hatch', 'estate', 'saloon', 'suv', 'van', 'bus']) { const { art, near, far, dot, wheels, wheel, ...rest } = carModel(n, n === 'bus' ? [.09, .2, .42] : [n === 'hatch' ? .034 : .042, .1, .21], n === 'hatch' ? 280 : n === 'bus' ? 133 : 200); out[n] = { ...rest, size: art.size.toArray(), color: await pic(art.color), mask: await pic(art.mask), geo: [near, far, dot, ...wheels, wheel].map(plain) }; }
+  const plain = g => ({ a: Object.fromEntries(Object.entries(g.attributes).map(([k, v]) => [k, [v.array, v.itemSize, v.normalized]])), i: g.index?.array }), pic = t => createImageBitmap(t.image, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...smaller(t.image.width, t.image.height) }), out = {};
+  for (const n of ['small', 'hatch', 'estate', 'saloon', 'suv', 'van', 'ambu', 'poli', 'bus']) { const { art, near, far, dot, wheels, wheel, ...rest } = carModel(n, n === 'bus' ? [.09, .2, .42] : n === 'ambu' ? [.055, .13, .26] : [n === 'hatch' ? .034 : .042, .1, .21], n === 'hatch' ? 280 : n === 'bus' ? 133 : n === 'ambu' ? 170 : 200); out[n] = { ...rest, size: art.size.toArray(), color: await pic(art.color), mask: await pic(art.mask), geo: [near, far, dot, ...wheels, wheel].map(plain) }; }
   return out;
 }
 export function carsFrom(all) {

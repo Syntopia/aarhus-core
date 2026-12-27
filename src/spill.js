@@ -1,8 +1,9 @@
 // The light that shops and street lamps spill on the ground at night (red, green, blue) and the shade under the trees (alpha), seen from above.
 // Runs in a worker (build.js); light.js shows it.
 import { glow } from './rooms.js';
-export const FINE = 2; // pixels per metre
+export const fine = () => 1; // pixels per metre: soft light needs no more
 export function drawSpill({ w, h, x0, y1, shops, lamps, nave, trees }) {
+  const FINE = fine();
   // light spilling out of shop windows: many overlapping sheets, each a little wider, give a soft edge
   const canvas = () => { const c = new OffscreenCanvas(w * FINE, h * FINE), g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.setTransform(FINE, 0, 0, FINE, -x0 * FINE, -y1 * FINE); return g; };
   const g = canvas(); g.globalCompositeOperation = 'lighter';

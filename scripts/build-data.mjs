@@ -673,7 +673,7 @@ const hedges = []; for (const e of els) { const t = e.tags || {}; if (e.type !==
 for (const h of hedges) h.length = 3;
 const silo = b => { if (b.c[0] < 380 || b.c[1] > -300) return false; if (/silo|storage_tank/.test(b.t.man_made || '')) return true; const r = b.r[0]; let u = 0; r.forEach((p, i) => { const q = r[(i + 1) % r.length]; u += Math.hypot(q[0] - p[0], q[1] - p[1]); }); return b.c[0] > 700 && r.length >= 10 && 4 * Math.PI * b.a / u / u > .93; }; // round, or said to be one: src/docks.js draws them without windows
 const atStation = b => inside(b.c, RAIL.BLOCK); // the station, the shops on the bridge, Bruuns Galleri with EY-Huset: src/station.js and src/bruun.js
-const handmade = id => { const b = B.find(b => b.id === id); return b && (atStation(b) || silo(b)) || byHand(id); }, byHand = id => [264932820, 264932821, 300962242, 1010069534, 1010069553, 1010069551, 231354289, 589576641, 1117087316].includes(id) || id >= 1010069536 && id <= 1010069552; // built in src/west.js
+const handmade = id => { const b = B.find(b => b.id === id); return b && (atStation(b) || silo(b)) || byHand(id); }, byHand = id => [264932820, 264932821, 300962242, 1010069534, 1010069553, 1010069551, 231354289, 589576641, 1117087316, 8784535701, 8784535702].includes(id) || id >= 1010069536 && id <= 1010069552; // built in src/west.js and src/moentmester.js
 
 // ---------- plates: house numbers and street names on the walls ----------
 // w.plates: [metres along the wall, text, 1 for a street name]. The numbers are the real addresses, most of them; buildings.js finds the door and a free spot.

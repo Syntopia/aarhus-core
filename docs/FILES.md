@@ -13,6 +13,7 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/ground.js`, `src/props.js` | streets, river, trees, bikes, lamps, cafés |
 | `src/river.js` | river terraces and Frederiks Bro at Magasin |
 | `src/landmarks.js`, `src/kit.js`, `src/art.js` | Aarhus Teater, the cathedral's west front, Store Torv's houses; facade toolkit; painted details |
+| `src/domkirke-east.js` | The cathedral east of its tower: roofs, transept, stepped gables, turrets, chapels |
 | `src/quarter.js`, `src/workshop.js` | Volden, Graven, Drudenfuss, the square on Badstuegade, riverside cafés, bunting, shop signs; shared facade tools |
 | `src/busgade.js`, `src/tunnels.js` | Emil Vetts Passage, Telefontorvet and Busgaden: the covered street under the brick house and the lanes under Busgadehuset. The plans in `tunnels.js` also open the houses in the map data |
 | `src/passages.js` | Every other gateway and foot passage through a house, from OpenStreetMap's `tunnel=building_passage`. `scripts/build-data.mjs` picks the ways and opens the houses, `src/buildings.js` cuts the walls, this file builds the inside |
@@ -48,13 +49,40 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/musikhus.js` | Musikhuset: glass foyer with its interior, halls and roofs, banners, and the square with the two pools (`FORUM` and `POOLS` in `src/levels.js`) |
 | `scripts/pack.mjs`, `src/unpack.js` | Packs the map and the people small for the browser (originals stay in `data/`), and opens them again in the game |
 | `src/vorfrue.js` | Vor Frue Kirke, the Catholic church in Ryesgade: tower front, spire, chapels, flying buttresses, nave and choir |
+| `src/inside.js` | The rooms one can walk into: loads an inside when somebody comes near, shows it through the open door and moves the walker in and out; also ramps, roof and ring (ledges) |
+| `src/church.js` | The cathedral as such a room: its door, light by the hour |
+| `src/stuff.js` | Collects walls, boxes and turned shapes into one mesh, for the insides |
+| `src/domkirke-plan.js` | The cathedral's measures and where one can walk inside |
+| `src/domkirke.js` | The inside of the cathedral, worked out in a worker: walls, vaults, organ, pews, pulpit, altar, and how the light spreads |
+| `src/domkirke-art.js` | The altarpiece, paintings, memorials and gilded scrolls, drawn by code |
+| `src/domkirke-room.js` | Makes the inside something to draw: its shader, windows and scene |
+| `src/church-sound.js` | The echo and the quiet organ in the cathedral |
+| `src/aros-plan.js` | Measures of ARoS inside, the tunnel, the Dome, roof and ring, and where one can walk |
+| `src/aros-inside.js` | The inside of ARoS and the Dome, worked out in a worker: hall, spiral stair, galleries, tunnel, and how the light spreads |
+| `src/aros-art.js` | The posters, paintings and signs in ARoS, drawn by code |
+| `src/aros-room.js` | Makes it something to draw: shader, glass, the Dome's opening, visitors |
+| `src/aros-door.js` | ARoS as a room to walk into: doors, light by the hour, the Dome's changing colours, the lift, visitors in the ring |
+| `src/aros-sound.js` | Echo and murmur in the hall, the long tone in the Dome |
+| `src/halls.js` | The other rooms: town hall, theatre, tropical house, Dokk1, Musikhuset, crypt church, Møntmestergården. Their doors, spots, light by the hour; `hall()` makes each a house for `inside.js` |
+| `src/hall-raadhus.js`, `hall-teater.js`, `hall-tropic.js`, `hall-dokk.js`, `hall-foyer.js`, `hall-krypt.js`, `hall-stue.js` | One room each: its shapes, lamps and people, worked out in a worker |
+| `src/hall-shapes.js` | What those rooms are built of: walls with holes, floors, stairs, railings, vaults, leaves, glass; and `bake`, how the light spreads |
+| `src/hall-bits.js`, `src/hall-art.js` | Furniture, lamps and plants; the drawn sheet of signs and pictures |
+| `src/hall-work.js` | The worker: fetches only the room asked for |
+| `src/hall-room.js` | Makes a room something to draw: one shader for all, leaves, glass with the town behind it |
+| `src/hall-sound.js` | Echo, murmur, drops, the bell in Dokk1, piano and clock, all synthesised |
+| `src/glare.js` | The glow round traffic lights and blue lamps |
+| `src/guests.js` | Visitors: the town's people, standing, sitting or strolling in a room or on a roof |
+| `src/ledge.js` | Floors in the open that the map does not know, on a grid; the terrace and steps of Dokk1 |
+| `src/rooftop-plan.js`, `src/rooftop.js` | Salling Rooftop: where one can stand and the lift; timber seats, plaza, stage, terraces, pavilion and the walk over the street |
 | `src/raadhus.js` | Aarhus Rådhus: marble blocks, vaulted south wing, clock tower (shows the real time), fountains and the south square |
 | `src/tram.js` | Letbanen: tracks, wires, platforms, shelters and moving trams |
 | `src/magasin.js` | Magasin: facade, clock (real time), signs, poster, flags |
-| `src/life.js`, `src/people.js`, `src/cars.js` | traffic, cyclists, pedestrians who stop, chat and carry umbrellas, delivery vans |
+| `src/life.js`, `src/people.js`, `src/cars.js` | traffic with ambulances and police, cyclists, pedestrians who stop, chat, phone and carry umbrellas, delivery vans |
 | `src/fade.js` | How people and cars fade in |
 | `src/weather.js` | Weather and wear, all generated: grey sky, rain, wet ground that mirrors the houses, puddles, dirt, curtains, fallen leaves. The clear sky with its clouds is here too. **V** switches overcast, rain, clear, and clear with wet roads |
 | `src/look.js` | The finished picture: ambient occlusion, bloom, tone mapping and grading, drawn on top of the scene in high dynamic range |
+| `src/lean.js` | Half-size textures for phones and the Low preset |
+| `src/squeeze.js` | Packs the large textures to a quarter of the memory on the graphics card itself |
 | `src/taa.js` | Temporal anti-aliasing: blends each picture with the ones before it, following the camera and everything that moves |
 | `src/panel.js` | Graphics panel. **G** opens it; settings are remembered in the browser |
 | `src/crew.js`, `src/build.js` | Loading: workers that build surfaces, ground, houses, cars and people at the same time, the houses nearest the start first |
@@ -66,7 +94,11 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `public/sound/` | Seven short mono clips generated with OpenAI Sound (151 KB total). Footsteps load on foot and the rest load on approach. The 19 cuts in steps.mp3 are each 0.26 seconds long. The café, water and freewheel loops include 0.2 seconds of matching sound at each end. Bird call offsets and lengths are in `src/ambience.js` |
 | `src/trees.js` | Street trees: five kinds, leaves in clumps at real size, light coming through |
 | `src/rooms.js` | Behind the glass: rooms with depth worked out per pixel, goods and people from the picture atlas placed by chance, and glass that mirrors the street |
+| `src/windowfolk.js` | The people behind the glass: draws walking, waiting and sitting figures into spare layers of the atlas after the start |
 | `public/goods/` | The atlas: 8 x 8 pictures of 512 px (`goods.webp`) and their outlines (`goods-mask.webp`, white = solid). Swap a cell to change what shops show; widths in metres are in `SIZES` in `src/rooms.js` |
+| `scripts/extract-poses.mjs` | Reads the Mixamo clips in `data/mixamo` into `public/people/poses.bin` |
+| `scripts/gpu-mem.js` | Development only: adds up the graphics memory the game asks for |
+| `scripts/pose-look.js`, `scripts/drive-look.js` | Development only: the eight people in a row with one pose after another; the car at speed, or any car of the traffic from close by |
 | `scripts/bake-goods.js` | Development only: models the goods in 3D, lights them and renders the atlas. Mannequins and guests are Rocketbox people; `bake([48, 49])` renders just those cells again and keeps the rest |
 | `src/roofs.js` | Skylights, solar panels, vaults, walkways and glazed courts on the large roofs, measured on an aerial photo |
 | `scripts/roofs.json` | Roof type of each house (tile, copper, or a grey tone), read from the aerial photo |
@@ -76,8 +108,12 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `scripts/read-photo.js`, `scripts/crowns.json`, `courts.json`, `shrubs.json` | Development only: reads roof colours, tree crowns, courtyard paving and garden shrubs from the photo; the answers are used by `npm run data` |
 | `scripts/roof-kinds.js` | Development only: first guess at roof kinds from the photo |
 | `src/gamleby.js`, `src/west.js` | Den Gamle By: a table of its houses and how half timber is drawn; and the greenhouses, mill, pavilion, old cars, flags, hedges and walls |
+| `src/moentmester.js` | Møntmestergården from outside |
 | `src/graves.js` | Nordre Kirkegård: hedges, headstones, flowers, cypresses and spruces |
 | `scripts/look.js` | Development only: pictures from chosen places, side by side |
+| `scripts/church-look.js`, `scripts/aros-look.js` | Development only: stand anywhere inside the cathedral or ARoS |
+| `scripts/hall-look.js`, `scripts/hall-walk.js` | Development only: stand anywhere in the rooms of `halls.js`; walk through all their doors and Salling's lift |
+| `scripts/aros-walk.js` | Development only: walks through ARoS by itself to test doors, stairs and floors |
 | `src/uni.js`, `scripts/terrain.mjs` | The university: Aula, grass theatre, Bogtårnet, Søauditorierne, lakes; and the hills under Øgaderne and the park |
 | `src/wind.js` | One shared wind with gusts: trees, flags, awnings, water, rain and loose leaves |
 | `src/spill.js` | The light of shops and lamps on the ground at night, drawn once by a worker |

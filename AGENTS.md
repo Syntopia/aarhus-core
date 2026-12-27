@@ -65,6 +65,7 @@ Surfaces are cut from each other in order: each `take()` in build-data gets what
 - `src/gamleby.js` draws the half-timbered houses in the workers. `HOUSES` is the table: one line per OpenStreetMap id with wall, timber, storeys, jetty, boards, windows, roof. Looks were read by eye from Wikimedia Commons photos, the user's pictures and the aerial photo. A house without a line gets one of `MORE` by rule. The oldest farm houses have roofs of `reed`.
 - `src/west.js` holds the greenhouses, Blækhuset, the kiosk, the post mill, the well, old cars, flags, guild signs, hedges and garden walls. It is built in small steps after the game has started (`build` is a generator run through `arrive`). Houses it replaces are listed in `handmade` in build-data (`gone: 2`: not drawn, but still solid for flying).
 - `city.hedges`: [kind (0 hedge, 1 wall, 2 fence), height, points]. The 3 m "fences" in the map north of the greenhouses are really a hedge garden.
+- `src/moentmester.js` is Møntmestergården by hand (`mint`, called in `src/west.js`), after two photos from the user: 19 bays, red windows, oriel with a lead dome, two dormers. Its two outlines are `gone: 2` (`byHand` in build-data). `MINT` is its door, which the room `stue` uses. Storey heights, back, gables and which bay has the door are judged.
 - `ground` kinds there: `bed`, `gravel`, `walk` (asphalt path), `pebble` (the museum's cobbles). No lamps, signs or bikes of today inside the museum; lanterns on the walls instead.
 - Measured: outlines, ground, the greenhouses' plan. Judged from photos: the greenhouses' heights, colours, timber patterns. By rule or guessed: barrels, which wall a sign hangs on, the well's shape, where the cars stand, most planting.
 - Tiles west of x −640 are hidden beyond 430 m from street level, the hand-made things beyond 620 m.
@@ -119,6 +120,59 @@ Read positions and storey heights from `data/city.json` rather than typing them.
 
 `src/vorfrue.js`. Not to be confused with the old Vor Frue Kirke at Vestergade. Outlines and total height are from OpenStreetMap; the front, its windows, door and spire were judged from one photo the user gave; the roofs' colour, the small dormers and the bays of the aisles from the aerial photo. By rule: the north and south sides below the roofs, the transepts, the choir and the glass. The houses round it are one outline for the whole block in the map, so their roofs cannot be coloured one by one.
 
+### The cathedral's east end, from outside
+
+`src/domkirke-east.js` owns the 17 parts OpenStreetMap has east of the tower, and the nave's roof: one ridge at 30.2 m, the transept with stepped gables, four small cross roofs on either side, round stair turrets, chapels. After three photos from the user. By rule: the number of steps, the blind windows, the northern side.
+
+### Trees
+
+`src/trees.js`: a stem that runs through the crown, branches all the way up, leaves in clumps at their ends. `KINDS` sets each kind's shape as shares of its height. Leaves keep their real size; `leavesLite` and `leavesFar` have fewer, larger ones. Reworked on 27 December 2026 with the same number of triangles (about 1200 for the leaves of a small tree, 2200 for a large one) and the same frame time. Shapes are from general knowledge: the picture in the user's report was from Street View and was not modelled from.
+
+### Inside the cathedral
+
+- The inside is a scene of its own, not part of the town. Nothing of it (about 55 KB gzipped) is fetched before somebody on foot is within 45 m of the west door; then a worker builds it in about a second. After 20 s more than 160 m away it is thrown out again. ARoS works the same way.
+- `src/inside.js` is the doors of every such house: loading, the view through the opening (the inner scene drawn from the player's own eye into a small picture, only near the door), and the change of scene behind a short dark blink. A house is a plain object: `src/church.js` is the cathedral's, `src/aros-door.js` that of ARoS. The list is in main.js. While `nave.inside`, `tick` in main.js runs `indoors` instead: the town stands still and is not drawn. `p.indoors` gives the walker the church's walls (`src/foot.js`). Whoever is moved more than 2.5 m at once, or stops walking, is out.
+- `src/domkirke-plan.js` measures and where one can walk; `src/domkirke.js` the shapes and the light (runs in the worker, so no `document`); `src/domkirke-art.js` altarpiece, paintings, memorials and scrolls on one drawn sheet; `src/domkirke-room.js` the shader and the scene; `src/church-sound.js` echo and organ, all synthesised.
+- Its coordinates: u from the west front towards the altar, w to the north, z up. `toChurch` and `toTown` in church.js convert.
+- Light: two grids of 78 × 15 × 42 points, one for daylight from every window and one for the candles, worked out once. The hour and weather only change their colours (`HOURS` in church.js). The one real lamp is the sun, whose shadow is redrawn only when the sky changes. `outer` and `lid` in domkirke.js are walls only the sun sees: without them light drips through the seams of the vaults.
+- From the plan of 1873, scaled to our outline: piers, aisles, transept, choir, apse. Judged from photos (the parish's press photos and one from the user, reference only): heights, organ, pulpit, font, screen, altarpiece, chandeliers. Simplified or by rule: all figures and paintings, which memorial hangs where, the writing on them, the colours of the great window, the side chapels (left out), the music.
+- To look at it: `scripts/church-look.js` (`await c.into(); c.at(u, w, height, to u, to w, to height)`). Overlapping faces: `z.scan({ scene: dev.nave.inn.scene })`; what is left is white wall on white wall.
+- On 26 December 2026, 1512 × 770: 7 to 8 ms per picture inside, against 20 to 33 in the town in the same sitting; the view in the door 0.3 ms.
+
+### Inside ARoS, the Dome and the rainbow panorama
+
+- The Dome (James Turrell, opened June 2026) has no way in from outside: one gets there only through the tunnel from the lower hall of ARoS. The arch in its mound is a closed door. The user said so on 26 December 2026.
+- `src/aros-plan.js` measures, floors, stairs and doors, shared by the worker, the page and the outside; `src/aros-inside.js` shapes and light (worker); `src/aros-art.js` the pictures on the walls, all our own drawings, never copies of real works; `src/aros-room.js` shader, scene and visitors; `src/aros-door.js` light by the hour, the Dome's colours (`SHOW`), the lift, visitors' places; `src/aros-sound.js`.
+- Coordinates: s along the front from the west, t in from the south front, z up. `toHall` and `toTown` convert. Heights: lower hall −4.7, entrance 4.8, galleries 10.6, 16.3 and 22, roof 29.5, ring 33.35.
+- Two kinds of light in one shader: the museum from two small grids (sky, lamps); everything below ground in the tunnel and the Dome (`gDeep`) from a formula, so that it can change colour every moment. The town outside the glass ends is two pictures of the real one, taken when one comes in or the sky changes (`look`).
+- Roof, ring and the two ramps are "ledges" (`LEDGES`): places in the open town the map does not know, with their own floor and edge. In the ring one stands in the real town, so it costs what flying there costs. `tend` replaces the simple figures in the ring by real visitors while one is up there.
+- The lift is a small panel (`#lift`): click, touch or number keys, caught before they reach the places on the map.
+- Measured: outline, the glass gap, the ring, the round stairhead, the Dome's place. From articles: the Dome's 40 m, its opening of 6 m with a lid (closed when it rains), the ring's 150 m. Judged from photos: the hall, spiral stair, balconies, storey heights, the Dome's seats and colours. By rule or guessed: which gallery holds what, the rooms' plan, the tunnel's exact course, where the openings between the Dome's seats lie (one faces the tunnel), the lower hall, the order and pace of the colours, the stair from the top floor to roof and ring, the visitors.
+- To look at it: `scripts/aros-look.js` (`await a.into(); a.at(s, t, height, to s, to t, to height); a.tone(3)`). To test every door, stair and floor: `scripts/aros-walk.js`.
+- On 26 December 2026, 1512 × 770: 6 to 8 ms per picture inside, 24 in the ring, 26 to 28 in the town beside it. The start of the game grew by 12 KB gzipped for both insides; ARoS itself is 58 KB, fetched near its door.
+
+### The other rooms, Dokk1's terrace and Salling Rooftop
+
+- `src/halls.js` is the table of seven rooms: Rådhuset, Aarhus Teater, the tropical house, Dokk1, Musikhuset, Sankt Nikolaj (the crypt church below Vor Frue Kirke) and Møntmestergården in Den Gamle By. All share one shader, one worker and one kind of light; the cathedral and ARoS are older and have their own.
+- A new room: `src/hall-<id>.js` with `build()` that returns `h.done(…)`, a line in `HOUSES` in `src/hall-work.js`, one in `HALLS`, and three in `src/places.js` (`AREAS`, `LOOK`, `INSIDE`).
+- Coordinates: u in through the door, w to the left, z up from `base`. A wall from a to b is seen from its left. A hole lower than 1.9 m still stops people; give `stop: false` and use `h.stop` where a wall is made of two pieces.
+- Light: `bake` in `src/hall-shapes.js` follows 48 rays from each point of a grid through two bounces, once for the sky and once for the lamps. The hour only changes their colours. `glow` and `bright` in `HALLS` set how strong they are.
+- The town behind the glass is a cube picture of the real one, taken when one comes in or the sky changes. So a window far from that point (`view`) shows it slightly shifted.
+- Measured: outlines, storey heights and doors as in the map. From photos seen online (sources in each file; none is kept): materials, colours, stairs, galleries, lamps. By rule or guessed: furniture, books, pictures (our own drawings), visitors, rooms behind closed doors. Vor Frue Kirke has three churches; only the crypt can be entered. The merchant's rooms in Møntmestergården put a parlour and a grocer's shop from different houses of the museum side by side.
+- Dokk1's door is up on the terrace. `src/ledge.js` makes the terrace and all four fans of steps walkable; the street below stays as it was. Floors there are worked out on a grid the first time one steps up (about 25 ms).
+- Salling Rooftop is in the open town, not a scene: a ledge like the ring of ARoS. The lift stands in Søndergade by Starbucks (its place there is made up) and in the glass pavilion on the roof. A ledge's `gate` is such a lift. Outline and height are from OpenStreetMap, which puts the roof at 20 m. `src/rooftop-plan.js` has all levels (`DECK` 20.62, `HIGH` 24.2, `LOOK` 25.1) and what one can stand on, `src/rooftop.js` the look: seat boxes of timber, a tiled plaza, stage, terraces, lookout stair, pines. The plan was redone on 27 December 2026 after the user's photos; positions are judged. It is fetched last of all and its guests exist only while somebody is near.
+- The narrow walk that juts out over Søndergade is `BRIDGE` in `src/rooftop-plan.js`: 3 m wide, boards with gaps on dark steel, clear frameless sides, and one square pane only at the far end. After two photos from the user; its length (7.4 m) is judged.
+- Dokk1 (`src/hall-dokk.js`, 27 December 2026) is after nine photos from the user: the ramp of four parts climbs towards the harbour with the stair along its side, the hall with Gongen lies above it, information desks below the copper globes. Furniture and shelves are placed by rule.
+- Musikhuset's foyer (`src/hall-foyer.js`) is after five photos from the user: the glass stands upright to the eaves and only the strip above leans in, as outside; closed white balconies on two storeys, PH's lamps in rows. Storey heights, stair, bar and the lamps' exact places are judged. The side arms and the newer lower foyer are left out.
+- `eye` in `src/halls.js` is how much light is let in: the mean light where one stands is brought down to .62, over about half a second, never up. Do not brighten a room by raising `glow` until it clips; the town hall was blown out that way. The panes behind a room's doors are drawn too, so that one does not look out into nothing.
+- In every room the scan for overlapping faces (`z.scan({ scene: dev.nave.inn.scene })`) left only specks on 27 December 2026. Put boxes that stand on a wall 2 to 3 cm into it.
+- The theatre's auditorium (`src/hall-teater.js`) is after four photos from the user (27 December 2026): gold-brown damask, two fronts of cream and gold relief on thin white columns, crystal lamps in each bay, brown leather seats, dark doors, a dark disc with swans in the ceiling, a closed gold curtain. The ornaments are our own, by rule. There is no third ornamented front: above the upper tier are only walls and the control box.
+- `picture()` in `src/stuff.js` turns every picture the right way round, whichever way its wall runs. Only names in the sheet's `pairs` (the cathedral's symmetrical ornaments) may be mirrored. Never put anything with lettering there.
+- The large map has a switch at the top left: Outside, Inside. Inside shows the rooms as markers and as a list. Places with `inside` are there; those in `OPEN` (`src/places.js`) are on both sides. It opens on Inside when one is in a room.
+- To look: `const h = await import('/scripts/hall-look.js'); await h.into('teater'); h.at(u, w, z, to u, to w, to z)`. To test every door: `scripts/hall-walk.js`, on a freshly loaded page.
+- On 26 December 2026, 1400 × 800: 6 to 9 ms per picture in the rooms; Salling's roof adds 0 to 2 ms to the town, measured with and without it in turn. The start grew by about 6 KB gzipped; a room is fetched near its door.
+- `worker: { format: 'es' }` in `vite.config.js` is needed because the worker fetches the room it is asked for.
+
 ### Navitas
 
 `src/navitas-plan.js` holds the outlines and heights (used by build-data too, which cuts the house into parts), `src/navitas.js` the look. Two arms stand on columns; one can walk below the northern one. Measured: outlines, yards, roof glass, solar cells, ball courts. Judged from photos: heights, how far the ground floor reaches under the arms, which stretches are concrete or glass. After changing a height, run `npm run data`.
@@ -139,10 +193,29 @@ Several workers build the town at once, and the page only puts the pieces togeth
 - The hand-made places run on the page first, because they change ordinary houses. `trace()` in `src/buildings.js` is a number that shows whether a house was changed, and only those are sent to the workers. A new kind of change that `trace` does not see would be lost: add it there.
 - The game starts when the houses within `NEAR` metres (main.js) stand. The rest goes through `arrive()`, a few milliseconds per picture. Do not assume that all houses, people or `SHOPS` exist at the start: wait for `everyHouse`, or look them up when needed (`alive.shops()`, `audio.hearShops()`). Until somebody has arrived, `nobody()` in `src/people.js` stands in and nothing is drawn.
 - Every tile of houses must come out the same whatever the order. What depends on other houses is settled beforehand for all of them (`chimneys`).
+- Poses, shop windows and the light from lamps have no copy in ordinary memory. When the browser loses the graphics card and gets it back, `again` in `src/crew.js` has a worker make them once more, and main.js redraws `bakeCity` and the reflections. A new large texture that lets go of its data belongs there too. To test: `WEBGL_lose_context`.
 - Shaders and pictures go to the graphics card while the page waits for the workers. Left to the first picture they stop the game for a second or two. Whatever joins later goes through `post.warm()`.
 - `Edges` in `src/mesh.js` finds shared edges by number. Do not go back to text keys in a `Map`: that doubled the time for the ground.
 - After a change here, check that the town is the same: hash the buffers of all meshes before and after. Traffic, people, birds and loose leaves differ from run to run.
 - Time it with `performance.getEntriesByName('ready')`, and time the first pictures too. A pane in the background gets one picture a second, which looks like a stutter but is not.
+
+## Graphics memory
+
+- `scripts/gpu-mem.js` adds up what the game asks of the graphics card. On 27 December 2026, window 1024 × 768: 2.30 GB on Standard before this work, 1.42 with packed textures, 1.23 with packed shapes as well (textures 0.48, shapes 0.48, screen buffers and shadows 0.26).
+- `src/lean.js`: "Fine textures" (`S.fine`) is off on Low and on phones. Then surfaces, windows and doors, shop goods, people, cars and large signs are made at half size, a quarter of the memory. It is settled once at the start, so a change needs a reload; the panel says so.
+- `src/squeeze.js` packs the large textures ("Compressed", `S.packed`) to a quarter on the graphics card itself, a strip of about 2 million pixels for each picture, after the start (`pack` in main.js). `loose()` finds what is still unpacked, so call `pack()` after adding a group with large pictures. Until a texture is done, the plain one is used.
+- A packed texture must not be written to again. The shop goods are packed only after the people are drawn into them. `uNorm` and `uMask` keep only red and green: work out the third part of a normal, as `src/mesh.js` does.
+- The formats are those of computers (BC7, BC5). Most phones lack them, and there `pack` does nothing; ETC2 or ASTC would need encoders of their own. The older BC1 and BC3 made dark walls green and plaster blotchy.
+- `renderer.resetState()` forgets the depth clear value with a reversed depth buffer: set it again, or nothing is drawn. After a lost graphics card, formats and shaders must be fetched again (`enable`).
+- To compare: `scripts/squeeze-check.js`. On 27 December 2026 at five places: 12.6 to 18.4 ms per picture before, 12.6 to 19.1 after; about 300 pictures of packing, 19.5 ms against 19.1 in the same place, the slowest 31.
+- The light map of the ground at night (`fine` in `src/spill.js`) has one pixel per metre instead of two everywhere.
+- Never halve the packed poses (`tP` in `src/people.js`): they are numbers, not a picture. The lettering sheet is left whole so that house numbers stay readable. The insides of buildings are not halved either.
+- Shaders must not assume a texture's size: ask `textureSize`, as `src/rooms.js` does.
+- Shapes: the `Pen` works with 40 bytes a corner, and `squash` in `src/mesh.js` makes 28 of them when the shape is finished; `UNPACK` there is the way back in the shader. A new value for each corner belongs in both, and in `scripts/zfight.js`, which reads them. The place stays exact, because faces lie half a millimetre apart: do not round it.
+- Texture coordinates are moved by whole repeats (12 m) to fit in 16 bits, so rain streaks and moss, which do not repeat, fall differently than before. A shape with one piece longer than 108 m keeps exact ones (2.5 of 18.4 million corners).
+- A tile made by `tilesOf` has its own corners, so it goes to the graphics card only once it has been seen. Nothing is taken off the card again: the whole town's shapes would be about 0.6 GB instead of 0.83.
+- On 27 December 2026, both versions built and measured in turn, twice, at six places: 9.8 to 27.1 ms per picture before, 9.9 to 28.1 after, no difference beyond what two runs of one version show; loading the same.
+- Emulated phone, without packed textures: shapes 0.43 GB before, 0.30 after. Not tried on a real one. What is left there is mostly textures.
 
 ## Aerial photos
 
@@ -190,7 +263,7 @@ Corrected from the photos on Aarhus Ø so far: car parks and the ferry terminal 
 - One wind for everything: `src/wind.js` sets `wWind` (direction, strength) and `wBlow` in `src/weather.js`. In a shader use `WIND` and `gust(xz)`, in JS `gustAt(x, z)`. Cloth in a `Pen` moves at the corners marked with `pen.loose()`; other meshes use `flutter()`.
 - `src/skyline.js` holds the small things on roofs and the chimney smoke; `onTop()` in `src/buildings.js` decides where they go.
 - `src/repairs.js` places patches, trenches, sunken setts, skid marks and holes. It returns `dent` and `hit`, which the car's springs (`feel` in main.js) and the sound use, so what you see is also what you feel.
-- `src/wet.js` is the spray and the lamps' streaks on wet asphalt. Drops and wipers are in the last pass of `src/look.js` (`post.screen`), only in the windscreen view.
+- `src/wet.js` is the spray and the lamps' streaks on wet asphalt. The spray is fine drops flung from the tyres and a thin haze close to the road, barely seen on purpose: denser clouds behind each wheel looked like exhaust (27 December 2026). Drops and wipers are in the last pass of `src/look.js` (`post.screen`), only in the windscreen view.
 - A car's lights are told by adding 8 to its instance colour: red for braking, green for the left blinker, blue for the right one (`kTold` in `src/cars.js`). Nothing else may set a colour above 4.
 - Blinkers: `turning` in `src/life.js` looks along the planned way (`a.route`) and signals 30 m before a real junction where the car will turn more than about 35°, until it has come round. A curve in one road is no turn. Of about 370 signals in five places, 289 were followed by a turn that way, 22 by one the other way (two turns close together), the rest by a slighter bend. Buses signal as well; the player's car does not.
 - Steering (`bend`, `follow`, `bends` in `src/life.js`): the front axle follows the middle of the street averaged over 8 m to either side (12 for a bus) and moved over to the lane; the rear axle is drawn after it. So nothing slides, and the rear cuts the corner as on a real car. `a.s` is still the place along the piece of street, `a.back` the pieces behind. Never move a car by pulling `a.x` and `a.y` towards a point. Speed in a bend is at most 2.3 m/s² sideways (1.4 for a bus), with braking before it. Anything that jumps along the way, such as the lane's offset (`a.w`), must be changed gradually, or the car twitches.
@@ -207,7 +280,10 @@ Corrected from the photos on Aarhus Ø so far: car parks and the ferry terminal 
 - Steering on 25 December 2026, 60 s at eight places before and after: rear wheels sliding sideways 23 to 53° in the worst tenth of the turning time, then about 1°; fastest turning 180 to 226°/s, then about 45; cars overlapping 41 times, then 12; the time per picture was the same.
 - Lamps: OpenStreetMap often marks a lamp as a point on the street's own line. Such a lamp hangs over the street (`strung` in build-data): on a wire between two houses, or from a mast at the kerb (last value of `props.wires`: 1 first end, 2 second end is a mast). A lamp post must never stand in the roadway.
 - `src/life.js`: `pause` (windows, chats), `kerbside` (waiting for cars), `person` (umbrella or not), `stops` (delivery vans; their places are chosen by rule, not known from the real city). `src/birds.js` has the pigeons and gulls.
-- People behind windows are pictures in the shader of `src/rooms.js`; `passer` is the one who walks through.
+- Nobody may stand like a statue. `idle` in `src/people.js` plays short loops for everyone who stands (`ROLES`: each of the eight bodies has its own idle, talk, phone or music, and seated talk) and blends between them with the attribute `aNext` (frame, weight). Moods: `chat` (one speaks, the other listens; `mate`), `solo` (phone, music), or nothing. Who sits alone moves slowly between five baked poses (`SIT`). `pairUp` finds those who sit or stand facing each other. People under an umbrella keep the `hold` pose. A new crowd needs `aNext` as well (see `src/guests.js`), and must be in `post.out.things`, or the movement is blurred.
+- The loops are Mixamo clips (Adobe), which the user supplied on 27 December 2026. `scripts/extract-poses.mjs` reads the .fbx files in `data/mixamo` (names in `CLIPS`), finds where a loop closes best, and writes only the turns of 19 bones to `public/people/poses.bin` (43 KB). Never commit or ship the .fbx files. "Pacing And Talking On A Phone" is not used, since it never stands still. `bake` puts the turns on the Rocketbox bones relative to a pose with the arms straight out; seated ones keep hips and legs of the Rocketbox clip, so that chairs fit. Raised chins are toned down, and "Sad Idle" belongs to one body and is rare. Each frame costs about 49 KB of graphics memory for each body: 8 bytes a point (place in 16 bits per axis, direction of the surface in the fourth), about 50 MB for all.
+- To judge poses: `scripts/pose-look.js`, all eight in a row.
+- People behind windows are small films in the shader of `src/rooms.js` (`film`; `passer` is the one who walks through). `src/windowfolk.js` draws them from the eight bodies once these have arrived, one layer a picture, so nothing is downloaded: five walk (16 pictures a round), eight wait, talk or phone (10), six sit at a table (12). `FOLK` has the counts. They lie in 21 extra layers of the goods texture and in the eight layers of the old still people, which show until then (`uFolk`). Never slide or bend these pictures to make them move; draw more poses. On 27 December 2026: no difference in frame time that could be measured, 29 MB of graphics memory.
 - Where patches, vans, birds and chimney pots are is made up by rule. Do not present it as real.
 
 ## Buses
@@ -218,6 +294,17 @@ Corrected from the photos on Aarhus Ø so far: car parks and the ferry terminal 
 - `board` in `src/life.js` puts a bus on a line, and it follows it to its end or the edge of the map. `a.leg` is its place along the line; `a.next` is something else, the car one waits for. At the last stop it takes up another line from there (`relay`). Who has to leave fades out (`a.out`). Streets with `b` and no ordinary kind (Busgaden, the bus station) are for buses only (`p.bus`).
 - The signs are lit from one sheet (`busSigns` in `src/cars.js`), one row for each line and destination. Town buses are yellow, regional ones blue.
 - By rule: how often a line runs (`often`), the look of the buses. They do not stop at bus stops.
+
+- `depot` in `src/life.js`: buses parked at the bus station, one in some of its bays (service roads with a number for a name that no line uses). Which bays and colours are by rule.
+
+## Ambulances and police cars
+
+- Type `ambu` in `src/cars.js`, two among the traffic. About six in ten are on call (`a.call`): blue lights, `siren()` in `src/sound.js`, faster, slowly through red lights, further towards the middle of the street.
+- Others in front of or beside one give way (`a.yields`, `aside`): to the right as far as parked cars allow, and slower only if there was room to pull over (`a.over`). Without that last condition the ambulance crawled behind them. On 27 December 2026, 30 s at three places: 5.4 m/s on average against 5.6 for the others, where it had been 2.3 to 4.4 with the first version; one touch.
+- Type `poli` is a police car, two among the traffic, four in ten on call, with the same rules. `police()` in `src/cars.js` draws it after a photo from the user: white, blue slanted blocks, yellow-green below, a row of dashes, POLITI.
+- By rule: how many there are and where they drive. They have no real destination.
+- Lamps that should glare (blue lamps, traffic lights) are not made brighter without end: above about 4 they burn out to white and lose their colour. `src/glare.js` puts a soft coloured disc in front of each instead, on top of the ordinary bloom. No cost could be measured.
+- To look: `scripts/drive-look.js` (`d.beside('poli')`, `d.drive(x, y, heading)`).
 
 ## Traffic lights
 
@@ -256,6 +343,8 @@ Corrected from the photos on Aarhus Ø so far: car parks and the ferry terminal 
 ## Moving around
 
 The menu: Map and Tour first, then Drive, Walk and Fly; help, sound, full screen and bug report are icons at the top right (`#tools`). Help is closed at the start (`H`); its lines are in `HELP` in main.js.
+
+Space jumps while walking (`leap` in `src/foot.js`): about half a metre, once for each press, indoors too.
 
 Three modes, `E` walk, `X` fly, `C` changes the camera in the car. `src/foot.js` holds walking and flying, `src/places.js` the special places (the first nine have a number key) and `src/map.js` the map: small in the corner, large when clicked or with `P`.
 
@@ -297,6 +386,7 @@ Start the dev server: `npm run dev`, or `aarhus` (port 5178) from the local `.cl
 - Keep that clock ahead of `performance.now()`; going back gives harmless sound errors ("setTargetAtTime non-finite").
 - `window.PAUSE = 1` stops the world but keeps drawing, for pictures from a camera you place yourself.
 - Frame time: render, then `gl.readPixels`, the median of 50. It varies from day to day with what else the computer does (11 or 17 ms for the same street), so always measure the version before the change in the same sitting. On 25 December 2026: 12 to 17 ms in the old town, window 1400 × 800, resolution 1.5×.
+- Graphics memory: open `/scripts/gpu-mem.js`, then `const g = await import('/scripts/gpu-mem.js'); g.open('/')`, wait until the packing is done (about a minute), `g.sum()`. Figures under "Graphics memory" above.
 - Try building without touching `dist`: `npx vite build --outDir <somewhere else>`. Served from the root of a server it needs `BASE=/`, or the page stays empty.
 - Cars and other `reflect()` materials have two strengths in `TIMES`/`GREY` in main.js: `car` for what they mirror, `fill` for the daylight on them. Turn down `car` if they shine too much, never `fill`, or everything in the shade goes black.
 - Wet ground and water (`mirrorBanks` in `src/water.js`) mirror the light map `uSpill` (shops and lamps), so only walls that are lit shine in them. Never guess shop fronts by rule there: that made blinding patches in the canals below plain walls.

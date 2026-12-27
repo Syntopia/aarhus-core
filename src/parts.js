@@ -1,5 +1,6 @@
 // The Aarhus parts library: windows, doors, gates and shopfronts drawn as flat artwork.
 // Each part is drawn twice: once in colour, once as a mask (red = takes the paint colour, green = glass).
+import { halved } from './lean.js';
 import * as THREE from 'three';
 import { hash } from './textures.js';
 export const SIZE = 4096;
@@ -54,7 +55,7 @@ export function partsLibrary(renderer) {
     if (door) { const a = w - d; g.paint(a, 0, d, h, .9); g.glass(a + .13, .13, d - .26, h - .5); G.box(a + .16, 1.35, .035, .5, '#c9c5bb'); }
     g.bar(0, 0, w, f); g.bar(0, 0, f, h); g.bar(w - f, 0, f, h); if (door) g.bar(w - d - .03, 0, .06, h);
   });
-  const tex = (g, srgb) => { const t = new THREE.CanvasTexture(g.canvas); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return t; };
+  const tex = (g, srgb) => { const t = new THREE.CanvasTexture(halved(g.canvas)); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return t; };
   return { parts, colour: tex(C, true), mask: tex(K, false) };
 }
 // Shop names go on one sheet of lettering.

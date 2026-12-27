@@ -49,13 +49,15 @@ export class Pen {
   // the vertices as plain arrays, and the triangles sorted into tiles that share their corners; both can be made in a worker (see build.js)
   cut(size) {
     const by = new Map(), q = this.I, P = this.P; for (let t = 0; t < q.length; t += 3) { const a = q[t] * 3, b = q[t + 1] * 3, c = q[t + 2] * 3, k = Math.floor((P[a] + P[b] + P[c]) / 3 / size) * 65536 + Math.floor((P[a + 2] + P[b + 2] + P[c + 2]) / 3 / size); let l = by.get(k); if (!l) by.set(k, l = []); l.push(q[t], q[t + 1], q[t + 2]); }
-    return { ...this.bare(), tiles: [...by.values()].map(l => { const b = [1 / 0, 1 / 0, 1 / 0, -1 / 0, -1 / 0, -1 / 0]; for (const i of l) for (let c = 0; c < 3; c++) { const v = P[i * 3 + c]; if (v < b[c]) b[c] = v; if (v > b[c + 3]) b[c + 3] = v; } return { I: new Uint32Array(l), b }; }) };
+    const at = new Int32Array(this.n).fill(-1); return { tiles: [...by.values()].map(l => { // each tile takes its own corners along, so it goes to the graphics card only once it is seen
+      const own = [], I = new Uint32Array(l.length), b = [1 / 0, 1 / 0, 1 / 0, -1 / 0, -1 / 0, -1 / 0]; l.forEach((i, k) => { if (at[i] < 0) { at[i] = own.length; own.push(i); for (let c = 0; c < 3; c++) { const v = P[i * 3 + c]; if (v < b[c]) b[c] = v; if (v > b[c + 3]) b[c + 3] = v; } } I[k] = at[i]; }); for (const i of own) at[i] = -1;
+      const pick = (A, s) => { const o = new A.constructor(own.length * s); for (let k = 0, w = 0; k < own.length; k++) for (let c = 0, f = own[k] * s; c < s; c++) o[w++] = A[f + c]; return o; };
+      return { ...squash({ n: own.length, P: pick(P, 3), N: pick(this.N, 4), U: pick(this.U, 2), T: pick(this.T, 4), D: pick(this.D, 2), G: pick(this.G, 4), I }), b }; }) };
   }
-  bare() { const n = this.n; return { n, P: this.P.slice(0, n * 3), N: this.N.slice(0, n * 4), U: this.U.slice(0, n * 2), T: this.T.slice(0, n * 4), D: this.D.slice(0, n * 2), G: this.G.slice(0, n * 4) }; }
   // the same, cut into tiles, so what is behind the camera is skipped
   tiles(mat, size) { return this.n ? tilesOf(this.cut(size), mat) : []; }
   mesh(mat) { return this.n ? meshOf(this.whole(), mat) : null; }
-  whole() { return { ...this.bare(), I: this.n > 65535 ? new Uint32Array(this.I) : new Uint16Array(this.I) }; }
+  whole() { const n = this.n, c = (A, s) => A.slice(0, n * s); return squash({ n, P: c(this.P, 3), N: c(this.N, 4), U: this.U, T: c(this.T, 4), D: this.D, G: this.G, I: this.I }); }
 }
 // a table of edges: two corners in either order lead to one number, -1 at first. Quicker than a Map, which has to make a key for every question
 class Edges {
@@ -64,10 +66,30 @@ class Edges {
   find(a, b) { let k = (Math.imul(a, 0x9e3779b1) ^ Math.imul(b, 0x85ebca6b)); k = (k ^ k >>> 15) & this.mask; while (this.lo[k] !== -1 && (this.lo[k] !== a || this.hi[k] !== b)) k = k + 1 & this.mask; return k; }
   at(i, j) { const a = i < j ? i : j, b = i < j ? j : i; let k = this.find(a, b); if (this.lo[k] === -1) { if (++this.n * 2 > this.mask) { const { lo, hi, val } = this; this.size(32 - Math.clz32(this.mask) + 1); for (let q = 0; q < lo.length; q++) if (lo[q] !== -1) { const w = this.find(lo[q], hi[q]); this.lo[w] = lo[q]; this.hi[w] = hi[q]; this.val[w] = val[q]; } k = this.find(a, b); } this.lo[k] = a; this.hi[k] = b; } return k; }
 }
+// The Pen's 40 bytes a corner as 28 for the graphics card; UNPACK below is the way back.
+// N.w: the kind of surface (0-15 layers, 16 letters, 17 rainbow, from 18 rooms), +64 cloth that hangs free, +128 packed uv. T.w: second colour (0-3), where in the window or wall (0-4 quarters, twice).
+// S: seed in steps of 1/160 from -100; size, a byte each way. U: sheets 0 to 1; surfaces in steps of 1/512 m from -8 m, moved by whole repeats of the pattern. The place stays exact, since faces lie half a millimetre apart.
+const SECOND = [0, 150, 178, 255], FAR = 108;
+export function squash({ n, P, N, U, T, D, G, I }) {
+  const S = new Uint16Array(n * 2), V = new Uint16Array(n * 2), reach = new Uint32Array(n), nt = I.length;
+  // runs of corners that hang together, then as many runs in a row as fit in one stretch: only between stretches does the pattern of streaks jump
+  for (let t = 0; t < nt; t += 3) { const a = I[t], b = I[t + 1], c = I[t + 2], lo = Math.min(a, b, c), hi = Math.max(a, b, c); if (hi > reach[lo]) reach[lo] = hi; }
+  let fits = true, from = 0, g = [1 / 0, 1 / 0, -1 / 0, -1 / 0]; const move = (l, h) => l > -7.9 && h < 119 ? 0 : Math.floor(l / 12) * 12;
+  const lay = to => { const mu = move(g[0], g[2]), mv = move(g[1], g[3]); for (let i = from; i < to; i++) { if (D[i * 2] < -.5) { V[i * 2] = Math.round(Math.min(1, Math.max(0, U[i * 2])) * 65535); V[i * 2 + 1] = Math.round(Math.min(1, Math.max(0, U[i * 2 + 1])) * 65535); } else { V[i * 2] = Math.round((U[i * 2] - mu + 8) * 512); V[i * 2 + 1] = Math.round((U[i * 2 + 1] - mv + 8) * 512); } } from = to; };
+  for (let i = 0; i < n && fits;) { const r = [1 / 0, 1 / 0, -1 / 0, -1 / 0], start = i; for (let end = i; i <= end && i < n; i++) { if (reach[i] > end) end = reach[i]; if (D[i * 2] < -.5) continue; const u = U[i * 2], v = U[i * 2 + 1]; if (u < r[0]) r[0] = u; if (u > r[2]) r[2] = u; if (v < r[1]) r[1] = v; if (v > r[3]) r[3] = v; }
+    if (r[2] - r[0] > FAR || r[3] - r[1] > FAR) { fits = false; break; } const a = Math.min(g[0], r[0]), b = Math.min(g[1], r[1]), c = Math.max(g[2], r[2]), d = Math.max(g[3], r[3]); if (c - a > FAR || d - b > FAR) { lay(start); g = r; } else g = [a, b, c, d]; }
+  if (fits) lay(n);
+  for (let i = 0; i < n; i++) { const l = D[i * 2], b = i * 4; let seed = D[i * 2 + 1]; if (seed > 309) seed %= 300;
+    const kind = l < -2.5 ? 17 : l < -1.5 ? 16 : l < -.5 ? 18 + Math.round((l + 1) / .025) : Math.floor(l) + (l - Math.floor(l) > .2 ? 64 : 0); N[b + 3] = kind + (fits ? 128 : 0);
+    const s = T[b + 3]; T[b + 3] = (s < 75 ? 0 : s < 164 ? 1 : s < 217 ? 2 : 3) + (Math.round(G[b] / 63.75) << 2) + (Math.round(G[b + 1] / 63.75) << 5); S[i * 2] = Math.max(0, Math.round((seed + 100) * 160)); S[i * 2 + 1] = G[b + 2] + G[b + 3] * 256; }
+  return { n, P, N, U: fits ? V : U.length === n * 2 ? U : U.slice(0, n * 2), T, S, I: n > 65535 ? I instanceof Uint32Array ? I : new Uint32Array(I) : new Uint16Array(I) };
+}
+const UNPACK = `float kd=aL<0.?aL+256.:aL,pk=step(127.5,kd);kd-=pk*128.;float cl=step(63.5,kd);kd-=cl*64.;vec2 aD=vec2(kd<15.5?kd+cl*.3:kd<16.5?-2.:kd<17.5?-3.:-1.+(kd-18.)*.025,aS.x/160.-100.),uvw=pk<.5?uv:kd<15.5?uv/512.-8.:uv/65535.;
+float fl=floor(aT.a*255.+.5),sc=mod(fl,4.);vec4 aG=vec4(mod(floor(fl/4.),8.)/4.,floor(fl/32.)/4.,mod(aS.y,256.)/255.,floor(aS.y/256.)/255.);`;
 // from plain arrays to something to draw
-const dress = (g, d) => { const set = (n, a, s, norm) => g.setAttribute(n, new THREE.BufferAttribute(a, s, norm)); set('position', d.P, 3); set('normal', d.N, 4, true); set('uv', d.U, 2); set('aT', d.T, 4, true); set('aD', d.D, 2); set('aG', d.G, 4, true); return g; };
-export function meshOf(d, mat) { const g = dress(new THREE.BufferGeometry(), d); g.setIndex(new THREE.BufferAttribute(d.I, 1)); g.computeBoundingSphere(); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; return m; }
-export function tilesOf(d, mat) { const all = dress(new THREE.BufferGeometry(), d); return d.tiles.map(({ I, b }) => { const h = new THREE.BufferGeometry(); for (const n in all.attributes) h.setAttribute(n, all.attributes[n]); h.setIndex(new THREE.BufferAttribute(I, 1)); h.boundingBox = new THREE.Box3(new THREE.Vector3(b[0], b[1], b[2]), new THREE.Vector3(b[3], b[4], b[5])); h.boundingSphere = h.boundingBox.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(h, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; return m; }); }
+const dress = (g, d) => { const set = (n, a, s, norm) => g.setAttribute(n, new THREE.BufferAttribute(a, s, norm)), N = new THREE.InterleavedBuffer(d.N, 4); set('position', d.P, 3); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(N, 3, 0, true)); g.setAttribute('aL', new THREE.InterleavedBufferAttribute(N, 1, 3, false)); set('uv', d.U, 2); set('aT', d.T, 4, true); set('aS', d.S, 2); g.setIndex(new THREE.BufferAttribute(d.I, 1)); return g; };
+export function meshOf(d, mat) { const g = dress(new THREE.BufferGeometry(), d); g.computeBoundingSphere(); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; return m; }
+export function tilesOf(d, mat) { return d.tiles.map(t => { const h = dress(new THREE.BufferGeometry(), t), b = t.b; h.boundingBox = new THREE.Box3(new THREE.Vector3(b[0], b[1], b[2]), new THREE.Vector3(b[3], b[4], b[5])); h.boundingSphere = h.boundingBox.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(h, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; return m; }); }
 export const PARTS = -1, LETTERS = -2, RAINBOW = -3; // sheets, beside the numbered surface layers
 
 const RELIEF = `
@@ -100,7 +122,7 @@ export function cityMaterial({ surf, norm, sheet, mask, letters, field, frame, g
   const u = { uSurf: { value: surf }, uNorm: { value: norm }, uSheet: { value: sheet }, uMask: { value: mask }, uLetters: { value: letters }, uField: { value: field }, uFrame: { value: new THREE.Vector4(frame[0], -frame[1], grid[0] * grid[2], grid[1] * grid[2]) }, uNight: night, ...W, ...R, ...relief };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = 'attribute vec4 aT,aG;attribute vec2 aD;varying vec4 vT,vG;varying vec2 vD,vUvw;varying vec3 vWp,vWn;varying float vUp;uniform float wTime;\n' + HILL + WIND + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nif(aD.x>0.&&aD.x-floor(aD.x)>.2){float f=wTime*5.+dot(position,vec3(2.1,0.,2.1));transformed+=gust(position.xz)*.10*vec3(wWind.x*(.5+sin(f)),.5+.7*sin(f*1.27+1.),wWind.y*(.5+sin(f)));}vT=aT;vG=aG;vD=aD;vUvw=uv;vWp=position;vUp=position.y-wG(position.xz);vWn=normal;');
+    s.vertexShader = 'attribute vec4 aT;attribute float aL;attribute vec2 aS;varying vec4 vT,vG;varying vec2 vD,vUvw;varying vec3 vWp,vWn;varying float vUp;uniform float wTime;\n' + HILL + WIND + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + UNPACK + 'if(aD.x>0.&&aD.x-floor(aD.x)>.2){float f=wTime*5.+dot(position,vec3(2.1,0.,2.1));transformed+=gust(position.xz)*.10*vec3(wWind.x*(.5+sin(f)),.5+.7*sin(f*1.27+1.),wWind.y*(.5+sin(f)));}vT=vec4(aT.rgb,sc<.5?0.:sc<1.5?.588:sc<2.5?.698:1.);vG=aG;vD=aD;vUvw=uvw;vWp=position;vUp=position.y-wG(position.xz);vWn=normal;');
     s.fragmentShader = `precision highp sampler2DArray;uniform sampler2DArray uSurf,uNorm;uniform sampler2D uSheet,uMask,uLetters,uField;uniform vec4 uFrame;uniform float uNight;
 varying vec4 vT,vG;varying vec2 vD,vUvw;varying vec3 vWp,vWn;varying float vUp;float gRough,gNear,gFilm,gPud,gPane,gSun;uniform float uRelief;vec3 gGlow,gNor;
 ${NOISE}${WET}${CURTAIN}${ROOMS}${COPPER}
@@ -109,7 +131,7 @@ ${NOISE}${WET}${CURTAIN}${ROOMS}${COPPER}
       .replace('#include <color_fragment>', `
 vec2 gStep=vec2(length(dFdx(vWp)),length(dFdy(vWp)));gPane=0.;gFilm=0.;gPud=0.;gGlow=vec3(0.);gNor=vec3(0.,0.,1.);vec3 tint=pow(vT.rgb,vec3(2.2));float lay=floor(vD.x+.5);vec3 col;
 gSun=1.;
-if(lay>-.5){vec2 q=vUvw/2.4,gx=dFdx(q),gy=dFdy(q);vec4 s;if(sink(q,lay)){s=textureGrad(uSurf,vec3(q,lay),gx,gy);gNor=textureGrad(uNorm,vec3(q,lay),gx,gy).xyz*2.-1.;}else{s=texture(uSurf,vec3(q,lay));gNor=texture(uNorm,vec3(q,lay)).xyz*2.-1.;}s.r*=1.275;
+if(lay>-.5){vec2 q=vUvw/2.4,gx=dFdx(q),gy=dFdy(q);vec4 s;if(sink(q,lay)){s=textureGrad(uSurf,vec3(q,lay),gx,gy);gNor.xy=textureGrad(uNorm,vec3(q,lay),gx,gy).xy*2.-1.;}else{s=texture(uSurf,vec3(q,lay));gNor.xy=texture(uNorm,vec3(q,lay)).xy*2.-1.;}gNor.z=sqrt(max(0.,1.-dot(gNor.xy,gNor.xy))); /* packed textures hold only two of the three */ s.r*=1.275;
   vec3 second=lay<.5?mix(vec3(.42,.39,.34),vec3(.16,.14,.12),vT.a):lay>7.5&&lay<8.5?vec3(.42):tint*(lay>9.5&&lay<10.5?.35:.5);
   col=mix(tint*s.r*s.r,second,s.g);gRough=s.b;if(lay>2.5&&lay<3.5&&tint.g>tint.r*1.35&&tint.g>tint.b*1.05)col=copper(vUvw,max(gStep.x,gStep.y),gRough)*(.55+1.1*tint.g);
   float open=wOpen(vWp),wet=wWet*open;

@@ -1,5 +1,6 @@
 // Every surface here is generated in code: no photos, no downloads.
 import * as THREE from 'three';
+import { lean, halvedData } from './lean.js';
 export const TILE = 2.4; // metres covered by one repeat of a surface
 export const LAYER = { brick: 0, plaster: 1, stone: 2, metal: 3, pantile: 4, slate: 5, wood: 6, smooth: 7, asphalt: 8, sett: 9, slab: 10, grass: 11, clinker: 12, granite: 13, cobble: 14, fan: 15 };
 const N = 1024, M = N - 1;
@@ -52,10 +53,10 @@ export function paintSurfaces() {
     for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i++) { g(x, y, i); const p = off + i * 4; for (let c = 0; c < 4; c++) data[p + c] = Math.max(0, Math.min(255, px[c] * (c ? 255 : 200))); }
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const p = off + (y * N + x) * 4, dx = data[off + (y * N + (x + 1 & M)) * 4 + 3] - data[off + (y * N + (x - 1 & M)) * 4 + 3], dy = data[off + ((y + 1 & M) * N + x) * 4 + 3] - data[off + ((y - 1 & M) * N + x) * 4 + 3], nx = -dx * k, ny = -dy * k, l = 1 / Math.hypot(nx, ny, 1); nor[p] = 128 + 127 * nx * l; nor[p + 1] = 128 + 127 * ny * l; nor[p + 2] = 255 * l; nor[p + 3] = 255; }
   }
-  return { data, nor };
+  return { data: halvedData(data, N), nor: halvedData(nor, N) };
 }
 // the textures exist from the start and are filled when the numbers arrive
 export function surfaces(renderer) {
-  const count = Object.keys(LAYER).length, mk = d => { const t = new THREE.DataArrayTexture(d, N, N, count); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return t; }, surf = mk(null), norm = mk(null);
+  const count = Object.keys(LAYER).length, n = lean.on ? N / 2 : N, mk = d => { const t = new THREE.DataArrayTexture(d, n, n, count); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return t; }, surf = mk(null), norm = mk(null);
   return { surf, norm, fill({ data, nor }) { surf.image.data = data; norm.image.data = nor; surf.needsUpdate = norm.needsUpdate = true; } };
 }

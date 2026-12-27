@@ -1,0 +1,30 @@
+// The people behind the windows. Each is a small film: eight of the town's own people (people.js) walking past, standing and talking, or sitting at half a table, drawn once into spare layers
+// of the pictures behind the glass (rooms.js reads them). Nothing of it is downloaded. Eight cells of 128 × 256 lie on a layer, 1.05 m wide and 2.1 m high.
+import * as THREE from 'three';
+import { merge, box, cyl } from './props.js';
+import { R, FOLK } from './rooms.js';
+const { WALK, STAND, SEAT, WALKERS, SEATED } = FOLK, CW = 1.05, CH = 2.1;
+// what everybody does while standing there: the kind of loop of ROLES in people.js. Most listen or wait, two talk, two are on the phone
+const DOES = ['idle', 'solo', 'talk', 'solo', 'solo', 'talk', 'idle', 'idle'];
+// gives the work in small steps, for one step a picture
+export function* drawFolk(renderer, cast) {
+  const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(0, 4 * CW, 2 * CH, 0, .1, 10); cam.position.z = 5; scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8078, 2.1)); const key = new THREE.DirectionalLight(0xfff4e6, 1.9); key.position.set(-1.5, 3, 4); scene.add(key);
+  const kinds = cast.map(c => { const g = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(c.mesh.geometry.attributes)) if (k !== 'aPose' && k !== 'aNext') g.setAttribute(k, a); g.setIndex(c.mesh.geometry.index); for (const q of c.mesh.geometry.groups) g.addGroup(q.start, q.count, q.materialIndex); g.setAttribute('aPose', new THREE.InstancedBufferAttribute(new Float32Array(24), 3)); g.setAttribute('aNext', new THREE.InstancedBufferAttribute(new Float32Array(16), 2));
+    const mats = c.mesh.material.map(m => { const q = m.clone(); q.onBeforeCompile = m.userData.plain; q.customProgramCacheKey = () => 'visitor'; return q; }), m = new THREE.InstancedMesh(g, mats, 8); m.frustumCulled = false; scene.add(m); return m; });
+  // a chair and the half of a round table that lies in the cell; the other half comes with whoever sits opposite
+  const half = (r, h, y, c) => { const g = new THREE.CylinderGeometry(r, r, h, 20, 1, false, Math.PI, Math.PI).translate(.72, y, 0).toNonIndexed(), col = new THREE.Color(c); g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, () => col.toArray()).flat(), 3)); g.deleteAttribute('uv'); return g; };
+  const own = [half(.36, .03, .74, '#d9d2c4'), half(.03, .72, .37, '#26282a'), half(.2, .02, .01, '#26282a')], mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7 }), wood = '#a5794c', chairs = [merge([box(.42, .035, .42, 0, .44, 0, wood), box(.03, .36, .4, -.21, .56, 0, wood), ...[[-.19, -.18], [-.19, .18], [.19, -.18], [.19, .18]].map(([x, z]) => box(.026, .44, .026, x, .22, z, '#26282a')), cyl(.035, .03, .08, .5, .755, .06, '#f1eee6')]), ...own].map(g => { const m = new THREE.InstancedMesh(g, mat, 8); m.frustumCulled = false; scene.add(m); return m; });
+  const target = new THREE.WebGLRenderTarget(R.uGoods.value.image.width, R.uGoods.value.image.width, { samples: 4, colorSpace: THREE.SRGBColorSpace, generateMipmaps: false }), goods = R.uGoods.value, m4 = new THREE.Matrix4(), at = new THREE.Vector3(), secs = new Float32Array(8), steps = new Float32Array(8), total = WALKERS * WALK + 8 * STAND + SEATED * SEAT, layers = Math.ceil(total / 8);
+  const loop = (i, kind) => cast[i].clips.find(c => c.kind === kind); for (let i = 0; i < 8; i++) { secs[i] = loop(i, DOES[i]).len; steps[i] = cast[FOLK.who[i % WALKERS]].stride; }
+  const draw = layer => { for (const m of [...kinds, ...chairs]) m.count = 0;
+    for (let c = 0; c < 8; c++) { let n = layer * 8 + c, who, pose, turn = 0, seat = false; if (n >= total) break; if (n < WALKERS * WALK) { who = FOLK.who[n / WALK | 0]; pose = [0, 20, n % WALK / WALK]; } else if ((n -= WALKERS * WALK) < 8 * STAND) { who = n / STAND | 0; const l = loop(who, DOES[who]); pose = [l.at, l.n, n % STAND / STAND]; turn = -Math.PI / 2 + (who % 3 - 1) * .45; } else { n -= 8 * STAND; who = 7 - (n / SEAT | 0); const l = loop(who, 'sit'); pose = [l.at, l.n, n % SEAT / SEAT]; seat = true; }
+      const x = (c % 4 + .5) * CW, y = (c >> 2) * CH + .01, m = kinds[who], i = m.count++; m.setMatrixAt(i, m4.makeRotationY(turn).setPosition(x - (seat ? .195 : 0), y, 0)); m.geometry.attributes.aPose.setXYZ(i, ...pose); if (seat) for (const q of chairs) q.setMatrixAt(q.count++, m4.makeTranslation(x - .195, y, 0)); }
+    for (const m of [...kinds, ...chairs]) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; if (m.geometry.attributes.aPose) m.geometry.attributes.aPose.needsUpdate = true; }
+    const was = renderer.getRenderTarget(), colour = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(), auto = renderer.autoClear, shade = renderer.shadowMap.autoUpdate, info = renderer.info.autoReset; renderer.shadowMap.autoUpdate = false; renderer.autoClear = true; renderer.setClearColor(0, 0); renderer.setRenderTarget(target); renderer.render(scene, cam); renderer.setRenderTarget(was); renderer.setClearColor(colour, alpha); renderer.autoClear = auto; renderer.shadowMap.autoUpdate = shade; renderer.info.autoReset = info;
+    renderer.copyTextureToTexture(target.texture, goods, null, at.set(0, 0, layer < FOLK.more ? FOLK.from + layer : 6 + layer - FOLK.more)); };
+  goods.generateMipmaps = false; for (const m of [...kinds, ...chairs]) m.count = 1; await0(renderer.compileAsync(scene, cam)); yield;
+  // new layers first, one a picture. The last ones lie where the old still pictures were, so those change all at once
+  for (let l = 0; l < Math.min(FOLK.more, layers); l++) { draw(l); yield; } for (let l = FOLK.more; l < layers; l++) { if (l === layers - 1) goods.generateMipmaps = true; draw(l); }
+  R.uSecs.value = secs; R.uSteps.value = steps; R.uFolk.value = 1; target.dispose(); for (const m of [...kinds, ...chairs]) { for (const k of ['position', 'normal', 'uv']) if (kinds.includes(m)) m.geometry.deleteAttribute(k); m.geometry.setIndex(null); m.geometry.dispose(); m.dispose(); for (const q of [m.material].flat()) q.dispose(); }
+}
+const await0 = p => p?.catch?.(() => {});

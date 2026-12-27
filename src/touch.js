@@ -13,6 +13,7 @@ const BUTTONS = [
   ['small', 'Back to the road', icon('M5 5v5h5M5 10a8 8 0 1 1-1 5'), 'drive walk', 0, 'KeyR'],
   ['small', 'Handbrake', 'P', 'drive', 'Space'],
   ['pedal brake', 'Brake and reverse', icon(DOWN), 'drive', 'KeyS'], ['pedal', 'Gas', icon(UP), 'drive', 'KeyW'],
+  ['pedal', 'Jump', icon(UP), 'walk', 'Space'],
   ['pedal brake', 'Down', icon(DOWN), 'fly', 'KeyQ'], ['pedal brake', 'Up', icon(UP), 'fly', 'Space'],
   ['round', 'Previous chapter', icon('M17 6l-8 6 8 6zM7 6v12'), 'tour', 0, 'ArrowLeft'], ['round', 'Pause or go on', icon('M8 6v12M16 6v12'), 'tour', 0, 'Space'], ['round', 'Next chapter', icon('M7 6l8 6-8 6zM17 6v12'), 'tour', 0, 'ArrowRight'], ['round', 'Stop the tour', icon('M7 7l10 10M17 7L7 17'), 'tour', 0, 'Escape'],
 ];

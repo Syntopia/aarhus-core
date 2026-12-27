@@ -7,6 +7,7 @@ This folder is not in the repository. The game does not need it: everything it l
 | `osm*.json`, 66 MB | OpenStreetMap, ODbL | Overpass API: `npm run fetch` |
 | `model2006/`, 62 MB | Aarhus Kommune, 3D-bymodel 2006, CC0 | `npm run heights` downloads the DWG from opendata.dk and takes out the faces and wall feet |
 | `people/`, 318 MB | Microsoft Rocketbox, MIT | `sh scripts/fetch-people.sh` (macOS, needs `cwebp`) |
+| `mixamo/`, 19 MB | [Mixamo](https://www.mixamo.com) (Adobe), motion clips | Sign in there and download these as FBX, without skin: Breathing Idle, Neutral Idle, Happy Idle, Sad Idle, Talking (two different ones, the second as `Talking (1).fbx`), Standing Arguing, Telling A Secret, Yelling, Talking On Phone, Listening To Music, Sitting Talking. Then `node scripts/extract-poses.mjs` |
 | `orto/`, 34 MB | GeoDanmark spring orthophoto, 12.5 cm | `python3 scripts/fetch-orto.py`, with a free personal key from datafordeler.dk in `.env.local`. Reference only, never part of the game |
 
 `npm run data` then writes `public/data`.

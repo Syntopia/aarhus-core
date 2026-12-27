@@ -6,6 +6,7 @@ import { workshop } from './workshop.js';
 import { reflect } from './cars.js';
 import { C, box, cyl, rod, merge } from './props.js';
 import * as A from './art.js';
+import { eastEnd } from './domkirke-east.js';
 
 const LIME = hex('#ead7ae'), RED = hex('#8f4836'), OLD = hex('#744231'), DARKB = hex('#4f2f26'), GRAN = hex('#8d8d8c'), PLINTH = hex('#56595c'), OAK = hex('#b98a48'), COPPER = hex('#7fae9c'), SLATE = hex('#3c4043'), LEAD = hex('#6d7376'), WHITE = hex('#e9ebec'), BLACK = hex('#1c1e20'), TERRA = hex('#8a4a30');
 
@@ -56,7 +57,7 @@ export function landmarks(city, mat, night) {
 
   function cathedral() {
     const all = city.buildings.filter(b => /Domkirke/.test(b.name || '')); all.forEach(b => b.dress = { wall: OLD, lay: L.brick }); const id = 253975939, t = B(id), Q = t.w, p = [150.4, 119.8], q = [146.6, 104.8], r = [159.2, 101.6], s = [163.1, 116.4], pick = c => { const w = Q.find(w => near(w, ...c)); return w ? [w[0], w[1]] : c; }, cor = [p, q, r, s].map(pick);
-    own([id], () => true); t.noRoof = true; const art = A.tower(false), clock = A.tower(true), stone = '#b9ab93';
+    eastEnd(shop); own([id], () => true); t.noRoof = true; const art = A.tower(false), clock = A.tower(true), stone = '#b9ab93';
     cor.forEach((a, i) => { const k = kit(a, cor[(i + 1) % 4]), W = k.L, c = W / 2, x = W / 15.5, west = !i, y0 = west ? 0 : 7;
       for (const e of [-2.1, 2.1]) { for (const o of [-.52, .52]) k.win(c + (e + o) * x, .78, 34.6, 36.3, { kind: 'round', cols: 1, rows: 1, lit: 0, deep: .5, frame: '#2a2321' }); k.ring(arch(c + e * x, 2.05, 34.5, 36.35), arch(c + e * x, 2.4, 34.5, 36.35), 0, .1, DARKB, L.brick); } k.win(c, .9, 41.4, 42.7, { kind: 'round', cols: 1, rows: 1, lit: 0, deep: .5, frame: '#2a2321' });
       if (west) { for (const h of [26.7, 30.2]) k.win(c, .62, h, h + .9, { kind: 'round', cols: 1, rows: 1, lit: 0, frame: '#2a2321' }); for (const o of [-.9, 0, .9]) k.win(c + o, .66, 19.5, 21.2, { kind: 'round', cols: 1, rows: 1, lit: 0, deep: .4, frame: '#2a2321' }); k.ring(arch(c, 2.9, 19.3, 21), arch(c, 3.3, 19.3, 21), 0, .1, DARKB, L.brick);

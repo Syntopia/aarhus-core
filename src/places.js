@@ -12,7 +12,7 @@ const AREAS = {
     ['Z-huset and the end of the boulevard', 1250, 1163, 1215, 1206, 36, 'Bernhardt Jensens Boulevard'], ['Bugtpromenaden and the bay', 1395, 1212, 1520, 1240, 10], ['The point below Lighthouse', 1536, 1046, 1514, 1068, 142],
   ],
   'Old town': [
-    ['Aarhus Teater', 186, 52, 230, -30, 24], ['Sankt Clemens Torv and Bro', 70, 14, 0, -70, 14], ['Magasin and Immervad', -28, 116, -75, 62, 20], ['Vor Frue Kirke', -118, 262, -157, 237, 30], ['Vor Frue Kirke, the Catholic church', -136, -505, -177, -500, 50], ['Latin Quarter: Volden', 45, 185, 75, 250, 14], ['Latin Quarter: Graven', 120, 322, 218, 278, 14], ['Møllestien', -322, 78, -390, 60, 8], ['Vesterbro Torv', -491, 250, -420, 215, 16], ['Mejlgade', 256, 105, 270, 190, 14],
+    ['Aarhus Teater from inside', 202.1, 21, 230, -30, 24], ['The crypt church from inside', -138.3, 220.2, -138, 236, 12], ['Aarhus Teater', 186, 52, 230, -30, 24], ['The cathedral from inside', 141, 114.2, 190, 101.7, 20], ['ARoS from inside', -470.5, -270.5, -482, -256, 20], ['The rainbow panorama', -474, -262, -489.5, -235.2, 45], ['The Dome from inside', -388.5, -341, -417.5, -328.7, 12], ['Sankt Clemens Torv and Bro', 70, 14, 0, -70, 14], ['Magasin and Immervad', -28, 116, -75, 62, 20], ['Vor Frue Kirke', -118, 262, -157, 237, 30], ['Vor Frue Kirke, the Catholic church', -136, -505, -177, -500, 50], ['Latin Quarter: Volden', 45, 185, 75, 250, 14], ['Latin Quarter: Graven', 120, 322, 218, 278, 14], ['Møllestien', -322, 78, -390, 60, 8], ['Vesterbro Torv', -491, 250, -420, 215, 16], ['Mejlgade', 256, 105, 270, 190, 14],
   ],
   'Øgaderne and the university': [
     ['The Aula and the grass theatre', -372, 1572, -393, 1612, 62], ['University park and lakes', -205, 1225, -230, 1420, 45], ['Bogtårnet', -560, 1655, -519, 1613, 90, 'Nordre Ringgade'], ['The lower lakes', -150, 1015, -70, 1080, 30], ['Sjællandsgade', -390, 560, -470, 700, 28, 'Sjællandsgade'],
@@ -22,20 +22,22 @@ const AREAS = {
     ['Trøjborg: Tordenskjoldsgade', 505, 1491, 640, 1452, 30, 'Tordenskjoldsgade'], ['Nordre Kirkegård', 448, 1290, 478, 1297, 12], ['Skovvejen', 695, 1365, 730, 1480, 34, 'Skovvejen'], ['Riis Skov', 800, 1590, 860, 1660, 24], ['The beach by Riis Skov', 985, 1552, 1040, 1660, 4], ['The marina: Træskibshavnen', 925, 1470, 1000, 1420, 10], ['Østbanetorvet', 545, 760, 575, 850, 14, 'Kystvejen'],
   ],
   'Den Gamle By and the botanical garden': [
-    ['Den Gamle By: the square', -937, 362, -915, 385, 9], ['Den Gamle By: the 1970s', -926, 262, -902, 236, 14], ['Den Gamle By: the canal', -978, 330, -935, 310, 10], ['The greenhouses', -918, 478, -880, 442, 20], ['The post mill', -884, 362, -864, 384, 12], ['The rose garden', -842, 478, -780, 450, 6],
+    ['Møntmestergården from inside', -928.3, 368.8, -915, 375, 9], ['The tropical house', -901.1, 428.1, -880, 442, 20], ['Den Gamle By: the square', -937, 362, -915, 385, 9], ['Den Gamle By: the 1970s', -926, 262, -902, 236, 14], ['Den Gamle By: the canal', -978, 330, -935, 310, 10], ['The greenhouses', -918, 478, -880, 442, 20], ['The post mill', -884, 362, -864, 384, 12], ['The rose garden', -842, 478, -780, 450, 6],
   ],
   'The railway station and the harbour in the south': [
     ['Aarhus H: the front', -190, -588, -179, -624, 24], ['Aarhus H: under the train hall', -224, -683.6, -204, -678, -2], ['Bruuns Bro and the tracks', -269, -712, -258, -706, 14, 'M.P. Bruuns Gade'], ['Bruuns Galleri and EY-Huset', -44, -684, -90, -700, 50, 'Værkmestergade'], ['Godsbanen', -800, -590, -760, -620, 20], ['The harbour crane', 800, -30, 827, 19, 50],
   ],
   'Shops and stations': [
-    ['Søndergade', -55, -150, -115, -282, 18], ['Telefontorvet and Busgaden', -62, -64, -90, -95, 14], ['Banegårdspladsen', -272, -560, -250, -450, 20], ['Musikhuset', -492, -400, -554, -328, 20], ['Ridehuset and Vester Allé', -395, -300, -354, -330, 12],
+    ['Rådhuset from inside', -263.3, -365.4, -270, -390, 30], ['Musikhuset from inside', -486.7, -374.9, -554, -328, 20], ['Salling Rooftop', -35, -148.4, -11, -161, 24], ['Søndergade', -55, -150, -115, -282, 18], ['Telefontorvet and Busgaden', -62, -64, -90, -95, 14], ['Banegårdspladsen', -272, -560, -250, -450, 20], ['Musikhuset', -492, -400, -554, -328, 20], ['Ridehuset and Vester Allé', -395, -300, -354, -330, 12],
   ],
   'Harbour front': [
-    ['Dokk1', 505, -200, 425, -268, 25], ['Europaplads', 293, -298, 303, -218, 37], ['Toldboden and Skolebakken', 318, 20, 331, -58, 16], ['Navitas', 423, 330, 494, 285, 28], ['Nørreport and Letbanen', 435, 485, 500, 640, 20, 'Kystvejen'], ['The green point by Navitas', 610, 345, 690, 290, 8], ['Shipping Huset', 726, 656, 759, 772, 22, 'Bernhardt Jensens Boulevard'],
+    ['Dokk1 from inside', 417.2, -226.4, 425, -268, 25], ['Dokk1', 505, -200, 425, -268, 25], ['Europaplads', 293, -298, 303, -218, 37], ['Toldboden and Skolebakken', 318, 20, 331, -58, 16], ['Navitas', 423, 330, 494, 285, 28], ['Nørreport and Letbanen', 435, 485, 500, 640, 20, 'Kystvejen'], ['The green point by Navitas', 610, 345, 690, 290, 8], ['Shipping Huset', 726, 656, 759, 772, 22, 'Bernhardt Jensens Boulevard'],
   ],
 };
 // how a place looks on the map: its icon (ICONS in map.js), 1 to 3 = how soon its name shows when one zooms in, and solid: the building it is about gets the landmarks' colour (more than 1: every house within so many metres)
 const LOOK = {
+  'Rådhuset from inside': ['tower', 2], 'Aarhus Teater from inside': ['theatre', 2], 'The tropical house': ['tree', 2], 'Dokk1 from inside': ['book', 2], 'Musikhuset from inside': ['music', 2], 'The crypt church from inside': ['church', 2], 'Møntmestergården from inside': ['house', 2], 'Salling Rooftop': ['bag', 1],
+  'The cathedral from inside': ['church', 2], 'ARoS from inside': ['museum', 2], 'The rainbow panorama': ['museum', 1], 'The Dome from inside': ['dome', 1],
   'Åboulevarden': ['street', 2], 'Store Torv and the cathedral': ['church', 1], ARoS: ['museum', 1], Havnegade: ['anchor', 3], 'Rådhuset': ['tower', 1], Isbjerget: ['tower', 1, 62], Lighthouse: ['tower', 1], AARhus: ['tower', 2], 'Salling Tårnet': ['tower', 2],
   'The marina': ['boat', 1], Badehusene: ['wave', 2], Havnebadet: ['wave', 1], 'Irmahus and Kampanilen': ['tower', 3], Nicolinehus: ['tower', 3], 'Grundfos Kollegiet': ['tower', 3, 1], 'The canal by Thit Jensens Gade': ['wave', 3], 'Z-huset and the end of the boulevard': ['tower', 3], 'Bugtpromenaden and the bay': ['wave', 2], 'The point below Lighthouse': ['wave', 3],
   'Aarhus Teater': ['theatre', 1], 'Sankt Clemens Torv and Bro': ['street', 3], 'Magasin and Immervad': ['bag', 2], 'Vor Frue Kirke': ['church', 2], 'Vor Frue Kirke, the Catholic church': ['church', 3], 'Latin Quarter: Volden': ['street', 2], 'Latin Quarter: Graven': ['street', 3], 'Møllestien': ['house', 1], 'Vesterbro Torv': ['street', 2], Mejlgade: ['street', 2],
@@ -45,4 +47,8 @@ const LOOK = {
   'Aarhus H: the front': ['train', 1, 30], 'Aarhus H: under the train hall': ['train', 3, 1], 'Bruuns Bro and the tracks': ['train', 3], 'Bruuns Galleri and EY-Huset': ['bag', 2], Godsbanen: ['theatre', 1], 'The harbour crane': ['anchor', 1],
   'Søndergade': ['bag', 1], 'Telefontorvet and Busgaden': ['street', 3], 'Banegårdspladsen': ['street', 3], Musikhuset: ['music', 1], 'Ridehuset and Vester Allé': ['theatre', 3], Dokk1: ['book', 1], Europaplads: ['street', 2], 'Toldboden and Skolebakken': ['anchor', 3], Navitas: ['tower', 1], 'Nørreport and Letbanen': ['train', 2], 'The green point by Navitas': ['tree', 3], 'Shipping Huset': ['tower', 3],
 };
-export const PLACES = Object.values(AREAS).flat().map(([name, x, y, tx, ty, H, street]) => ({ name, x, y, tx, ty, H, street, h: Math.atan2(ty - y, tx - x), icon: LOOK[name]?.[0] || 'street', rank: LOOK[name]?.[1] || 3, solid: LOOK[name]?.[2] || 0 }));
+// places that are a room, a roof or a ring: the house and the spot in it (inside.js). On the large map they have a side of their own; those in OPEN are out of doors too and stand on both
+const INSIDE = { 'The cathedral from inside': ['cathedral'], 'ARoS from inside': ['aros'], 'The rainbow panorama': ['aros', 'ring'], 'The Dome from inside': ['aros', 'dome'],
+  'Rådhuset from inside': ['raadhus'], 'Aarhus Teater from inside': ['teater'], 'The tropical house': ['tropic'], 'Dokk1 from inside': ['dokk'], 'Musikhuset from inside': ['foyer'], 'The crypt church from inside': ['krypt'], 'Møntmestergården from inside': ['stue'], 'Salling Rooftop': ['salling'] };
+const OPEN = ['The rainbow panorama', 'Salling Rooftop'];
+export const PLACES = Object.values(AREAS).flat().map(([name, x, y, tx, ty, H, street]) => ({ name, x, y, tx, ty, H, street, h: Math.atan2(ty - y, tx - x), inside: INSIDE[name], open: !INSIDE[name] || OPEN.includes(name), short: name.replace(' from inside', ''), icon: LOOK[name]?.[0] || 'street', rank: LOOK[name]?.[1] || 3, solid: LOOK[name]?.[2] || 0 }));

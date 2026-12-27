@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LAYER as L } from './textures.js';
 import { hex, face } from './kit.js';
 import { workshop } from './workshop.js';
+import { mint, MINT_BLOCK } from './moentmester.js';
 import { rise } from './levels.js';
 import { reflect } from './cars.js';
 import { C, box, cyl, rod, merge } from './props.js';
@@ -97,7 +98,7 @@ const dannebrog = () => A.canvas(185, 140, g => { g.fillStyle = '#c0182b'; g.fil
 // What one can bump into is known before the start; the rest comes when `build` is called
 export function west(city, mat, night, world) {
   const block = [], line = (g, r, step = .9) => { for (let i = 1; i < g.length; i++) { const n = Math.max(1, Math.ceil(dist(g[i], g[i - 1]) / step)); for (let k = 0; k < n; k++) block.push([g[i - 1][0] + (g[i][0] - g[i - 1][0]) * k / n, g[i - 1][1] + (g[i][1] - g[i - 1][1]) * k / n, r]); } };
-  const H = city.hedges || []; for (const [k, , g] of H) line(g, k === 0 ? .5 : .25); block.push([-935.9, 356.9, 1.2], [-864.1, 384.2, 2.6], [-890.45, 306.2, 1.5]);
+  const H = city.hedges || []; for (const [k, , g] of H) line(g, k === 0 ? .5 : .25); for (const l of MINT_BLOCK) line(l, .35, .5); block.push([-935.9, 356.9, 1.2], [-864.1, 384.2, 2.6], [-890.45, 306.2, 1.5]);
   // along the canal in the street of 1974, tails and noses in line
   const A0 = [-930.4, 264.6], A1 = [-900.5, 231.2], way = Math.atan2(A1[1] - A0[1], A1[0] - A0[0]), l = dist(A0, A1), at = (u, o = 0) => [A0[0] + Math.cos(way) * u - Math.sin(way) * o, A0[1] + Math.sin(way) * u + Math.cos(way) * o], cars = OLD.map((t, i) => [...at(5 + i * 6.6 + 1.5 * rnd(i), .2), way + (i % 3 === 1 ? Math.PI : 0), t]);
   for (const [x, y, a, t] of cars) for (const u of [-1, 0, 1]) block.push([x + Math.cos(a) * u * t.L * .33, y + Math.sin(a) * u * t.L * .33, .8]);
@@ -107,7 +108,7 @@ export function west(city, mat, night, world) {
   // in steps, so that no single picture has to wait for all of it
   function* build() {
     const shop = workshop(city, night), { group, put, kit, pen, decal } = shop, solid = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 }), shiny = reflect(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .3, metalness: .1 }), .7), add = (g, m = solid) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; group.add(o); };
-    group.add(greenhouses(night)); yield; add(merge([pavilion(), kiosk(), mill(), moved(well(), -935.9, 356.9, .5)]));
+    group.add(greenhouses(night)); yield; mint(shop); yield; add(merge([pavilion(), kiosk(), mill(), moved(well(), -935.9, 356.9, .5)]));
     yield; add(merge(cars.map(([x, y, a, t]) => moved(oldCar(t), x, y, a))), shiny); put(barrel(), casks, { mat: solid });
     { const hang = [['pretzel', -966, 379], ['clock', -944, 357], ['wheel', -972, 346], ['boot', -925, 352]].flatMap(([k, x, y]) => { const best = walls.map((q, i) => { const p = on(q, q.l * .5, 0); return [dist(p, [x, y]) + (q.l < 6 ? 5 : 0), q]; }).sort((a, b) => a[0] - b[0])[0]; if (!best) return []; const p = on(best[1], best[1].l * .5 + .66, 0); return [moved(SIGN[k](), ...p, out(best[1]), 2.75)]; }); if (hang.length) add(merge(hang), shiny); }
     yield; // flags along the quay and at the entrance

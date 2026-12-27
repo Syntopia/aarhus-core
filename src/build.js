@@ -6,6 +6,7 @@ const open = async bytes => JSON.parse(await new Response(new Blob([bytes]).stre
 const parts = (v, out = new Set()) => { if (ArrayBuffer.isView(v)) out.add(v.buffer); else if (v instanceof ImageBitmap) out.add(v); else if (v && typeof v === 'object') for (const k in v) if (Array.isArray(v) && typeof v[k] !== 'object') break; else parts(v[k], out); return out; };
 const send = (job, out) => self.postMessage({ job, out }, [...parts(out)]);
 const JOBS = {
+  async lean(on) { const { lean } = await import('./lean.js'); lean.on = on; },
   async city(bytes) { const { setHills } = await import('./levels.js'); city = await open(bytes); if (city.hills) setHills(city.hills); },
   async surfaces() { const { paintSurfaces } = await import('./textures.js'); send('surfaces', paintSurfaces()); },
   async goods() { const { cutGoods } = await import('./rooms.js'); send('goods', await cutGoods()); },

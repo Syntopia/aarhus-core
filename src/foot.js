@@ -12,7 +12,7 @@ export function solids(city) {
 }
 
 export function foot({ world, hits, solid, frame, car, cars, step, canvas, active, S }) {
-  const p = { x: 0, y: 0, z: 0, h: 0, tilt: 0, v: 0, up: undefined, wide: .5, air: false, gas: 0, side: 0, afoot: true, vx: 0, vy: 0, vz: 0, car }; let stride = 0, strideScale = 1;
+  const p = { x: 0, y: 0, z: 0, h: 0, tilt: 0, v: 0, up: undefined, wide: .5, air: false, gas: 0, side: 0, afoot: true, vx: 0, vy: 0, vz: 0, car }; let stride = 0, strideScale = 1, held = false, dip = 0;
   const things = (x, y, r, each) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const b of hits.get((Math.floor(x / 6) + i) + ',' + (Math.floor(y / 6) + j)) || []) if ((b[3] === undefined || !!b[3] === !!p.up) && Math.hypot(b[0] - x, b[1] - y) < b[2] + r) each(b[0], b[1], b[2] + r); };
   const room = (x, y) => { if (world.dist(x, y, p.up) < .45) return false; let ok = true; things(x, y, .3, () => { ok = false; }); return ok; };
 
@@ -24,17 +24,17 @@ export function foot({ world, hits, solid, frame, car, cars, step, canvas, activ
   return {
     p, room, free() { if (locked()) document.exitPointerLock(); },
     // stand at the nearest open spot
-    stand(x, y, h, up) { stride = -.45; p.up = up; let at = [x, y]; for (let r = 0, hit = false; r < 220 && !hit; r += r < 12 ? .6 : 2) for (let k = 0, n = Math.max(1, Math.round(r * 2.5)); k < n; k++) { const a = k / n * 2 * Math.PI, q = [x + Math.cos(a) * r, y + Math.sin(a) * r]; p.up = level(q[0], q[1], p.up); if (room(...q)) { at = q; hit = true; break; } } Object.assign(p, { x: at[0], y: at[1], v: 0, vx: 0, vy: 0, vz: 0, tilt: 0, air: false }); if (h !== undefined) p.h = h; p.up = level(p.x, p.y, p.up); p.z = world.height(p.x, p.y, p.up) + EYE; },
-    hover(x, y, z, h, tilt, rise = 0) { Object.assign(p, { x, y, z, h, tilt, v: 0, vx: 0, vy: 0, vz: rise, air: true, up: undefined }); },
+    stand(x, y, h, up) { stride = -.45; p.indoors = null; p.up = up; let at = [x, y]; for (let r = 0, hit = false; r < 220 && !hit; r += r < 12 ? .6 : 2) for (let k = 0, n = Math.max(1, Math.round(r * 2.5)); k < n; k++) { const a = k / n * 2 * Math.PI, q = [x + Math.cos(a) * r, y + Math.sin(a) * r]; p.up = level(q[0], q[1], p.up); if (room(...q)) { at = q; hit = true; break; } } Object.assign(p, { x: at[0], y: at[1], v: 0, vx: 0, vy: 0, vz: 0, tilt: 0, air: false, leap: false }); if (h !== undefined) p.h = h; p.up = level(p.x, p.y, p.up); p.z = world.height(p.x, p.y, p.up) + EYE; },
+    hover(x, y, z, h, tilt, rise = 0) { Object.assign(p, { x, y, z, h, tilt, v: 0, vx: 0, vy: 0, vz: rise, air: true, leap: false, up: undefined }); },
 
     walk(dt, on) {
-      const x0 = p.x, y0 = p.y;
+      const x0 = p.x, y0 = p.y, here = p.indoors || world; // indoors: the walls of the room one is in (church.js)
       p.h += (on('ArrowLeft') - on('ArrowRight')) * 1.9 * dt; const f = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'), s = on('KeyD') - on('KeyA'), l = Math.hypot(f, s) || 1, top = on('ShiftLeft', 'ShiftRight') ? 6 : 2.3, c = Math.cos(p.h), q = Math.sin(p.h), k = 1 - Math.exp(-dt * 10);
       p.vx += ((c * f + q * s) / l * top - p.vx) * k; p.vy += ((q * f - c * s) / l * top - p.vy) * k; p.x += p.vx * dt; p.y += p.vy * dt; p.up = level(p.x, p.y, p.up);
       const out = (bx, by, r) => { const dx = p.x - bx, dy = p.y - by, d = Math.hypot(dx, dy) || .001; if (d < r) { p.x += dx / d * (r - d); p.y += dy / d * (r - d); } };
-      for (let i = 0; i < 2; i++) { const d = world.dist(p.x, p.y, p.up); if (d < .35) { const g = world.grad(p.x, p.y, p.up), m = Math.min(.5, .35 - d); p.x += g[0] * m; p.y += g[1] * m; } }
-      things(p.x, p.y, .28, out); for (const u of [-1.25, 0, 1.25]) out(car.x + Math.cos(car.h) * u, car.y + Math.sin(car.h) * u, 1.15);
-      for (const a of cars) if (a.p && Math.hypot(a.x - p.x, a.y - p.y) < 8 && !!a.up === !!p.up) for (const u of a.type === 'bus' ? [-4.6, -2.3, 0, 2.3, 4.6] : [-1.2, 0, 1.2]) out(a.x + Math.cos(a.h) * u, a.y + Math.sin(a.h) * u, a.type === 'bus' ? 1.6 : 1.2);
+      for (let i = 0; i < 2; i++) { const d = here.dist(p.x, p.y, p.up); if (d < .35) { const g = here.grad(p.x, p.y, p.up), m = Math.min(.5, .35 - d); p.x += g[0] * m; p.y += g[1] * m; } }
+      if (!p.indoors) { things(p.x, p.y, .28, out); for (const u of [-1.25, 0, 1.25]) out(car.x + Math.cos(car.h) * u, car.y + Math.sin(car.h) * u, 1.15);
+      for (const a of cars) if (a.p && Math.hypot(a.x - p.x, a.y - p.y) < 8 && !!a.up === !!p.up) for (const u of a.type === 'bus' ? [-4.6, -2.3, 0, 2.3, 4.6] : [-1.2, 0, 1.2]) out(a.x + Math.cos(a.h) * u, a.y + Math.sin(a.h) * u, a.type === 'bus' ? 1.6 : 1.2); }
       // Count only ground actually covered, after walls and traffic push us
       // back. Lengthening strides keep the camera and footfalls together.
       const speed = Math.hypot(p.vx, p.vy);
@@ -42,7 +42,7 @@ export function foot({ world, hits, solid, frame, car, cars, step, canvas, activ
       if (p.v > .45) {
         const was = stride;
         stride += dt * p.v / ((.71 + .19 * p.v) * strideScale);
-        if (Math.floor(stride) !== Math.floor(was)) {
+        if (!p.leap && Math.floor(stride) !== Math.floor(was)) {
           strideScale = .95 + .1 * Math.random();
           step(p);
         }
@@ -50,7 +50,9 @@ export function foot({ world, hits, solid, frame, car, cars, step, canvas, activ
         // Start the next stride with a short step, even after a long pause.
         stride = -.45;
       }
-      p.z += (world.height(p.x, p.y, p.up) + EYE - p.z) * (1 - Math.exp(-dt * 12));
+      // a jump: about half a metre up, once for every press of space. Afterwards the knees give a little
+      const floor = here.height(p.x, p.y, p.up) + EYE, key = on('Space') > 0; if (key && !held && !p.leap && Math.abs(p.z - floor) < .25) { p.leap = true; p.vz = 3.3; } held = key;
+      if (p.leap) { p.vz -= 9.81 * dt; p.z += p.vz * dt; stride = -.45; if (p.vz < 0 && p.z <= floor) { p.z = floor; p.leap = false; dip = Math.min(.14, -p.vz * .032); p.vz = 0; step(p); } } else p.z += (floor - p.z) * (1 - Math.exp(-dt * 12)); dip *= Math.exp(-dt * 9);
     },
 
     fly(dt, on) {
@@ -62,6 +64,6 @@ export function foot({ world, hits, solid, frame, car, cars, step, canvas, activ
     },
 
     // the eye: a step rocks the walker a little, as far as the handheld setting allows
-    aim(camera, eye) { const go = p.air ? 0 : Math.min(1, p.v / 2.3) * Math.min(1.5, S.camShake), a = stride * Math.PI; eye.set(p.x + Math.cos(p.h) * Math.cos(p.tilt), 0, -(p.y + Math.sin(p.h) * Math.cos(p.tilt))); camera.position.set(p.x - Math.sin(p.h) * Math.sin(a) * .012 * go, p.z + Math.abs(Math.sin(a)) * .035 * go, -(p.y + Math.cos(p.h) * Math.sin(a) * .012 * go)); eye.y = camera.position.y + Math.sin(p.tilt); camera.lookAt(eye); },
+    aim(camera, eye) { const go = p.air ? 0 : Math.min(1, p.v / 2.3) * Math.min(1.5, S.camShake), a = stride * Math.PI; eye.set(p.x + Math.cos(p.h) * Math.cos(p.tilt), 0, -(p.y + Math.sin(p.h) * Math.cos(p.tilt))); camera.position.set(p.x - Math.sin(p.h) * Math.sin(a) * .012 * go, p.z - (p.air ? 0 : dip) + (p.leap ? 0 : Math.abs(Math.sin(a)) * .035 * go), -(p.y + Math.cos(p.h) * Math.sin(a) * .012 * go)); eye.y = camera.position.y + Math.sin(p.tilt); camera.lookAt(eye); },
   };
 }

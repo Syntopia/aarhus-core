@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { W, FLOOD, HILL } from './weather.js';
 import { SHOPS } from './rooms.js';
-import { FINE } from './spill.js';
+import { fine } from './spill.js';
 const HEIGHTS = [.7, 4, 9, 17], SKY = .8; // metres; pixels per metre
 export const T = { uLight: { value: null }, uSpill: W.uSpill, uLF: W.wFrame, uCity: { value: 1 }, uGlowK: { value: 1 }, wNight: W.wNight, wFlood: W.wFlood, wFloodA: W.wFloodA, uFloodNear: W.uFloodNear, wHill: W.wHill, wHillF: W.wHillF };
 
@@ -27,7 +27,7 @@ b+=in0*24.*vec3(.17,.15,.12);gl_FragColor=uMode==0?vec4(up/24.,c0/24.,c1/24.*.4+
 // what drawSpill in spill.js needs, and what it gives
 export const spillOf = (city, lamps) => ({ w: Math.round(W.wFrame.value.z), h: Math.round(W.wFrame.value.w), x0: W.wFrame.value.x, y1: -W.wFrame.value.y, shops: SHOPS, lamps: lamps.map(l => [l[0], l[1]]), nave: city.buildings.filter(b => /Aarhus Domkirke/.test(b.name || '')).map(b => ({ y: b.y, r: b.r })), trees: city.props.trees.map(t => [t[0], t[1], t[2]]) });
 export function showSpill(data) {
-  const w = Math.round(W.wFrame.value.z), h = Math.round(W.wFrame.value.w), t = new THREE.DataTexture(data, w * FINE, h * FINE); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; T.uSpill.value = t; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; };
+  const w = Math.round(W.wFrame.value.z), h = Math.round(W.wFrame.value.w), t = new THREE.DataTexture(data, w * fine(), h * fine()); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; T.uSpill.value = t; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; };
 }
 
 const CODE = `
