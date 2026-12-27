@@ -2,7 +2,7 @@
 // Who does what in the start is settled beforehand: the page itself is busy while they work and could not hand out the next piece in time.
 // One of them, `land`, makes the houses that come near afterwards, one tile at a time.
 import { lean } from './lean.js';
-const KNOW = new Set(['town', 'houses', 'lamps']); // what a worker is told to remember: no answer comes, and a new one hears it all again
+const KNOW = new Set(['town', 'houses', 'lamps', 'ward']); // what a worker is told to remember: no answer comes, and a new one hears it all again
 export function crew(town, told = () => {}) {
   const cores = navigator.hardwareConcurrency || 4, big = cores >= 8 && !lean.on, heard = {}, team = new Set(); let fail, broken = null, rested = false, timer = 0;
   const waits = new Set(), failed = new Promise((_, no) => { fail = e => { log(e); broken ||= e; no(e); for (const f of waits) f(e); }; }), log = e => { console.error(e); globalThis.LOG?.fail?.(e.message); }; failed.catch(() => {});
@@ -12,22 +12,22 @@ export function crew(town, told = () => {}) {
   const post = (m, { job, data }) => m.w.postMessage({ job, data }), stop = m => { m.w?.terminate(); m.w = null; };
   const begin = m => { const w = m.w = new Worker(new URL('./build.js', import.meta.url), { type: 'module' }); w.onerror = e => { if (m.w === w) died(m, new Error('A worker stopped: ' + (e.message || 'could not start'))); }; w.onmessage = e => { if (m.w === w) hear(m, e.data); }; post(m, { job: 'lean', data: lean }); for (const t of m.told) post(m, t); return m; };
   const hire = () => { const m = begin({ told: [], todo: [] }); team.add(m); return m; };
-  const ask = (m, job, data) => { const t = { job, data, tries: 0 }; if (KNOW.has(job)) { m.told = m.told.filter(o => o.job !== job); m.told.push(t); if (m.w) post(m, t); return; } m.todo.push(t); m.w ? post(m, t) : begin(m) && post(m, t); if (m === land) watch(); };
+  const ask = (m, job, data) => { const t = { job, data, tries: 0 }; if (KNOW.has(job)) { m.told = m.told.filter(o => o.job !== job || job === 'ward' && o.data.k !== data.k); m.told.push(t); if (m.w) post(m, t); return; } m.todo.push(t); m.w ? post(m, t) : begin(m) && post(m, t); if (m === land) watch(); };
   // nobody will do this one: who waits for it is told, so that the rest goes on
-  const giveUp = ({ job, data }, e) => { const error = e.message; if (job === 'house') heard.house?.({ key: data.key, error }); else if (job === 'people') for (const name of data) heard.people?.({ name, error }); else if (job !== 'spill') fail(e); };
+  const giveUp = ({ job, data }, e) => { const error = e.message; if (job === 'house') heard.house?.({ key: data.key, error }); else if (job === 'people') for (const name of data) heard.people?.({ name, error }); else if (job === 'lay' || job === 'view') heard[job]?.({ k: data.k, turn: data.turn, error, last: true }); else if (job === 'far') heard.far?.({ error }); else if (job !== 'spill') fail(e); };
   const end = (m, t) => { const i = m.todo.indexOf(t); if (i >= 0) m.todo.splice(i, 1); };
   const hear = (m, { job, out, error }) => {
     if (error) { const t = m.todo.find(t => t.job === job), e = new Error('Worker, ' + job + ': ' + error); if (!t) rested ? log(e) : fail(e); else if (t.tries++ < 1) post(m, t); /* once more: what is left of it */ else { end(m, t); giveUp(t, e); } if (m === land) watch(); return; }
     // the ground and the people come in several pieces
-    const part = job === 'soil' ? 'ground' : job, t = m.todo.find(t => t.job === part && (job !== 'house' || t.data.key === out.key) && (job !== 'spill' || t.data.i === out.i && t.data.j === out.j));
-    if (t) { if (job === 'soil') t.data = t.data.filter(k => k !== out.k); if (job === 'people') t.data = t.data.filter(n => n !== out.name); if (!/^(ground|people)$/.test(part) || !t.data.length) end(m, t); }
-    if (m === land) watch(); if (out.error) log(new Error(`Worker, ${job} ${out.key || ''}: ${out.error}`)); else told(job); if (job !== 'spill' || !out.error) heard[job]?.(out);
+    const part = job === 'soil' ? 'ground' : job, t = m.todo.find(t => t.job === part && (job !== 'house' || t.data.key === out.key) && (job !== 'spill' || t.data.i === out.i && t.data.j === out.j) && (job !== 'lay' && job !== 'view' || t.data.k === out.k && t.data.turn === out.turn));
+    if (t) { if (job === 'soil') t.data = t.data.filter(k => k !== out.k); if (job === 'people') t.data = t.data.filter(n => n !== out.name); if (job === 'lay' ? out.last : !/^(ground|people)$/.test(part) || !t.data.length) end(m, t); }
+    if (m === land) watch(); if (out.error) log(new Error(`Worker, ${job} ${out.key || out.k || ''}: ${out.error}`)); else told(job); if (job !== 'spill' || !out.error) heard[job]?.(out);
   };
   // A worker that is gone is replaced, and the new one goes on with what was not answered. What it was busy with gets one more try
   const died = (m, e) => { log(e); stop(m); const t = m.todo[0]; if (t && ++t.tries > 1) { m.todo.shift(); giveUp(t, e); } if (m.todo.length && !m.w) { begin(m); for (const t of m.todo) post(m, t); } if (m === land) watch(); };
 
   let land = null; land = hire(); const paint = hire(), walls = big ? [hire(), hire()] : [lean.level ? paint : hire()] /* one fewer where memory ran out */, folk = big ? hire() : paint, garage = big ? hire() : paint, texts = town.tiles.map(t => t.text);
-  for (const m of [land, ...walls]) ask(m, 'town', { core: town.core, texts }); ask(paint, 'surfaces'); ask(folk, 'goods'); ask(garage, 'cars');
+  for (const m of [land, ...walls]) ask(m, 'town', { core: town.core, outer: town.outer, texts }); ask(paint, 'surfaces'); ask(folk, 'goods'); ask(garage, 'cars');
   // When nobody has asked for a house or for light for a while, `land` is sent home too: it sits on some 150 MB. The next job hires it anew. And one that does not answer for a minute is taken for dead
   const watch = () => { clearTimeout(timer); if (rested && land.w) timer = land.todo.length ? setTimeout(() => died(land, new Error('A worker stopped: no answer')), 60000) : setTimeout(() => stop(land), 8000); };
   return {
@@ -43,6 +43,9 @@ export function crew(town, told = () => {}) {
     houses(data, list, each) { heard.house = each; for (const m of [land, ...walls]) ask(m, 'houses', data); const who = [...walls, ...walls, land]; list.forEach((t, i) => ask(who[i % who.length], 'house', t)); },
     house(job) { ask(land, 'house', job); },
     lamps(data) { ask(land, 'lamps', data); }, spill(at, each) { heard.spill = each; ask(land, 'spill', at); },
+    // a tile of the outer town: its text, and the number its first house gets. Then come its pieces (ward-lay.js); each: { k, part, … } or { k, error }. far: all tiles as seen from afar; view: the shapes of one of them (far.js)
+    ward(data, each) { heard.lay = each; ask(land, 'ward', data); ask(land, 'lay', { k: data.k, turn: data.turn }); }, unward(k) { land.told = land.told.filter(t => t.job !== 'ward' || t.data.k !== k); if (land.w) land.w.postMessage({ job: 'unward', data: k }); },
+    far(bytes, each) { heard.far = each; ask(land, 'far', bytes); }, view(data, each) { heard.view = each; ask(land, 'view', data); },
     // the start is over: only one is left
     rest() { rested = true; for (const m of team) if (m !== land) { stop(m); team.delete(m); } watch(); }, get size() { return [...team].filter(m => m.w).length; },
   };

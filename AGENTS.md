@@ -26,7 +26,8 @@ A browser driving game in the real Aarhus: old town, Aarhus Ø, Øgaderne, Trøj
 ```
 npm run fetch      OpenStreetMap: data/osm.json, osm-oe.json, osm-uni.json, osm-west.json, osm-south.json and the addresses, osm-addr.json and osm-addr-south.json, and the bus lines, osm-bus.json (a name as argument fetches only that one)
 npm run heights    building heights from the municipal 3D model of 2006
-npm run data       scripts/build-data.mjs, about 20 seconds
+npm run terrain    the lie of the land in the outer town
+npm run data       scripts/build-data.mjs, about 20 seconds, then scripts/outer.mjs
 ```
 
 `npm run data` writes `data/city.json` (readable, for looking things up) and what the game loads: `public/data/core.bin` (roads, lines, junctions, hills) and `public/data/tiles/x_y.bin`, one for each 512 m with its houses, ground, props and four pieces of 256 m of the grids. `scripts/tiles.mjs` cuts the town up and checks that the tiles joined give the same town. `src/tiles.js` opens them.
@@ -46,12 +47,53 @@ Surfaces are cut from each other in order: each `take()` in build-data gets what
 4. Fetch aerial tiles for the new part (below) and compare.
 5. Measure the frame time in the **old** part too. Draw things in tiles and give props a view distance (`src/props.js`).
 
-Wished for in the next extension (user, 27 December 2026): **Gellerupparken**. It lies west of Åby Ringvej, so an outline that stops at Ringvejen misses it. Before that, finish loading the town by tiles (traffic, bus lines, props, hand-made places and distant houses; the start still reads all 36 tiles), let the build redo only changed tiles, and write rules for villas, terraced houses, large estates and industry.
+These steps are for the inner town. The rest of the map is made by rule, tile by tile: see the next section.
+
+### The outer town (out past Ringvejen, west to Gellerupparken)
+
+Built 27 December 2026. The town of before is the **inner** one, read whole at the start as ever. Round it lie 214 files of 512 m ("wards") on the same lattice, 29.7 MB in all (extended the same day to the southern woods and shore, Brabrand Sø with the rowing stadium at its western end, Risskov and Skejby), of which only those near the player are fetched.
+
+- `npm run outer` (after `npm run data`, which runs it too): 37 s for everything, a few seconds when nothing changed. It builds a tile again only if its map data, terrain, code, neighbours or its lines in `src/marks/plan.js` changed; stamps are in `data/wards`. `node scripts/outer.mjs 3,-2` makes one tile, `--all` every one. **It writes the grids of 23 of the inner tiles as well**, so `build-data.mjs` alone leaves holes along the join.
+- Files: `public/data/wards/x_y.bin` (one tile), `far.bin` (plain houses, main streets, woods and water of all: the view from afar and the map; 0.7 MB after the start), `outer.bin` (outline, terrain, sea, shop names, raised streets; 0.13 MB at the start). `scripts/ward.mjs` makes a tile, with rules for villas, terraced houses, flats, estates, halls and offices (`SUBURB` in `src/buildings.js`).
+- To extend: another rectangle in `OUT` in `scripts/outer.mjs`, its boxes in `scripts/fetch-osm.sh`, and `DEM` in `scripts/fetch-terrain.mjs` if it reaches further. Nothing is added to the start but terrain.
+- In the game `src/wards.js` keeps two rings round whoever is followed: `near` (all of a tile) and `sight` (far view), both in `SPAN` in main.js. A tile comes in parts (`PARTS`), each joining in a picture of its own. **Whatever must know of a tile needs an add and a remove**: grids, maps, walls for flying, houses, plain houses, street things, streets, parked cars, lights, loose things. Fly away and back and compare counts (`world.block.length`, `homes.all.length`): they must be the same.
+- `city` holds only the inner town. For streets out there use `abroad` in main.js or `outer.street`, which also knows tiles that are not loaded.
+- Anything that moves the player far goes through `travel` in main.js: it waits for the tiles and shows a short line. A tile that is missing counts as a wall.
+- A house belongs to the inner town by **place** (`seen` in `scripts/outer.mjs`), not only by its number: the inner builder cuts some into parts and steps with numbers of their own. Without that, 222 stood in both, some with their walls flickering through each other. `npm test` checks.
+- Houses there are numbered from 10000, 1000 for each tile. A tile with more than 1000 houses would break that; `npm test` checks.
+- Terrain: Mapterhorn's 10 m heights, blended over 300 m into the inner town, which is flatter than the real one. Where the 2006 model reaches (x > −4300, y < 2300) it gives house heights and roofs; further out they come from storeys in the map or by rule. So **all heights in Gellerup are tagged or guessed**, none measured.
+- Streets above others: `scripts/raise.mjs` finds crossings without a joint, lifts the upper street 5.3 m (3.3 over a path, or to its real level), and lets everything joined to it fall 1 in 20. The ground below is straightened, since the height data still held traces of the bridges. `src/over.js` is the table, read by `src/levels.js`; there `lift(x, y)` without a level is the **ground**, unlike at the station. The camera of a car below such a street must use the lower level too (`pose` in main.js). Where a raised street is less than `LOW` above the ground, nothing passes below. The look (`src/overpass.js`) and all ramps are by rule.
+- The suburbs are quieter: `THIN` in `src/life.js`, metres of street for each car, bike and walker.
+- By rule or guessed: colours, windows, most roofs, hedges, bushes, street lamps where the map has none, parked cars, woods. Only the landmarks below are modelled by hand, and **nothing has been compared with aerial photos**: none have been fetched for it.
+- Not there yet: house numbers, bus lines, trams and trains (only rails), traffic lights on raised streets, sounds of their own.
+- On 27 December 2026, 1400 × 800, before and after: the station 22.7 and 22.6 ms per picture, Sankt Clemens Bro 20.3 and 19.9; out there 17 to 23. Phone settings, both versions in turn: 16.8 to 22.0 before, 17.1 to 18.8 after; out there 13 to 17. A jump to Gellerup takes 1.1 to 1.3 s on a fast line. Flying to four corners and back left nothing behind.
+
+### Landmarks of the outer town (`src/marks/`)
+
+Built 27 December 2026 after the user's pictures in `data/references/` (reference only; that folder is never committed or shipped).
+
+- `src/marks.js` fetches a landmark's module when somebody comes within its `far`, builds it a step per picture (`yield`), and drops it again. One module each in `src/marks/`: `export default function* (w, extra)`. `kit.js` has the tools (`tools(w, z)`), `deer.js` and `shore.js` are shared by some.
+- `src/marks/plan.js` is the table, read by the game **and** by `scripts/ward.mjs` and `build-data.mjs`: place, reach, and `own`, the OpenStreetMap houses it draws itself. Such a house is not drawn by the tile but still blocks. `ROWS` are terraced rows, `BARE` places without scattered trees and cars, `SPLIT` cuts a house in two so that a street passes (block B4 in Gellerup), `TAGS` gives houses a colour and storeys, `HARD` is shore that is a quay though grass lies behind. After a change there run `npm run outer`. An `own` house without a module that draws it is invisible.
+- Things that move go through `t.mover` or `extra.moving` (which gets the player as third argument); lamps through `extra.lamps`. Reeds, brooks, fences and lookout towers are tools too.
+- Storcenter Nord (`nord.js`) and INCUBA Next (`incuba.js`) are after photos, drawings and pieces of the aerial photo from the user; the two Google Earth pictures sent with them were not used. INCUBA's tower has 12, 16, 18 and 20 storeys, as the map and the architects' drawings say; seen from the street, a setback hides half a row, which was once miscounted as fewer. `PAVED` in `plan.js` are squares with slabs that the map leaves out or calls grass. Left out: the steps up to Storcenter Nord's entrance; the round place by INCUBA is sunk in reality and lies on the ground here.
+- Skejby hospital (`auh.js`): the white ward blocks are two long stepped outlines (`OVER`) on top of the brick wings, from the aerial photo. Its two bridges to the Forum stand on one pier each in the tiles (`SPLIT`), so one can pass below.
+- The rowing stadium (`rowing.js`), Gellerup Kirke (`kirke.js`) and Gellerupbadet (`badet.js`), 27 December 2026, are after 18 pictures from the user, listed in `data/references/NEW.md`. The pool inside the bath is not modelled.
+- Heights in a module are above the ground at one point (`z`); on a slope take the highest corner.
+- Each file's first line says what is measured, judged and by rule. Mostly judged: heights, windows, colours. Guessed: where the deer stand. Left out: the murals on Bazar Vest, the guard at the palace, Gellerup's footbridge with arches (not in the map).
+- Shore: `shore()` in `ward.mjs` says for each corner whether sand or grass runs out (1) or it is open below a jetty (2); otherwise it is a quay. Water runs on below jetties (`layWater`). No plain land is drawn over the sea (`src/far.js`, `country` in `src/ground.js`).
+- To test: fly there, then away and back, and compare counts; on 27 December 2026 they were the same after three journeys. No flicker at ten landmarks. Frame time in the old town against the last commit, in turn, on a busy computer: 36 to 39 ms and 37 to 39 at the station; phone settings 16.0 and 15.1. At six landmarks 13 to 24 ms.
+- Run one test browser at a time: several at once made the user's computer unusable.
+
+### Hedges
+
+- `src/hedge.js` is the only hedge: a dark core with leaves of `src/trees.js` laid loosely over it, in pieces of 1.2 m (`laid`, `along`). The user rejected hedges made of plain boxes (27 December 2026): never draw one as a box, and do not thin the leaves close by, or the bare core shows.
+- They stand along villa roads by rule (`props.hedge`, `ward.mjs`: whole rows, no single pieces), along the map's hedges in the garden and Den Gamle By (`city.hedges`), round the cemetery (`props.rim`) and at landmarks (`t.hedges`). The knee-high clipped edges of single graves are still boxes.
+- Full leaves within about 12 m of a block of 30 m, a quarter as many to 60 m, fewer beyond, none past 300 m. On 27 December 2026, on a busy computer, with and without hedges in turn in three villa streets: 0 to 5 ms of 24 to 30; earlier, with less thinning further off and a calmer computer, 1.5 to 2 of 17 to 19.
 
 ### The edge of the map
 
-- `src/edge.js` works out, in the browser, what hides the land outside: a strip of grass 15 m wide, two rows of scrub, two of trees, and red and white barriers where a street is cut off (87). It follows `city.area`, so it moves with the map. It leaves out the sea, the river, railway lines and houses. Drawn by `src/props.js`; working it out takes about 80 ms in node.
-- The houses beyond (`city.back`) have windows drawn by a shader (`windows` in `src/ground.js`), and the land has lawns and tufts (`gardens`), for the view from the air.
+- `src/edge.js` works out, in `scripts/outer.mjs`, which shares it out over the tiles, what hides the land outside: a strip of grass 15 m wide, two rows of scrub, two of trees, and red and white barriers where a street is cut off (58). It follows the outline of the whole map, so it moves with it. It leaves out the sea, the river, railway lines and houses. Drawn by `src/props.js`; working it out takes about 80 ms in node.
+- Beyond the edge lies plain land; there are no houses there any more. Those of the far view have windows drawn by a shader (`windows` in `src/ground.js`), and the land has lawns and tufts (`gardens`), for the view from the air.
 - Things outside the map are taken out in build-data (bike stands, crossings, stop lines).
 - On 27 December 2026: 0 to 3 ms more per picture right at the edge, nothing in the old town.
 
@@ -221,7 +263,7 @@ Built 27 December 2026, so that the map can grow and phones can carry it. Distan
 - Shapes have their own zero point (`Pen(o)`, `mesh.position`), so corners stay exact however far the town reaches. In a shader use `vWp`, never `position` as a place in the town.
 - After a jump of more than 150 m the nearest shapes come first (about 0.1 s) and the last picture stays until the ground is there.
 - `workshop.finish` empties the pen, and `team.take(job)` hands a result over once: do not keep either.
-- Not done: the start still reads all 36 tiles, because hand-made places, traffic and props want the whole town. A much larger map needs those per tile as well. Phones still get unpacked textures.
+- The start still reads all 36 tiles of the inner town, because hand-made places, traffic and props want all of it. The outer town does not (`src/wards.js`). Phones still get unpacked textures.
 - Development scripts call `settle(x, y)` in `scripts/settle.js`, which goes there and waits until all is in. `zfight`, `tour-check`, `look` and `compare` do it themselves and are all asynchronous now.
 - Measured on 27 December 2026, old and new in turn. Graphics memory after the start, 1400 × 800: 1551 MB, then 1085; phone settings 841, then 401. (Earlier figures left out the daylight map, 150 MB, which `gpu-mem.js` did not count.) Buffers held in ordinary memory: 1153 MB, then about 320; phone 1002, then 218. Time per picture in the street the same, from the air 60 against 72 ms on a busy computer. Flying across the town at 50 m/s: median 16.5 against 22 ms, slowest hundredth 33 to 36 against 45. Start 3.8 against 4.4 s. None of it tried on a real phone.
 
@@ -334,7 +376,7 @@ Corrected from the photos on Aarhus Ø so far: car parks and the ferry terminal 
 ## Things that give way: physics
 
 - Rapier (`@dimforge/rapier3d`, Apache-2.0) runs in a worker, `src/physics-work.js`; `src/physics.js` is the page's side. It is fetched when all houses and people stand (about 1.2 MB gzipped), and only things within about 40 m of the player exist in it. "Things fall over" in the panel (`S.physics`) turns it off. The Tour, flying and the rooms run without it.
-- `MOVABLE` in `src/movable.js` lists everything loose: furniture, benches, bins, small signs, bus stop poles, bollards, low street-name signs, parked bikes and parked cars. They are drawn with the rest of the town until hit; then `physics.js` takes them out and draws them itself. A new kind needs a shape in `src/movable-shapes.js` and `movable(…)` or an item with `own: { pose, back }`. Lamp posts, traffic lights, trees and tubs in the ground stay firm.
+- `MOVABLE` in `src/movable.js` lists everything loose: furniture, benches, bins, small signs, bus stop poles, bollards, low street-name signs, parked bikes and parked cars. They are drawn with the rest of the town until hit; then `physics.js` takes them out and draws them itself. A new kind needs a shape in `src/movable-shapes.js` and `movable(…)` or an item with `own: { pose, back }`. Posts and trees bend or break: see below. Tubs in the ground stay firm.
 - What nobody has touched is a fixed body and becomes loose only when the player or something moving is about to touch it (`rouse`). Do not make it loose from the start: things overlap in the map and push each other away. `firm` means only a car moves it.
 - Traffic, cyclists and people on foot are handed over by `strike` in `src/life.js` a moment before the blow (`collide`), and taken back by `resume`. Who falls goes limp (below), lies 2.4 s, gets up and walks on. A locked bike's owner beside it counts as a person too. No blood.
 - Limp bodies: `src/limp-plan.js` is the body, eleven parts and their joints; `limp()` in the worker hangs them together (knees and elbows bend one way only), `src/limp.js` draws them and lets them get up by way of a crouch. The figures have no bones on the page: the shader bends the baked pose somebody was hit in, so nothing jumps. `bake` in `src/people.js` stores the joints of every pose and, for each point, its two parts (`limb`). At most 24 at once.
@@ -349,6 +391,13 @@ Corrected from the photos on Aarhus Ø so far: car parks and the ferry terminal 
 - `RACK`: a bike rack is solid only while the physics is off.
 - Judged, not measured: all weights, how easily things tip, which poles are firm.
 
+### Posts, trees and hard blows
+
+- `src/crash.js` is the arithmetic, without three.js, so it is tested in node; `src/posts.js` bends and breaks what is hit and hands the broken part to the physics. Without the physics the post still bends and falls.
+- Limits (judged, for a car of ordinary weight): a street lamp bends about 23° at 20 km/h and breaks at 35 to 40; a traffic light at 31 to 35; a tree of 6 m at about 50, 10 m at 80 to 90, 12 m at about 110. Trunks thicker than 0.36 m hold.
+- What breaks takes only part of the speed: at 120 km/h through a lamp the car goes on at about 99. A blow beside the middle turns the car and throws it aside. Walls work the same way: at a slant one glances off.
+- Top speed is 120 km/h. The car is never flung upward.
+
 ### The player's car
 
 - `src/tyres.js`, plain functions without three.js, so it can be tested in node. Two axles with limited grip; braking, pulling and cornering share it. No anti-lock brakes, but for the first 1.4 to 1.9 s of full pressure the wheels are held just short of locking (`footing`), so that one can brake and steer; whoever stays on the pedal locks them. The user found that braking and steering together did not work without it. Weight moves forward when braking, so braking hard in a bend brings the tail round. `HOLD` is grip by paving, dry and wet.
@@ -356,6 +405,28 @@ Corrected from the photos on Aarhus Ø so far: car parks and the ferry terminal 
 - On level ground the car never rolls over, as in reality. It takes a kerb hit sideways (tips from about 7.5 m/s, below that it hops) or a very hard blow from the side. Then it is a body rolling from corner to corner (`tumble`), slides to rest, and is put on its wheels after about 2 s.
 - In node, full brakes from 50 km/h: 14 m on dry asphalt, 19 m on wet; braking and steering at once turns the car 52° and 39° in the first second. The numbers are those of an ordinary estate car, not of one model.
 - Skid marks: one draw, 700 strips, oldest first out.
+
+### Alarms and shop windows (`src/alarm.js`, `src/shatter.js`)
+
+Built 27 December 2026.
+
+- A parked car hit at 1.1 m/s or more, by the player or by a car that was shoved into it, blinks on both sides and sounds one of three alarms for 17 to 24 s. The four nearest are heard; beyond 200 m they stop. Value 3 for a car's blinkers (`src/cars.js`) means both sides.
+- A shop window cracks from 2.2 m/s straight at it and breaks from 4.5. `paneAt` finds the pane; a long front counts as bays of about 4.5 m. At most 12 are broken at once, the oldest is mended first, and all are whole again 230 m away. The shader (`SMASHED`, used in `src/rooms.js`) draws cracks and what stays in the frame; the rest falls as loose pieces, 1300 at most, 420 on phones. Only shops have such panes, not ordinary windows or the landmarks'.
+- All limits and times are judged or by rule. The car does not drive in through a broken window.
+- On 27 December 2026, 1400 × 800: with and without the glass code in turn, no difference at the station or Sankt Clemens Bro. Everything since the commit before (larger map, landmarks, hedges, damage) together: 22 to 22.3 ms, then 23.1 to 23.9 at the station; phone settings 13.4, then 14.4.
+
+### Damage to cars (`src/dents.js`)
+
+Built 27 December 2026. Dents, scraped paint, dead lamps and cracked glass, on the player's car, parked cars and traffic.
+
+- One small table (64 rows, a data texture) holds up to six dents for each damaged car, its broken lamps and its windows. The body shader (`bodyMaterial` in `src/cars.js`) reads the row; row 0 is a whole car and skips all of it. A fleet car's row is the third value of `extra`, the player's is the uniform `mine`. The shadow has its own depth material with the same dents.
+- `beat` takes a blow in a car's own axes. Blows within a moment count as one, and a steady push fades away again, so leaning on something leaves nothing. `crumple` in main.js shares a blow between the player and another car, where they touch (`meet`); `dent` is for walls, posts, trams and rolling over. Without the physics it works through `bump`.
+- Damage is seen, not felt: a wreck drives as before. A broken headlamp does take its share of the light at night.
+- `R`, or going to a place, mends the player's car. A parked car keeps its dents when it is put back; a car in traffic keeps them until it leaves and another takes its place (`whole`). With the table full, whoever was hit longest ago is whole again.
+- What a shoved car runs into dents it too (`blow` in `src/physics-work.js`): the worker says where on the body and how hard, only for blows above 90 kN, so weight and wheels on the ground do not count. Traffic that runs into something by itself, without the physics, gets no dents.
+- `BATTER` and `shift` are the same sum, in the shader and on the page (for the number plates). Change both.
+- Judged: how deep a blow goes (0.4 m at most in front), what breaks a lamp or a window. The creases, scratches and cracks are by rule.
+- On 27 December 2026, 1400 × 800, a car park with 28 cars close by, with and without the damage code in turn: 20.4 and 20.6 ms against 20.9 and 19.7 while all are whole; 58 wrecks at once 1 to 1.5 ms more. Nothing extra is fetched.
 
 ## Buses
 

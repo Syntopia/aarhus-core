@@ -5,10 +5,12 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), EYE = 1.68;
 
 // how high the houses reach, so that one can fly over them but not through them. Taken before the landmarks change their heights
 export function solids(city) {
-  const all = city.buildings.filter(b => b.gone !== 1 && !b.open).map(b => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of b.r[0]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1, r: b.r, lo: b.y + (b.g || 0), hi: b.H + (b.g || 0) + (b.roof.flat ? .5 : 3) }; });
-  const cells = new Map(); for (const b of all) for (let i = Math.floor(b.x0 / 40); i <= b.x1 / 40; i++) for (let j = Math.floor(b.y0 / 40); j <= b.y1 / 40; j++) { const k = i + ',' + j; cells.has(k) || cells.set(k, []); cells.get(k).push(b); }
+  const cells = new Map(), shape = b => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of b.r[0]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1, r: b.r, lo: b.y + (b.g || 0), hi: b.H + (b.g || 0) + (b.roof.flat ? .5 : 3) }; };
+  const over = (b, f) => { for (let i = Math.floor(b.x0 / 40); i <= b.x1 / 40; i++) for (let j = Math.floor(b.y0 / 40); j <= b.y1 / 40; j++) { const k = i + ',' + j; f(k); } }, add = list => list.filter(b => b.gone !== 1 && !b.open).map(b => { const s = shape(b); over(s, k => { cells.has(k) || cells.set(k, []); cells.get(k).push(s); }); return s; }); add(city.buildings);
   // the top of what fills this point, or 0 when it is open air
-  return (x, y, z) => { let top = 0; for (const b of cells.get(Math.floor(x / 40) + ',' + Math.floor(y / 40)) || []) { if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1 || z > b.hi || z < b.lo - .5 || b.hi <= top) continue; let c = false; for (const r of b.r) for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; if (c) top = b.hi; } return top; };
+  const solid = (x, y, z) => { let top = 0; for (const b of cells.get(Math.floor(x / 40) + ',' + Math.floor(y / 40)) || []) { if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1 || z > b.hi || z < b.lo - .5 || b.hi <= top) continue; let c = false; for (const r of b.r) for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; if (c) top = b.hi; } return top; };
+  // houses of the outer town come and go; add gives back what remove wants
+  solid.add = add; solid.remove = list => { for (const s of list) over(s, k => { const l = cells.get(k); l.splice(l.indexOf(s), 1); if (!l.length) cells.delete(k); }); }; return solid;
 }
 
 export function foot({ world, hits, solid, frame, car, cars, wrecks, step, canvas, active, S }) {

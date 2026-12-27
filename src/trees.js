@@ -56,6 +56,7 @@ else{float f=bn(vec2(a*2.6+bn(vec2(a,vB.y*2.))*1.4,vB.y*2.2));diffuseColor.rgb*=
 }
 // the whole tree leans with the gusts, trunk and leaves by the same amount
 const LEAN = `vec3 o=instanceMatrix[3].xyz;float gu=gust(o.xz);{vec3 w=vec3(wWind.x,0.,wWind.y),d=vec3(dot(instanceMatrix[0].xyz,w),0.,dot(instanceMatrix[2].xyz,w));transformed+=normalize(d+1e-5)*gu*position.y*position.y*.0034*(1.+.35*sin(uTime*1.9+o.x*.7));}`;
+let last = null; export const leafOf = () => last; // the one the town's trees use, for others who want leaves
 export function leafMaterial(uTime) {
   const m = new THREE.MeshStandardMaterial({ map: leafSheet(), alphaTest: .42, side: THREE.DoubleSide, vertexColors: true, roughness: .62 });
   m.onBeforeCompile = s => { s.uniforms.uTime = uTime; Object.assign(s.uniforms, W);
@@ -72,5 +73,5 @@ vec3 L=directionalLights[0].direction;float through=.30*max(0.,dot(-normal,L))+.
 #endif
 }`)
       .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a=.3;'); };
-  return m;
+  m.userData.shared = true; last = m; return m;
 }

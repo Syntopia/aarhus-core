@@ -1,0 +1,8 @@
+// Streets and tracks of the outer town that pass above others: how much higher than the ground they lie (scripts/raise.mjs, in outer.bin). Read by levels.js, so the builder, the traffic, the physics and the drawing agree.
+export const LOW = 2.9; // where a street lies less than this above the ground nothing passes below it: walls stand there
+const C = 24, key = (i, j) => (i + 4096) * 8192 + j + 4096;
+let cells = new Map();
+export function setOver(o) { cells = new Map(); for (const [half, kind, , ...g] of o?.decks || []) for (let i = 3; i < g.length; i += 3) { const s = [g[i - 3], g[i - 2], g[i - 1], g[i], g[i + 1], g[i + 2], half, kind], m = half + 1; for (let a = Math.floor((Math.min(s[0], s[3]) - m) / C); a <= Math.floor((Math.max(s[0], s[3]) + m) / C); a++) for (let b = Math.floor((Math.min(s[1], s[4]) - m) / C); b <= Math.floor((Math.max(s[1], s[4]) + m) / C); b++) { const k = key(a, b); cells.has(k) || cells.set(k, []); cells.get(k).push(s); } } }
+const at = { e: 0, in: -1 }, look = (x, y, but) => { at.e = 0; at.in = -1; const l = cells.get(key(Math.floor(x / C), Math.floor(y / C))); if (!l) return at; for (const s of l) { if (s === but) continue; const dx = s[3] - s[0], dy = s[4] - s[1], u = Math.max(0, Math.min(1, ((x - s[0]) * dx + (y - s[1]) * dy) / (dx * dx + dy * dy || 1))), d = s[6] - Math.hypot(x - s[0] - dx * u, y - s[1] - dy * u); if (d > at.in) { at.in = d; at.e = s[2] + (s[5] - s[2]) * u; } } if (at.in < 0) at.e = 0; return at; };
+// how much higher than the ground, 0 = no raised street here; and how far to its nearest side
+export const over = (x, y) => look(x, y).e, side = (x, y) => look(x, y).in;

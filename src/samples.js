@@ -132,5 +132,30 @@ export function samples(ac) {
       }
     });
   }
-  return { white, motor, joints, treadSlip, drops, taps, street, sirenLoop };
+  // Car alarms: the car's own horn, a rising wail, and two quick notes in turn.
+  const alarms = [];
+  function alarmLoop(kind) {
+    const length = [.84, .74, .64][kind];
+    return alarms[kind] ??= make(22050, length, 1, (d, rate) => {
+      let p = 0, p2 = 0;
+      for (let i = 0; i < d.length; i++) {
+        const t = i / rate;
+        if (!kind) {
+          const env = (1 - Math.exp(-t / .006)) * Math.exp(-Math.max(0, t - .4) / .014);
+          let y = 0;
+          for (const hz of [418, 512]) for (let k = 1; k < 9; k++) y += Math.sin(tau * hz * k * t + k * k) / k ** .8;
+          d[i] = env * .5 * Math.tanh(.62 * y);
+        } else if (kind === 1) {
+          const u = t / length, edge = Math.min(1, u * 40, (1 - u) * 40);
+          p += tau * (720 + 1050 * u * u) / rate;
+          d[i] = edge * .5 * Math.tanh(1.8 * Math.sin(p) + .5 * Math.sin(3 * p));
+        } else {
+          const u = t % .16, edge = Math.min(1, u / .004, (.16 - u) / .006);
+          p2 += tau * (Math.floor(t / .16) % 2 ? 1180 : 1560) / rate;
+          d[i] = edge * .46 * Math.tanh(1.9 * Math.sin(p2) + .4 * Math.sin(2 * p2));
+        }
+      }
+    });
+  }
+  return { white, motor, joints, treadSlip, drops, taps, street, sirenLoop, alarmLoop };
 }

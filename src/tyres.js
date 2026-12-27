@@ -2,6 +2,8 @@
 // The car has no anti-lock brakes, so a hard press that goes on for long locks the wheels: locked front wheels no longer steer, locked rear wheels let the tail come round.
 // Measures are those of an ordinary estate car, not of any one model. Everything per kilo, so forces are accelerations (m/s²).
 const G = 9.81, FRONT = 1.2, REAR = 1.35, L = FRONT + REAR, HIGH = .56 /* centre of gravity */, TURN = 1.7 /* resistance to turning, m² */, LOCKED = .8 /* a sliding tyre holds less than a rolling one */, FORE = .66 /* share of the brakes at the front */;
+// what the engine gives (m/s²): grip decides at first, then its power, and at 120 km/h it is held back
+export const TOP = 120 / 3.6, thrust = v => Math.min(5.6, 100 / Math.max(1, v)) * Math.max(0, Math.min(1, (TOP + .5 - v) / .5));
 export const PEDAL = 10.5; // brakes at full pressure
 // In a corner the tyres hold this much more than real ones: with a real car's grip the game felt sluggish to steer. It fades as the brakes go on, so hard braking still slides.
 const corner = mu => .85 / mu + .85 /* wet roads tell less in a corner than under the brakes */, cling = (mu, brake, hand, keep) => hand ? 1 : 1 + (corner(mu) - 1) * (1 - Math.min(1, brake / 6) * (1 - keep));
@@ -30,7 +32,7 @@ export function grip(m, q, dt) {
     const f = axle(loadF, q.mu, q.pull * .55, q.brake * FORE, c * v + s * yF, c * yF - s * v, 11, more, keep), r = axle(loadR, q.mu * (q.hand || q.brake > 4 && !keep ? 1 : 1.3), q.pull * .45, q.brake * (1 - FORE) + (q.hand ? 9 : 0), v, yR, 19, more, keep /* firmer behind: without braking the car runs wide rather than round */);
     const fx = f[0] * c - f[1] * s, fy = f[0] * s + f[1] * c; ax = fx + r[0] - q.drag * Math.sign(v) * Math.min(1, Math.abs(v) / (q.drag * t || 1)); ay = fy + r[1];
     // below walking pace tyres simply roll where they point, and forces divided by next to no speed would only shake
-    const k = Math.max(0, Math.min(1, (sp - 1.2) / 2)), roll = v * Math.tan(m.steer) / L, ease = 1 - Math.exp(-t * 14);
+    const k = Math.max(0, Math.min(1, ((m.shaken > 0 ? Math.max(sp, Math.abs(m.w) * 1.4) : sp) /* a car spun round by a blow goes on turning */ - 1.2) / 2)), roll = v * Math.tan(m.steer) / L, ease = 1 - Math.exp(-t * 14);
     m.v += (ax + m.w * m.side * k) * t; if (v * m.v < 0 && !q.pull) m.v = 0; m.side += (ay - m.w * v) * t * k; m.w += (fy * FRONT - r[1] * REAR) / TURN * t * k;
     m.side += (roll * REAR - m.side) * ease * (1 - k); m.w += (roll - m.w) * ease * (1 - k); m.h += m.w * t;
     m.ax = (m.ax || 0) + (ax - (m.ax || 0)) * (1 - Math.exp(-t * 12)); slidF = Math.max(slidF, f[2]); slidR = Math.max(slidR, r[2]);

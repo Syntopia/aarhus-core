@@ -45,8 +45,9 @@ function motor(cover) { // raked windscreen, flybridge, canopy aft
 }
 function skiff() { const h = hull(5, .95, .5, .2), s = new Shape(); lid(s, h, hex('#7d8286'), .22); s.block(-.5, .2, .38, .3, 1.15, hex('#33393d'), { f: .2 }); s.block(.1, .16, .36, 1.1, 1.45, GLASS); s.block(-2.75, -2.4, .2, .1, 1.05, hex('#23272a')); s.block(-1.2, -.75, .6, .3, .7, hex('#b9a88c')); return [h.geo, s.geo(), 5]; }
 
-export function boats(city, mat) {
-  const group = new THREE.Group(), pen = new Pen(), y0 = WATER, wood = hex('#9d948a'), pale = hex('#cfd0cc'), dark = hex('#4a4d4f'), fleet = [];
+// what a marina is made of: jetties (slab, line), berths with boats (moor, berths) and the boats themselves, which launch() puts on the water in two parts, split by part(boat)
+export function flotilla(pen, group) {
+  const y0 = WATER, wood = hex('#9d948a'), pale = hex('#cfd0cc'), dark = hex('#4a4d4f'), fleet = [];
   const slab = (x, y, a, len, w, z, h, col, lay = L.smooth) => pen.box([x, y0 + z, -y], [Math.cos(a), -Math.sin(a)], [Math.sin(a), Math.cos(a)], len, h, w, col, lay, 0, 1);
   const line = (a, b, w, col, lay) => slab((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.atan2(b[1] - a[1], b[0] - a[0]), Math.hypot(b[0] - a[0], b[1] - a[1]), w, -.1, .72, col, lay);
   const KINDS = [...SAILS.map(sail), ...SAILS.slice(0, 3).map(motor), skiff()], lists = KINDS.map(() => []), PAINT = ['#f2f3f1', '#f2f3f1', '#f2f3f1', '#eceae2', '#f2f3f1', '#26395c', '#f2f3f1', '#7a2b2b', '#e9e3cf', '#31504a'];
@@ -54,6 +55,19 @@ export function boats(city, mat) {
   const choose = (s, share) => rnd(s, 1) < share ? 4 + Math.floor(rnd(s, 2) * 3) : Math.floor(rnd(s, 2) * 4);
   // berths along both sides, bow or stern to the jetty, with an empty one now and then
   const berths = (a, b, seed, { from = 2, to = 6, fill = .78, motors = .25, long = 9 } = {}) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; for (const m of [1, -1]) { let u = from; for (let i = 0; u < l - to; i++) { const s = seed * 100 + i * 2 + (m > 0 ? 1 : 0), len = long * (.78 + .36 * rnd(s, 3)) * (m > 0 ? .9 : 1.05), gap = len * .33 + .65; u += gap / 2; if (rnd(s, 4) < fill) { const o = 1.7 + len / 2, x = a[0] + d[0] * u - d[1] * o * m, y = a[1] + d[1] * u + d[0] * o * m, h = Math.atan2(d[0] * m, -d[1] * m) + (rnd(s, 7) - .5) * .12; moor(choose(s, motors), x, y, rnd(s, 8) < .7 ? h : h + Math.PI, len, s); } if (i % 2) { const q = a[0] + d[0] * (u + gap / 2) - d[1] * m * 1.3, r = a[1] + d[1] * (u + gap / 2) + d[0] * m * 1.3; slab(q, r, 0, .22, .22, .5, .55, dark, L.metal); } u += gap / 2; } } };
+  const launch = part => {
+  const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .32 }), top = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55 }), c = new THREE.Color();
+  // hulls and what stands on them, in two halves of the harbour so that one of them is often out of view
+  KINDS.forEach(([hullGeo, topGeo], k) => { for (const half of [0, 1]) { const list = lists[k].filter(b => !!part(b) === !!half); if (!list.length) continue; const pair = [[hullGeo, paint], [topGeo, top]].map(([g, m]) => { const q = new THREE.InstancedMesh(g, m, list.length); q.castShadow = q.receiveShadow = true; group.add(q); return q; }); list.forEach((b, i) => pair[0].setColorAt(i, c.set(b.c))); fleet.push({ list, pair, mid: [list.reduce((s, b) => s + b.x, 0) / list.length, list.reduce((s, b) => s + b.y, 0) / list.length] }); } });
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), V = new THREE.Vector3(), Z = new THREE.Vector3();
+  const set = (f, t) => { f.list.forEach((b, i) => { E.set(Math.sin(t * .9 + b.p) * .022, b.a, Math.sin(t * .7 + b.p * 1.7) * .009); M.compose(V.set(b.x, y0 + Math.sin(t * .8 + b.p) * .035, -b.y), Q.setFromEuler(E), Z.setScalar(b.s)); f.pair[0].setMatrixAt(i, M); f.pair[1].setMatrixAt(i, M); }); for (const m of f.pair) m.instanceMatrix.needsUpdate = true; };
+  for (const f of fleet) { set(f, 0); for (const m of f.pair) { m.computeBoundingSphere(); m.boundingSphere.radius += 2; } }
+  // they rock on the water where one can see it, and are not drawn from the old town
+  return { group, count: lists.reduce((s, l) => s + l.length, 0), fleet, tick(t, camera) { for (const f of fleet) { const d = Math.hypot(camera.position.x - f.mid[0], camera.position.z + f.mid[1]), on = d < 850; for (const m of f.pair) m.visible = on; if (d < 260) set(f, t); } } }; };
+  return { slab, line, moor, choose, berths, launch, wood, pale, dark };
+}
+export function boats(city, mat) {
+  const group = new THREE.Group(), pen = new Pen(), { slab, line, moor, choose, berths, launch, wood, pale, dark } = flotilla(pen, group);
   JETTIES.forEach(([a, b], i) => { line(a, b, 2.3, wood, L.wood); berths(a, b, i + 1, { from: i < 2 ? 4 : 1.5, motors: i < 3 ? .55 : .15, long: i < 2 ? 10 : 9.2 }); const l = Math.hypot(b[0] - a[0], b[1] - a[1]), h = Math.atan2(b[1] - a[1], b[0] - a[0]); for (let u = 6; u < l; u += 11) slab(a[0] + (b[0] - a[0]) * u / l, a[1] + (b[1] - a[1]) * u / l, h, .26, .26, .62, 1.05, pale, L.metal); });
   MORE.forEach(([a, b], i) => { line(a, b, 2.4, wood, L.wood); berths(a, b, i + 41, { from: 1.5, to: 4, fill: .74, motors: i < 5 ? .3 : .12, long: 8.6 }); });
   SPINES.forEach(([a, b]) => line(a, b, 2.2, wood, L.wood));
@@ -62,12 +76,5 @@ export function boats(city, mat) {
   PONTOONS.forEach(([x, y, a, len, w], i) => { const h = a * Math.PI / 180; slab(x, y, h, len, w, -.12, .6, pale, L.plaster); slab(x, y, h, len + .1, w + .1, .12, .12, dark); if (w > 2) { for (const u of [-.4, -.13, .13, .4]) slab(x + Math.cos(h) * u * len, y + Math.sin(h) * u * len, h, .18, w * .8, .48, .07, wood, L.wood); const o = w / 2 + 1.15; moor(7, x + Math.sin(h) * o + Math.cos(h) * (rnd(i, 9) - .5) * len * .5, y - Math.cos(h) * o + Math.sin(h) * (rnd(i, 9) - .5) * len * .5, h, 5, 600 + i); } });
   RAFTS.forEach(([x, y, a, len, w, green], i) => { const h = a * Math.PI / 180; slab(x, y, h, len, w, -.12, .55, pale, L.plaster); if (green) slab(x, y, h, len - .3, w - .3, .43, .1, hex('#6f7a4c'), L.grass); else { slab(x, y, h, len - .3, w - .3, .43, .03, wood, L.wood); slab(x + Math.cos(h) * len * .12, y + Math.sin(h) * len * .12, h, len * .42, w * .62, .46, i % 2 ? 1.9 : .9, i % 2 ? hex('#8a5a3c') : pale, i % 2 ? L.wood : L.plaster); } });
   for (const m of pen.tiles(mat, 90)) { m.castShadow = true; group.add(m); }
-  const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .32 }), top = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55 }), c = new THREE.Color();
-  // hulls and what stands on them, in two halves of the harbour so that one of them is often out of view
-  KINDS.forEach(([hullGeo, topGeo], k) => { for (const part of [0, 1]) { const list = lists[k].filter(b => (b.y > 1062) === !!part); if (!list.length) continue; const pair = [[hullGeo, paint], [topGeo, top]].map(([g, m]) => { const q = new THREE.InstancedMesh(g, m, list.length); q.castShadow = q.receiveShadow = true; group.add(q); return q; }); list.forEach((b, i) => pair[0].setColorAt(i, c.set(b.c))); fleet.push({ list, pair, mid: [list.reduce((s, b) => s + b.x, 0) / list.length, list.reduce((s, b) => s + b.y, 0) / list.length] }); } });
-  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), V = new THREE.Vector3(), Z = new THREE.Vector3();
-  const set = (f, t) => { f.list.forEach((b, i) => { E.set(Math.sin(t * .9 + b.p) * .022, b.a, Math.sin(t * .7 + b.p * 1.7) * .009); M.compose(V.set(b.x, y0 + Math.sin(t * .8 + b.p) * .035, -b.y), Q.setFromEuler(E), Z.setScalar(b.s)); f.pair[0].setMatrixAt(i, M); f.pair[1].setMatrixAt(i, M); }); for (const m of f.pair) m.instanceMatrix.needsUpdate = true; };
-  for (const f of fleet) { set(f, 0); for (const m of f.pair) { m.computeBoundingSphere(); m.boundingSphere.radius += 2; } }
-  // they rock on the water where one can see it, and are not drawn from the old town
-  return { group, count: lists.reduce((s, l) => s + l.length, 0), tick(t, camera) { for (const f of fleet) { const d = Math.hypot(camera.position.x - f.mid[0], camera.position.z + f.mid[1]), on = d < 850; for (const m of f.pair) m.visible = on; if (d < 260) set(f, t); } } };
+  return launch(b => b.y > 1062);
 }

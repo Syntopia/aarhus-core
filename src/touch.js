@@ -2,7 +2,7 @@
 // Everything becomes the same key codes as on a keyboard (`pad`, 0 to 1), so the rest of the game does not know the difference.
 // Shown on a phone or tablet, and on other computers from the first touch until a key is pressed.
 export const TOUCH_HELP = {
-  drive: [['Stick', 'steer'], ['Pedals', 'gas, and brake or reverse'], ['P', 'handbrake, hold'], ['Eye', 'camera'], ['Arrow', 'back to the road']],
+  drive: [['Stick', 'steer'], ['Pedals', 'gas, and brake or reverse'], ['P', 'handbrake, hold'], ['Eye', 'camera'], ['Arrow', 'back to the road, car mended']],
   walk: [['Stick', 'walk, all the way to run'], ['Drag', 'on the picture to look around'], ['Arrow', 'back to the street']],
   fly: [['Stick', 'fly where you look, all the way for speed'], ['Drag', 'on the picture to look around'], ['Up, down', 'hold']],
 };

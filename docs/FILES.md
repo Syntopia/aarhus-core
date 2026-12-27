@@ -37,7 +37,14 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/movable.js`, `src/movable-shapes.js` | The list of things that can be knocked over; what each weighs and its simple shape in the physics |
 | `src/physics.js`, `src/physics-work.js` | Real physics (Rapier) round the player: the page's side, and the worker that does the sums |
 | `src/limp.js`, `src/limp-plan.js` | People who are hit fall limp and get up again: drawing them, and the plan of the body |
+| `src/crash.js`, `src/posts.js` | What a blow does to the car; lamps, traffic lights and trees that bend and break |
+| `src/marks.js` | Landmarks of the outer town: fetched, built and dropped as one comes and goes |
+| `src/marks/plan.js`, `src/marks/kit.js` | Where they stand and which houses of the map they replace (shared with the map builder); the tools they are built with |
+| `src/marks/*.js` | One landmark each: Marselisborg Slot, Mindeparken, the marina, the Infinite Bridge, the deer park, Gellerupparken, Bazar Vest, Storcenter Nord, INCUBA Next, the rowing stadium, Gellerup Kirke, Gellerupbadet, the hospital and so on; `deer.js` and `shore.js` are shared |
 | `src/edge.js` | The belt of trees and the barriers that hide the edge of the map |
+| `src/dents.js` | Damage to cars: dents, scraped paint, dead lamps, cracked glass |
+| `src/alarm.js` | The alarm of a parked car that is hit |
+| `src/shatter.js` | Shop windows that crack and break, and the falling glass |
 | `src/tyres.js` | How the player's car holds the road: grip, locked wheels, slides, rolling over |
 | `src/skids.js` | The black marks of the player's sliding tyres |
 | `src/touch.js` | Touch controls: stick, pedals and buttons that act as keys, looking round by dragging, and the layout for phones |
@@ -93,6 +100,11 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/panel.js` | Graphics panel. **G** opens it; settings are remembered in the browser |
 | `src/crew.js`, `src/build.js` | Loading: workers that build surfaces, ground, houses, cars and people at the same time, the houses nearest the start first |
 | `src/tiles.js`, `scripts/tiles.mjs` | The town in tiles of 512 m: cutting it up, and opening it in the game |
+| `scripts/outer.mjs`, `scripts/ward.mjs`, `scripts/raise.mjs`, `scripts/shapes.mjs` | The outer town: which tiles changed, one tile from raw map to finished data, streets that pass above others, and the geometry both builders share |
+| `scripts/fetch-terrain.mjs` | The lie of the land out there, from Mapterhorn |
+| `src/wards.js`, `src/ward-lay.js` | The outer town's tiles as they come and go: the page's side, and the worker's |
+| `src/far.js` | The outer town from far away, and what the map draws of it |
+| `src/over.js`, `src/overpass.js` | Raised streets out there: how high, and what they look like |
 | `src/homes.js`, `src/distant.js` | Houses near the player, made when they come near, and the simple ones and simple ground that stand further away |
 | `src/store.js` | Keeps large shapes packed and takes those far away off the graphics card |
 | `src/townmaps.js` | The maps shaders ask about walls, heights and light, for a square that follows the player |
@@ -101,8 +113,9 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/sound.js` | Web Audio mix for the engine, tyres, brakes, weather, footsteps, cafés, passing traffic, tram and bells. Starts at the first key or click. **M** turns it off |
 | `src/samples.js` | Makes short audio loops in memory, including separate sounds for rain on paving and the car roof |
 | `src/ambience.js` | Uses the banks of the river and harbour, trees, moving gulls and cyclists to place sounds. Checks the buildings in twelve directions for reflections. Bird calls vary with weather and time of day |
-| `public/sound/` | Seven short mono clips generated with OpenAI Sound (151 KB total). Footsteps load on foot and the rest load on approach. The 19 cuts in steps.mp3 are each 0.26 seconds long. The café, water and freewheel loops include 0.2 seconds of matching sound at each end. Bird call offsets and lengths are in `src/ambience.js` |
+| `public/sound/` | Eight short mono clips generated with OpenAI Sound (159 KB total). Footsteps load on foot and the rest load on approach. Nearby drivers react to collisions using three cuts in horn.mp3 (see `presses` in `src/sound.js`). The 19 cuts in steps.mp3 are each 0.26 seconds long. The café, water and freewheel loops include 0.2 seconds of matching sound at each end. Bird call offsets and lengths are in `src/ambience.js` |
 | `src/trees.js` | Street trees: five kinds, leaves in clumps at real size, light coming through |
+| `src/hedge.js` | Hedges: a core of twigs covered with leaves, in pieces |
 | `src/rooms.js` | Behind the glass: rooms with depth worked out per pixel, goods and people from the picture atlas placed by chance, and glass that mirrors the street |
 | `src/windowfolk.js` | The people behind the glass: walking, standing and sitting figures, drawn for every picture onto one sheet that all windows share |
 | `public/goods/` | The atlas: 8 x 8 pictures of 512 px (`goods.webp`) and their outlines (`goods-mask.webp`, white = solid). Swap a cell to change what shops show; widths in metres are in `SIZES` in `src/rooms.js` |

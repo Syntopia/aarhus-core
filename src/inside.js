@@ -51,7 +51,7 @@ export function insides(env, houses, ledges = []) {
   const arrived = () => { const { q, spot } = wanted; wanted = null; if (spot.ledge) { if (home) out(false); stand(spot); } else enter(q, spot); };
 
   // ---------- ledges ----------
-  const over = l => ({ dist: l.free, height: l.height, grad: grad(l.free) }); for (const l of ledges) l.world = over(l);
+  const over = l => ({ dist: l.free, height: l.height, grad: grad(l.free) }); for (const l of ledges) l.world = over(l); ledges.add = l => { l.world = over(l); ledges.push(l); }; ledges.remove = l => { const i = ledges.indexOf(l); if (i >= 0) ledges.splice(i, 1); if (ledge === l) { ledge = null; p.indoors = null; } };
   const stand = s => { place(s.x, s.y, s.h, s.tilt); p.z = s.z + EYE; ledge = null; settle(s.z); post.forget(); }, settle = zz => { const l = ledges.find(l => l.free(p.x, p.y) > -.3 && Math.abs(l.height(p.x, p.y) - zz) < 1.2); if (l) { ledge = l; p.indoors = l.world; } };
 
   return {

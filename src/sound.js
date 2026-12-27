@@ -54,7 +54,7 @@ export function sound(S, scene) {
   }
 
   function build() {
-    const { white, motor, joints, treadSlip, drops, taps, street, sirenLoop } = samples(ac);
+    const { white, motor, joints, treadSlip, drops, taps, street, sirenLoop, alarmLoop } = samples(ac);
     const out = ac.createDynamicsCompressor();
     out.threshold.value = -10; out.knee.value = 9; out.ratio.value = 8; out.attack.value = .002; out.release.value = .18;
     // Keep headroom for several nearby impacts in the compressor's attack time.
@@ -143,7 +143,7 @@ export function sound(S, scene) {
     });
     const tramN = filter('bandpass', 340, .6, tramG);
     loop(white, tramN);
-    N = { white, sirenLoop, master, outside, glass, echo, eng, pipe, crank, intake, throat, reverse, whine,
+    N = { white, sirenLoop, alarmLoop, master, outside, glass, echo, eng, pipe, crank, intake, throat, reverse, whine,
       road, tread, rumble, spray, bumps, stones, grit, skid, scrub, rubber, squeal, brake, pads, ring, creak, air, wind, rain, roof, wiper, blade,
       talkG, talkP, voices, cars, tp, tramG, hum, tramN };
     N.ambience = ambience(ac, scene, N, { set, gain, filter, panner, loop, clip, strike, burst });
@@ -294,17 +294,35 @@ export function sound(S, scene) {
 
   // Several wheels or limbs can touch together. Keep the strongest tap per
   // material, and don't retrigger it while the car is pushing the same load.
-  const contacts = new Map(), touching = new WeakMap(), heard = new Map();
+  const contacts = new Map(), touching = new WeakMap(), heard = new Map(), bumped = new Set();
   function impact(kind, speed, x, y, target) {
-    if (!S.sound || ac?.state !== 'running' || speed < .65) return;
+    if (!S.sound || ac?.state !== 'running' || speed < (kind === 'car' ? .25 : .65)) return;
     const now = ac.currentTime, last = touching.get(target);
     touching.set(target, now);
     hit = knock = now;
     if (last !== undefined && last !== now && now - last < .55) return;
     if (speed > (contacts.get(kind)?.speed || 0)) contacts.set(kind, { speed, x, y });
+    // Keep every driver involved, even when only the loudest impact is played.
+    if (kind === 'car' && agents.cars.includes(target)) bumped.add(target);
+  }
+  // A shop window: the crack, the sheet coming down, and small pieces that ring on the pavement.
+  function pane(speed, pan, falls) {
+    const h = Math.sqrt(clamp(speed / 12)), p = panner(N.glass, pan);
+    p.connect(gain(.5, N.echo));
+    burst(p, 3100, .75 * h, .11, 0, .001, .7);
+    burst(p, 1250, .5 * h, .16, .004, .002);
+    if (!falls) { for (let i = 0; i < 5; i++) burst(p, 4200 + 2600 * Math.random(), .28 * h, .05, .03 + i * .05 * Math.random(), .001, 2); return; }
+    burst(p, 5200, .72 * h, .62, .04, .02, .55);
+    burst(p, 2600, .5 * h, .5, .16, .03, .6);
+    for (let i = 0; i < 26; i++) {
+      const t = .1 + 1.25 * Math.random() ** 1.5;
+      strike(2300 + 3900 * Math.random(), [[1, 1, .11], [1.62, .6, .07], [2.41, .35, .05]], .034 * h * (1.3 - t * .7), clamp(pan + .5 * (Math.random() - .5), -1, 1), .4, t, 14000);
+      if (i % 2) burst(p, 3600 + 3600 * Math.random(), .22 * h * (1.3 - t * .7), .07, t, .001, 1.6);
+    }
   }
   function collision(kind, speed, pan) {
-    const h = Math.sqrt(clamp(speed / 15)), car = kind === 'car', bike = kind === 'bike';
+    if (kind === 'pane' || kind === 'crack') return pane(speed, pan, kind === 'pane');
+    const h = Math.sqrt(clamp(speed / 15)), car = kind === 'car' || kind === 'post', bike = kind === 'bike';
     const pitch = .91 + .18 * Math.random(), p = panner(N.glass, pan);
     p.connect(gain(.42, N.echo));
     // The first knock comes through the bodywork even with the windows up.
@@ -342,10 +360,13 @@ export function sound(S, scene) {
 
   function impacts(me, inside, side) {
     const now = ac.currentTime, change = Math.abs(me.v - lastV);
+    let crash = 0;
+    if (me.fresh || (me.afoot && horns.length)) clearHorns();
     if (!me.afoot) for (const [kind, c] of contacts) {
       const last = heard.get(kind);
       if (last !== undefined && now - last < .09) continue;
       collision(kind, c.speed, side(c.x, c.y));
+      if (kind === 'car' || kind === 'bike' || kind === 'person') crash = Math.max(crash, c.speed);
       heard.set(kind, now);
     }
     contacts.clear();
@@ -374,6 +395,94 @@ export function sound(S, scene) {
       for (let i = 0; i < 12; i++) burst(N.glass, 600 + 900 * Math.random(), .105 * agents.flap * (1 - i / 15), .145, i * (.064 + .012 * Math.random()), .016);
       agents.flap = 0;
     }
+    return crash;
+  }
+
+  // Single press, double tap and held note in horn.mp3 (offset and length).
+  const presses = [[0, .6], [.6, .5], [1.1, .84]], horns = [], maxHorns = 8;
+  const differentPress = last => (last + 1 + Math.floor(Math.random() * (presses.length - 1))) % presses.length;
+  let quietUntil = 0;
+  function clearHorns() {
+    for (const h of horns) h.source?.stop(ac.currentTime);
+    horns.length = quietUntil = 0;
+  }
+  // Use nearby traffic before it is cut down to three engine sounds.
+  function react(me, nearest, crash) {
+    const now = ac.currentTime;
+    const crowd = now >= quietUntil && !horns.length;
+    let at = now + .24 + .21 * Math.random();
+    function reply(car, direct) {
+      const choice = Math.random();
+      let press = choice < .25 ? 1 : crash > 7 && choice > .55 ? 2 : 0;
+      if (press === horns.at(-1)?.press) press = differentPress(press);
+      const pitch = car.type === 'bus' ? .76 + .06 * Math.random() :
+        car.type === 'van' ? .85 + .06 * Math.random() : .94 + .14 * Math.random();
+      const repeats = Math.random() < (direct ? .65 : .22) ? 2 : 1;
+      horns.push({ car, direct, press, pitch, repeats, at });
+      quietUntil = now + 2.2;
+      // Drivers react in quick succession, so the horns overlap in a crowd.
+      at += .05 + .19 * Math.random();
+    }
+    // Physics marks struck cars as hit. Their own drivers still respond, even
+    // if the surrounding traffic has just honked for a previous collision.
+    for (const car of bumped) {
+      if (!car.p || car.call) continue;
+      const queued = horns.find(h => h.car === car);
+      if (queued) queued.direct = true;
+      else if (horns.length < maxHorns) reply(car, true);
+    }
+    if (!crowd) return;
+    for (const { car, d } of nearest) {
+      if (horns.length >= maxHorns || d > 28) break;
+      if (car.hit || car.call || bumped.has(car)) continue;
+      if (!!car.up !== !!me.up && (world.both(car.x, car.y) || world.both(me.x, me.y))) continue;
+      reply(car, false);
+    }
+  }
+  function honk(me, side) {
+    const now = ac.currentTime;
+    for (let i = horns.length - 1; i >= 0; i--) {
+      const h = horns[i], { car, at, pitch } = h;
+      if (now < at) continue;
+      const d = Math.hypot(car.x - me.x, car.y - me.y);
+      if (!car.p || car.call || (car.hit && !h.direct) || d > 50 || (!h.source && now - at > .25)) {
+        if (h.source) set(h.g.gain, 0, .015);
+        horns.splice(i, 1);
+        continue;
+      }
+      if (h.source && now >= h.end) {
+        if (!h.repeats) {
+          horns.splice(i, 1);
+          continue;
+        }
+        // Keep this driver's pitch but change the rhythm on each reply.
+        h.repeats--;
+        h.press = differentPress(h.press);
+        h.at = now + .06 + .42 * Math.random();
+        h.source = null;
+        continue;
+      }
+      const pan = side(car.x, car.y), level = .66 / (1 + (d / 14) ** 2);
+      if (!h.p) {
+        if (!clip('horn')) continue;
+        h.p = panner(N.glass, pan);
+        h.p.connect(gain(.56, N.echo));
+        h.g = gain(level, h.p);
+        h.filter = filter('lowpass', 5900 / (1 + d / 22), -3, h.g);
+      } else {
+        set(h.p.pan, pan, .04);
+        set(h.g.gain, level, .045);
+      }
+      if (!h.source) {
+        const [start, length] = presses[h.press];
+        h.source = ac.createBufferSource();
+        h.source.buffer = clip('horn');
+        h.source.playbackRate.value = pitch;
+        h.source.connect(h.filter);
+        h.source.start(now, start, length);
+        h.end = now + length / pitch;
+      }
+    }
   }
 
   // Keep the sirens separate even when two emergency vehicles pass one another.
@@ -396,7 +505,33 @@ export function sound(S, scene) {
     set(n.f.frequency, 4100 / (1 + d / 48), .12);
     set(n.p.pan, side(car.x, car.y), .055);
   }
-  function traffic(me, side, wet, height) {
+  // Parked cars whose alarm has gone off (alarm.js): the four nearest.
+  const alarms = new Map();
+  function alarm(me, side, height) {
+    const near = [];
+    for (const [car, a] of agents.alarms || []) if (a.t > 0) near.push({ car, a, d: Math.hypot(a.x - me.x, a.y - me.y, height) });
+    near.sort((a, b) => a.d - b.d); near.length = Math.min(4, near.length);
+    for (const { car, a, d } of near) {
+      let n = alarms.get(car);
+      if (!n) {
+        const p = panner(N.glass, side(a.x, a.y)), g = gain(0, p), f = filter('lowpass', 5200, -3, g);
+        p.connect(gain(.5, N.echo));
+        alarms.set(car, n = { p, g, f, horn: loop(N.alarmLoop(a.kind), f) });
+      }
+      n.active = true;
+      set(n.g.gain, .085 * clamp((150 - d) / 40) / (1 + (d / 16) ** 2), .03);
+      set(n.f.frequency, 5600 / (1 + d / 40), .12);
+      set(n.p.pan, side(a.x, a.y), .055);
+    }
+    for (const [car, n] of alarms) {
+      if (n.active) { n.active = false; continue; }
+      set(n.g.gain, 0, .03);
+      n.horn.stop(ac.currentTime + .2);
+      alarms.delete(car);
+    }
+  }
+  function traffic(me, side, wet, height, crash) {
+    alarm(me, side, height);
     // Keep each sound attached to the same vehicle as their distances cross.
     const nearest = [];
     for (const car of agents.cars) if (car.p) {
@@ -405,6 +540,12 @@ export function sound(S, scene) {
       if (d < 60) nearest.push({ car, d });
     }
     nearest.sort((a, b) => a.d - b.d);
+    if (!me.afoot && nearest.length && !clips.has('horn')) clip('horn');
+    if (crash || bumped.size) {
+      if (!me.afoot) react(me, nearest, crash);
+      bumped.clear();
+    }
+    if (horns.length) honk(me, side);
     nearest.length = Math.min(nearest.length, N.cars.length);
     for (const n of N.cars) if (!nearest.some(q => q.car === n.car)) n.car = null;
     for (const { car: a, d } of nearest) {
@@ -540,6 +681,8 @@ export function sound(S, scene) {
     get on() { return ac?.state === 'running'; }, get nodes() { return { ac, ...N }; },
     pause() {
       contacts.clear();
+      bumped.clear();
+      clearHorns();
       if (N) set(N.master.gain, 0, .04);
     },
     tick(dt, me, camera, opts) {
@@ -549,6 +692,8 @@ export function sound(S, scene) {
       if (N) set(N.master.gain, S.sound * 1.5, .065);
       if (!S.sound) {
         contacts.clear();
+        bumped.clear();
+        clearHorns();
         lastV = me.afoot ? 0 : me.v;
         me.thump = me.clank = agents.flap = 0;
         return;
@@ -563,7 +708,7 @@ export function sound(S, scene) {
       const walking = me.afoot && !me.air;
       if (walking) clip('steps');
       drive(dt, me, v, opts);
-      impacts(me, inside, side);
+      const crash = impacts(me, inside, side);
       set(N.glass.frequency, inside ? 1450 : me.covered ? 3900 : 15000);
       set(N.outside.gain, inside ? .6 : 1);
       N.ambience(dt, me, camera, side, height, opts);
@@ -589,7 +734,7 @@ export function sound(S, scene) {
       set(N.roof.gain, inside ? exposed * gust * .175 : 0);
       set(N.wiper.gain, inside ? exposed * .048 * Math.abs(Math.sin(phase)) ** 1.6 : 0, .04);
       if (inside && exposed) set(N.blade.frequency, 685 - 235 * Math.cos(phase));
-      traffic(me, side, opts.wet, height);
+      traffic(me, side, opts.wet, height, crash);
       town(dt, me, side, height, opts);
     },
   };

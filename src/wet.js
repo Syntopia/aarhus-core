@@ -31,13 +31,13 @@ void main(){float pd=puddle(vP.xz),x=vQ.x+(vn(vP.xz*vec2(5.,5.)+wTime*wRain)-.5)
 float f=exp(-x*x*w)*exp(-e*e)*mix(.42,1.25,pd)*mix(.55+.9*vn(vP.xz*9.),1.,pd)*wWet*wOpen(vP+vec3(0.,.1,0.));f*=smoothstep(1.,.8,abs(vQ.x));gl_FragColor=vec4(vC*f,0.);}` })); streak.frustumCulled = false; streak.renderOrder = 3; group.add(streak);
 
   const tail = [1, .035, .02], head = [1, .92, .76];
-  return { group, tick(cars, camera) { // cars: { x, y, z, h, v, stop, type }
+  return { group, tick(cars, camera) { // cars: { x, y, z, h, v, stop, type, dark: broken lamps }
     const wet = W.wWet.value, on = wet > .05; group.visible = on; if (!on) return; const cx = camera.position.x, cy = -camera.position.z, near = cars.map(c => [Math.hypot(c.x - cx, c.y - cy), c]).filter(c => c[0] < 90).sort((a, b) => a[0] - b[0]); let n = 0, l = 0; const nt = night.value;
     for (const [d, c] of near) { const t = types[c.type].t, C = Math.cos(c.h), S = Math.sin(c.h), v = Math.abs(c.v), z = c.z ?? lift(c.x, c.y), amount = wet * Math.min(1, Math.max(0, (v - 4) / 11)) * (c.dry ? 0 : 1);
       if (n < N && amount > 0 && d < 80) for (const s of [1, -1]) { const x = c.x + C * (t.b - .2) - S * s * t.W * .4, y = c.y + S * (t.b - .2) + C * s * t.W * .4; for (let k = 0; k < PUFFS; k++, n++) { aP.setXYZW(n, x, z, -y, c.h); aV.setXYZ(n, v, amount, -s); } }
       // tail lamps seen from behind, headlamps from the front, and only after dark
       const back = -(C * (cx - c.x) + S * (cy - c.y)) / Math.max(1, d), rear = back > .1, k = rear ? Math.min(1, back * 1.6) * ((c.stop ? .55 + 2.2 * nt : 0) + .55 * nt) : Math.min(1, -back * 1.6) * 1.15 * nt; if (k < .02 || back > -.1 && back < .1) continue;
-      const u = (rear ? -1 : 1) * (t.L / 2 - .12), hL = rear ? .82 : .66, col = rear ? tail : head; for (const s of [1, -1]) { if (l >= LAMPS) break; const q = s * t.W * .37; aL.setXYZW(l, c.x + C * u - S * q, z + hL, -(c.y + S * u + C * q), hL); aC.setXYZ(l++, col[0] * k, col[1] * k, col[2] * k); } }
+      const u = (rear ? -1 : 1) * (t.L / 2 - .12), hL = rear ? .82 : .66, col = rear ? tail : head; for (const s of [1, -1]) { if (l >= LAMPS) break; if (c.dark & (s > 0 ? 2 : 1) * (rear ? 4 : 1)) continue; /* broken */ const q = s * t.W * .37; aL.setXYZW(l, c.x + C * u - S * q, z + hL, -(c.y + S * u + C * q), hL); aC.setXYZ(l++, col[0] * k, col[1] * k, col[2] * k); } }
     g.instanceCount = n; spray.visible = n > 0; s.instanceCount = l; streak.visible = l > 0; aP.needsUpdate = aV.needsUpdate = aL.needsUpdate = aC.needsUpdate = true;
   } };
 }

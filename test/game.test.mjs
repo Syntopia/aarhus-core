@@ -48,7 +48,7 @@ test('a room that comes late does not pull one back', async () => {
 
 test('after a jump the maps hold true round the player at once, also there and back', () => {
   const renderer = { render: noop, getRenderTarget: noop, setRenderTarget: noop }, zero = new Uint8Array(512 * 512 * 2);
-  for (const K of [4, 6]) { const m = townMaps({ renderer, city: { frame: [0, 0], under: [], buildings: [] }, walls: new Map(), cells: { NX: 11, NY: 11, at: () => zero }, K }), holds = (x, y) => { const { now } = m.square; return now[0] < x && x < now[2] && now[1] < y && y < now[3]; }; m.fill(500, 500);
+  for (const K of [4, 6]) { const m = townMaps({ renderer, city: { frame: [0, 0], under: [], buildings: [] }, walls: new Map(), cells: { NX: 11, NY: 11, at: () => zero, has: () => true }, K }), holds = (x, y) => { const { now } = m.square; return now[0] < x && x < now[2] && now[1] < y && y < now[3]; }; m.fill(500, 500);
     for (const [x, y] of [[1500, 1500], [500, 500], [2700, 90], [500, 500]]) { m.tick(x, y, 1 / 60); assert.ok(holds(x, y), `K ${K}, ${x} ${y}`); }
     for (let i = 0; i < 1200 && (m.busy || i < 5); i++) m.tick(500, 500, 1 / 60); for (let i = 0; i < 300; i++) m.tick(500, 500, 1 / 60); const { now, goal } = m.square; assert.ok(now.every((v, i) => v === goal[i])); assert.equal(now[2] - now[0], K * 256); }
 });
@@ -77,4 +77,58 @@ test('the published tiles make a whole town', async () => {
   const read = f => fs.readFileSync(new URL(`../public/data/${f}.bin`, import.meta.url)), core = JSON.parse(zlib.gunzipSync(read('core'))), [nx, ny] = core.tiles;
   const tiles = Array.from({ length: nx * ny }, (_, k) => { const b = read(`tiles/${k % nx}_${k / nx | 0}`); let at = 20; const [text, ...blocks] = Array.from({ length: 5 }, (_, i) => b.subarray(at, at += b.readUInt32LE(i * 4))); assert.equal(at, b.length); return { text, blocks }; }), city = join(core, tiles.map(t => JSON.parse(zlib.gunzipSync(t.text))));
   for (const l of [city.buildings, ...Object.values(city.props), ...Object.values(city.ground)]) if (Array.isArray(l)) assert.ok(!l.includes(undefined)); assert.ok(city.buildings.every(b => Number.isFinite(b.H) && b.H > 0)); const g = await cells(tiles, core.tiles, city.grid); assert.equal(g.at(0, 0).length, 524288);
+});
+test('every tile of the outer town is there, whole, and its shop names are on the sheet', async () => {
+  const read = f => fs.readFileSync(new URL(`../public/data/${f}`, import.meta.url)), o = JSON.parse(zlib.gunzipSync(read('outer.bin'))), words = new Set(o.words), far = JSON.parse(zlib.gunzipSync(read('far.bin'))), [nx, ny] = JSON.parse(zlib.gunzipSync(read('core.bin'))).tiles;
+  assert.equal(fs.readdirSync(new URL('../public/data/wards', import.meta.url)).length, o.wards.length); assert.equal(far.length, o.wards.length); assert.equal(o.hills.v.length, o.hills.w * o.hills.h);
+  for (const [i, j] of o.wards) { const b = read(`wards/${i}_${j}.bin`); let at = 20; const parts = Array.from({ length: 5 }, (_, k) => b.subarray(at, at += b.readUInt32LE(k * 4))); assert.equal(at, b.length); const c = JSON.parse(zlib.gunzipSync(parts[0]));
+    assert.ok(c.buildings.length < 1000, 'more houses than numbers'); for (const h of c.buildings) { assert.ok(Number.isFinite(h.H) && h.H > 0); for (const w of h.w) for (const s of w[7] || []) assert.ok(words.has(s[1]), s[1]); } for (const k of ['signals', 'men']) for (const s of c.props[k]) assert.ok(c.junctions[s[3]]);
+    if (!(i >= 0 && j >= 0 && i < nx && j < ny)) assert.equal(zlib.gunzipSync(parts[1]).length, 524288); }
+});
+test('Viby Ringvej passes above Åhavevej: two levels where they cross, one on the ramps, and nothing in the old town', async () => {
+  const L = await import('../src/levels.js'), { widen } = await import('../src/tiles.js'), city = widen({}, JSON.parse(zlib.gunzipSync(fs.readFileSync(new URL('../public/data/outer.bin', import.meta.url))))); L.setHills(city.hills);
+  const x = -3185, y = -2250; assert.ok(L.both(x, y)); assert.ok(L.lift(x, y, true) - L.lift(x, y, false) > 4.4); assert.equal(L.level(x, y, false), false); assert.equal(L.level(x, y, true), true);
+  const { over } = await import('../src/over.js'); let ramp = null; for (const [, kind, , ...g] of city.hills.over.decks) for (let i = 0; i < g.length && !ramp; i += 3) if (!kind && g[i + 2] > .8 && g[i + 2] < 1.6) ramp = [g[i], g[i + 1]]; assert.equal(L.level(...ramp, false), true); for (let a = -1000; a < 1500; a += 50) for (let b = -800; b < 1800; b += 50) assert.equal(over(a, b), 0);
+  // nobody leaves a deck through its side, and a ramp has no step
+  for (const [, , , ...g] of city.hills.over.decks) for (let i = 3; i < g.length; i += 3) { const l = Math.hypot(g[i] - g[i - 3], g[i + 1] - g[i - 2]); if (l > 2) assert.ok(Math.abs(g[i + 2] - g[i - 1]) / l < .45, `steep at ${g[i]}, ${g[i + 1]}`); }
+});
+test('no house stands both in the inner town and in a tile of the outer one', () => {
+  const read = f => fs.readFileSync(new URL(`../public/data/${f}`, import.meta.url)), first = f => { const b = read(f); return JSON.parse(zlib.gunzipSync(b.subarray(20, 20 + b.readUInt32LE(0)))); }, line = b => b.w.map(w => [w[0], w[1]]), low = l => l.filter(b => b.w?.length > 2 && !(b.y > .5)).map(b => ({ c: b.c, p: line(b) }));
+  const inside = ([x, y], p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
+  const near = new Map(), cell = c => Math.floor(c[0] / 50) + ',' + Math.floor(c[1] / 50); const core = JSON.parse(zlib.gunzipSync(read('core.bin'))), [nx, ny] = core.tiles; for (const b of low(join(core, Array.from({ length: nx * ny }, (_, k) => first(`tiles/${k % nx}_${k / nx | 0}.bin`))).buildings)) { const k = cell(b.c); near.has(k) ? near.get(k).push(b) : near.set(k, [b]); }
+  for (const f of fs.readdirSync(new URL('../public/data/wards', import.meta.url))) for (const b of low(first('wards/' + f).buildings)) for (let i = -50; i <= 50; i += 50) for (let j = -50; j <= 50; j += 50) for (const o of near.get(cell([b.c[0] + i, b.c[1] + j])) || []) assert.ok(!(inside(b.c, o.p) && inside(o.c, b.p)), `two houses at ${b.c}`);
+});
+test('the car reaches 120 km/h and no more, and gets to 100 in a sensible time', async () => {
+  const { grip, thrust } = await import('../src/tyres.js'), m = { v: 0, side: 0, w: 0, h: 0, steer: 0 }; let t = 0, to100 = 0; for (; t < 40; t += .016) { const sp = m.v; grip(m, { pull: thrust(sp), brake: 0, mu: .95, drag: sp * (.03 + sp * .0009) + .2 }, .016); if (!to100 && m.v > 100 / 3.6) to100 = t; }
+  assert.ok(m.v * 3.6 > 119 && m.v * 3.6 < 122, `${m.v * 3.6}`); assert.ok(to100 > 6 && to100 < 12, `${to100}`);
+});
+test('posts bend at town speed, break when hit fast, and a blow beside the middle turns the car', async () => {
+  const { against, blow, KINDS, tree } = await import('../src/crash.js');
+  const hit = (kind, kmh, off, step = .016) => { const m = { x: 0, y: 0, h: 0, v: kmh / 3.6, side: 0, w: 0 }, p = { x: 2.4, y: off, r: .15, kind, bx: 0, by: 0, used: 0 }; let broke = false; for (let t = 0; t < .6; t += step) { const n = Math.max(1, Math.ceil(Math.hypot(m.v, m.side) * step / .08)), dt = step / n; for (let i = 0; i < n; i++) { m.x += (Math.cos(m.h) * m.v - Math.sin(m.h) * m.side) * dt; m.y += (Math.sin(m.h) * m.v + Math.cos(m.h) * m.side) * dt; m.h += m.w * dt; if (!broke && against(m, p, dt)?.broke) broke = true; } } return { m, p, broke, bent: Math.hypot(p.bx, p.by) }; };
+  for (const step of [.008, .016, .033]) { const slow = hit(KINDS.lamp, 25, 0, step), fast = hit(KINDS.lamp, 60, 0, step); assert.ok(!slow.broke && slow.bent > .15 && slow.m.v < 1); assert.ok(fast.broke && fast.m.v * 3.6 > 40 && fast.m.v * 3.6 < 56, `${fast.m.v * 3.6}`); }
+  assert.ok(!hit(KINDS.lamp, 10, 0).broke); assert.ok(hit(KINDS.light, 45, 0).broke); assert.ok(!hit(tree(10), 50, 0).broke); assert.ok(hit(tree(10), 118, 0).broke); assert.equal(tree(16), null);
+  const left = hit(KINDS.lamp, 25, .6).m, right = hit(KINDS.lamp, 25, -.6).m; assert.ok(left.w > .3 && right.w < -.3 || left.w < -.3 && right.w > .3); // the corner that is held back swings round the post
+  // a wall met at a slant: the car glances off and goes on along it
+  const m = { x: 0, y: 0, h: .35, v: 15, side: 0, w: 0 }; blow(m, 1.6, 1.4, 0, -1); assert.ok(Math.cos(.35) * m.v - Math.sin(.35) * m.side > 11); assert.ok(m.w < 0);
+});
+test('a blow leaves a dent where it lands, a push leaves none, blows add up, and a mended car is whole', async () => {
+  const { beat, panel, mend, meet, shift, table, ROWS, WIDE } = await import('../src/dents.js'), t = { L: 4.2, W: 1.79, H: 1.46, f: 1.27, b: -1.34, r: .325 }, car = () => panel(t), row = p => table.value.image.data.subarray(p.row * WIDE * 4, (p.row + 1) * WIDE * 4);
+  const a = car(); beat(a, 2, .6, 9, { time: 1 }); assert.equal(a.dents.length, 1); assert.ok(a.dents[0].dx < -.15 && a.dents[0].dz === 0); assert.equal(a.lamps, 1); assert.ok(a.glass.front > 0 && !a.glass.back); assert.ok(Math.abs(row(a)[4] - a.dents[0].dx) < 1e-6); const once = a.dents[0].depth; beat(a, 2, .6, 9, { time: 5 }); assert.ok(a.dents[0].depth > once); assert.ok(shift(a, 2, .6, .6)[0] < -.15); assert.deepEqual(shift(a, -2, .6, 0), [0, 0, 0]);
+  const b = car(); for (let i = 0; i < 600; i++) beat(b, 2, 0, 5 * .016, { time: 1 + i * .016 }); assert.equal(b.row, 0); // leaning on something at full throttle
+  const c = car(); for (let i = 0; i < 40; i++) beat(c, 0, .85, 0, { time: 1 + i * .016, rub: .2 }); assert.ok(c.dents[0].scar > .5 && c.dents[0].depth === 0 && c.dents[0].side === 'right' && !c.lamps); // scraped along a wall
+  for (let i = 0; i < 30; i++) beat(a, Math.cos(i) * 2, Math.sin(i) * .9, 8, { time: 10 + i }); assert.ok(a.dents.length <= 6); a.firm = true; const many = Array.from({ length: ROWS + 5 }, car); many.forEach((p, i) => beat(p, 2, 0, 8, { time: 50 + i })); assert.ok(a.row && !many[0].row && !many[0].dents.length && many.at(-1).row); assert.equal(new Set(many.filter(p => p.row).map(p => p.row).concat(a.row)).size, ROWS - 1);
+  const was = row(a); mend(a); assert.ok(!a.row && !a.dents.length && !a.lamps && !a.glass.front && was.every(v => v === 0));
+  const at = meet({ x: 0, y: 0, h: 0, L: 4.2, W: 1.8 }, { x: 4.1, y: .5, h: Math.PI, L: 4.2, W: 1.8 }); assert.ok(at[0] > 1.9 && at[1] < 0 && at[2] > 1.9 && at[3] < 0); assert.equal(meet({ x: 0, y: 0, h: 0, L: 4, W: 2 }, { x: 9, y: 0, h: 0, L: 4, W: 2 }), null);
+});
+
+test('a blow breaks only the pane it lands on, and only a shop has panes', async () => {
+  const { paneAt } = await import('../src/shatter.js'), short = [0, 0, 4, 0, 0, -1, 1, false], long = [10, 0, 46, 0, 0, -1, 1, false], raised = [60, 0, 64, 0, 0, -1, 1, true];
+  const a = paneAt([short], 3, -.4); assert.ok(Math.abs(a.x - 2) < 1e-6 && Math.abs(a.hw - 2) < 1e-6 && Math.abs(Math.abs(a.u) - 1) < 1e-6);
+  const b = paneAt([long], 20, -.4); assert.ok(b.hw < 3 && Math.abs(b.x - 20) <= b.hw + 1e-6, 'a front of 36 m is several panes'); assert.equal(paneAt([short, long], 7, -.4), null); assert.equal(paneAt([short], 2, -3), null); assert.equal(paneAt([raised], 62, -.4), null);
+});
+
+test('the alarm of a parked car starts from a real knock, blinks, and gives up', async () => {
+  const { alarms } = await import('../src/alarm.js'), seen = new Set(), car = () => ({ x: 5, y: 0, own: { seed: .5, light: v => { seen.add(v); } } }), a = alarms(), c = car(), me = { x: 0, y: 0 };
+  a.start(c, .5); assert.equal(a.on.size, 0, 'a touch does nothing'); a.start(c, 3); assert.equal(a.on.size, 1); let t = 0; while (a.on.size && t < 60) { a.tick(.1, me); t += .1; } assert.ok(t > 15 && t < 26, 'it ends by itself after ' + t); assert.ok(seen.has(3) && seen.has(0));
+  a.start(c, 3); a.tick(.1, { x: 900, y: 0 }); assert.equal(a.on.size, 0, 'nobody hears it from far away');
 });

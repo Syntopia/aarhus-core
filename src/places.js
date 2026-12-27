@@ -27,6 +27,15 @@ const AREAS = {
   'The railway station and the harbour in the south': [
     ['Aarhus H: the front', -190, -588, -179, -624, 24], ['Aarhus H: under the train hall', -224, -683.6, -204, -678, -2], ['Bruuns Bro and the tracks', -269, -712, -258, -706, 14, 'M.P. Bruuns Gade'], ['Bruuns Galleri and EY-Huset', -44, -684, -90, -700, 50, 'Værkmestergade'], ['Godsbanen', -800, -590, -760, -620, 20], ['The harbour crane', 800, -30, 827, 19, 50],
   ],
+  'Gellerupparken and the outer town': [
+    ['Gellerupparken', -4560, 180, -4630, 260, 30, 'Karen Blixens Boulevard'], ['Gellerup Kirke', -4520, 5, -4564, -25, 30], ['Gellerup Bibliotek and Gellerupbadet', -4480, 420, -4411, 376, 20], ['Bazar Vest', -4500, 800, -4560, 860, 16],
+    ['Hasle Torv', -2770, 1270, -2789, 1233, 24], ['Storcenter Nord', -1157, 1456, -1159, 1492, 9], ['INCUBA Next', -1228, 1764, -1268, 1797, 25, 'Helsingforsgade'], ['Tivoli Friheden', -560, -2050, -620, -2160, 24], ['Atletion', -850, -2480, -899, -2593, 30], ['Viby Torv', -2730, -2950, -2786, -3000, 30],
+  ],
+  'The coast, the woods and the lake': [
+    ['Marselisborg Slot', -316, -3092, -287, -3136, 16], ['Mindeparken', 78, -2946, 63, -2917, 10], ['Marselisborg marina', 610, -1870, 520, -1950, 14, 'Marselisborg Havnevej'], ['Varna Palæet', 500, -3452, 538, -3476, 18], ['The Infinite Bridge', 652, -3440, 695, -3471, 6], ['The deer park', 575, -3936, 594, -3930, 5],
+    ['Den Permanente', 1488, 2262, 1500, 2320, 5], ['Bindesbøll Byen', 1448, 3338, 1540, 3319, 24, 'Bindesbølls Allé'], ['The university hospital', -2202, 3600, -2245, 3680, 40], ['Brabrand Sø: the bird tower', -4300, -1332, -4315, -1356, 12], ['Aarhus Rostadion', -6112, -676, -6124, -648, 8],
+    ['Ingerslevs Boulevard and Sankt Lukas', -760, -1258, -836, -1240, 40, 'Ingerslevs Boulevard'], ['Ceres Corner and Bryggerhaven', -1120, -10, -1160, 20, 30], ['The water tower', -1370, -1020, -1400, -1000, 34],
+  ],
   'Shops and stations': [
     ['Rådhuset from inside', -263.3, -365.4, -270, -390, 30], ['Musikhuset from inside', -486.7, -374.9, -554, -328, 20], ['Salling Rooftop', -35, -148.4, -11, -161, 24], ['Søndergade', -55, -150, -115, -282, 18], ['Telefontorvet and Busgaden', -62, -64, -90, -95, 14], ['Banegårdspladsen', -272, -560, -250, -450, 20], ['Musikhuset', -492, -400, -554, -328, 20], ['Ridehuset and Vester Allé', -395, -300, -354, -330, 12],
   ],
@@ -39,6 +48,9 @@ const LOOK = {
   'Rådhuset from inside': ['tower', 2], 'Aarhus Teater from inside': ['theatre', 2], 'The tropical house': ['tree', 2], 'Dokk1 from inside': ['book', 2], 'Musikhuset from inside': ['music', 2], 'The crypt church from inside': ['church', 2], 'Møntmestergården from inside': ['house', 2], 'Salling Rooftop': ['bag', 1],
   'The cathedral from inside': ['church', 2], 'ARoS from inside': ['museum', 2], 'The rainbow panorama': ['museum', 1], 'The Dome from inside': ['dome', 1],
   'Åboulevarden': ['street', 2], 'Store Torv and the cathedral': ['church', 1], ARoS: ['museum', 1], Havnegade: ['anchor', 3], 'Rådhuset': ['tower', 1], Isbjerget: ['tower', 1, 62], Lighthouse: ['tower', 1], AARhus: ['tower', 2], 'Salling Tårnet': ['tower', 2],
+  Gellerupparken: ['tower', 1], 'Gellerup Kirke': ['church', 2], 'Gellerup Bibliotek and Gellerupbadet': ['book', 2], 'Bazar Vest': ['bag', 2], 'Hasle Torv': ['street', 2], 'Storcenter Nord': ['bag', 1], 'INCUBA Next': ['tower', 2], 'Tivoli Friheden': ['wave', 1], Atletion: ['tower', 2], 'Viby Torv': ['street', 1],
+  'Marselisborg Slot': ['house', 1], Mindeparken: ['tree', 2], 'Marselisborg marina': ['boat', 1], 'Varna Palæet': ['house', 3], 'The Infinite Bridge': ['wave', 1], 'The deer park': ['tree', 1], 'Den Permanente': ['wave', 2], 'Bindesbøll Byen': ['house', 2], 'The university hospital': ['tower', 1],
+  'Brabrand Sø: the bird tower': ['tree', 2], 'Aarhus Rostadion': ['boat', 2], 'Ingerslevs Boulevard and Sankt Lukas': ['church', 2], 'Ceres Corner and Bryggerhaven': ['tower', 3], 'The water tower': ['tower', 2],
   'The marina': ['boat', 1], Badehusene: ['wave', 2], Havnebadet: ['wave', 1], 'Irmahus and Kampanilen': ['tower', 3], Nicolinehus: ['tower', 3], 'Grundfos Kollegiet': ['tower', 3, 1], 'The canal by Thit Jensens Gade': ['wave', 3], 'Z-huset and the end of the boulevard': ['tower', 3], 'Bugtpromenaden and the bay': ['wave', 2], 'The point below Lighthouse': ['wave', 3],
   'Aarhus Teater': ['theatre', 1], 'Sankt Clemens Torv and Bro': ['street', 3], 'Magasin and Immervad': ['bag', 2], 'Vor Frue Kirke': ['church', 2], 'Vor Frue Kirke, the Catholic church': ['church', 3], 'Latin Quarter: Volden': ['street', 2], 'Latin Quarter: Graven': ['street', 3], 'Møllestien': ['house', 1], 'Vesterbro Torv': ['street', 2], Mejlgade: ['street', 2],
   'The Aula and the grass theatre': ['book', 2], 'University park and lakes': ['tree', 1], 'Bogtårnet': ['book', 2], 'The lower lakes': ['tree', 3], 'Sjællandsgade': ['street', 3], 'Samsøgade': ['street', 3], 'Ny Munkegade': ['street', 3], 'Nørrebrogade and Letbanen': ['train', 3], 'Høegh-Guldbergs Gade': ['street', 3],

@@ -1,6 +1,7 @@
 // What is behind the glass. No room is built: for each pixel of a window the shader follows the line of sight into an imagined room,
 // meets its floor, ceiling and walls, and on the way the pictures of goods, furniture and people standing at different depths.
 // The pictures come from public/goods (made by scripts/bake-goods.js). The glass itself mirrors the houses across the street.
+import { SMASHED, broken } from './shatter.js';
 import { asset } from './unpack.js';
 import * as THREE from 'three';
 import { free, halvedData, lean } from './lean.js';
@@ -43,7 +44,7 @@ export function shopRoom(t, r = 0) {
   return ROOM[m ? m[0] : ['clothes', 'gifts', 'furniture', 'office'][r * 4 | 0]];
 }
 const V4 = f => ({ value: K.map(k => new THREE.Vector4(...f(k))) }), blank = new THREE.DataArrayTexture(new Uint8Array(4 * N), 1, 1, N); blank.needsUpdate = true;
-export const R = { uGoods: { value: blank }, uGS: { value: SIZES }, uRF: V4(k => k[1]), uRM: V4(k => k[2]), uRW: V4(k => [k[3], k[4], k[5], k[6]]), uRL: V4(k => k.slice(7)), uPeople: { value: null }, uWalk: { value: FOLK.who.map(() => new THREE.Vector2(1.4, 1)) }, uFolk: { value: 0 }, uGlass: { value: 1 }, uRooms: { value: 1 } };
+export const R = { uGoods: { value: blank }, uGS: { value: SIZES }, uRF: V4(k => k[1]), uRM: V4(k => k[2]), uRW: V4(k => [k[3], k[4], k[5], k[6]]), uRL: V4(k => k.slice(7)), uPeople: { value: null }, uWalk: { value: FOLK.who.map(() => new THREE.Vector2(1.4, 1)) }, uFolk: { value: 0 }, uGlass: { value: 1 }, uRooms: { value: 1 }, ...broken };
 
 // needs NOISE and WET (weather.js) before it
 export const ROOMS = `
@@ -82,13 +83,14 @@ return c*mix(vec3(1.),vec3(1.12,.95,.72),L4.x*.7);}
 vec3 paneTown(vec3 p,vec3 r){vec3 sky=mix(wLow,wTop,smoothstep(0.,.7,r.y))*(.85+.3*vn(r.xz/(abs(r.y)+.25)*2.));float f=length(r.xz),k=r.y/max(f,.001);if(k>4.)return sky;vec2 d=r.xz/max(f,.001);float t=2.2;
 for(int i=0;i<13;i++){float y=p.y+t*k;if(y<.05)return mix(wLow,wTop,.5)*.42*(1.-.45*wWet)+wNight*vec3(.05,.035,.02);vec2 q=p.xz+d*t,u=wUv(q);if(!wIn(q)||t>90.)break;float s=texture2D(wField,u).r*15.94-8.;if(s<.2){vec4 b=texture2D(wTown,u);if(b.a*64.>y){
 vec2 gr=vec2(texture2D(wField,wUv(q+vec2(1.5,0.))).r-texture2D(wField,wUv(q-vec2(1.5,0.))).r,texture2D(wField,wUv(q+vec2(0.,1.5))).r-texture2D(wField,wUv(q-vec2(0.,1.5))).r);float an=floor(atan(gr.y,gr.x+1e-5)*2.5465+.5)/2.5465;vec2 c=vec2(dot(q,vec2(-sin(an),cos(an)))*.42,y/3.3),g=abs(fract(c)-.5);float w=smoothstep(.27,.21,g.x)*smoothstep(.3,.24,g.y)*smoothstep(75.,30.,t),h=h21(floor(c));vec3 a=pow(b.rgb,vec3(2.2))*wLit;a=mix(a,wLow*.2,w*.8);a+=wNight*vec3(1.,.66,.34)*(w*step(.6,h)*.5+smoothstep(3.6,2.6,y)*step(.4,h21(floor(q*.16)))*.45);return mix(a,wLow,smoothstep(30.,110.,t)*.6);}t+=1.7;}else t+=max(s*.96,.6);}return sky;}
-// all light that leaves a pane. l = place in it 0..1, z = size, cu = curtain, on = lamp lit
+${SMASHED}// all light that leaves a pane. l = place in it 0..1, z = size, cu = curtain, on = lamp lit
 vec3 pane(vec3 p,vec3 n,vec2 l,vec2 z,int k,float sd,float on,vec4 cu,float fp){vec3 v=p-cameraPosition;float far=length(v);v/=far;float cs=max(-dot(v,n),.05);vec3 side=normalize(vec3(n.z,0.,-n.x)),d=vec3(dot(v,side),v.y,cs)/cs;bool dark=k<0,home=k==${ROOM.home},shop=!home&&!dark&&k!=${ROOM.office};k=max(k,0);float dim=uRL[k].z;
 vec3 c=vec3(dark?.012:.03);if(uRooms>.5&&!dark&&cu.a<.99)c=room(l*z,d,z,k,sd,fp,1./(cs*far));
 vec3 lamp=mix(vec3(1.,.70,.40),vec3(1.,.88,.72),h11(sd*3.7));float day=(home?.13:shop?.50-.25*dim:.24)*mix(1.,.6,1.-min(wLit,1.));c*=mix(vec3(day),lamp*(home?.34:.46-.16*dim)*(home||!shop?mix(.03,1.,on):mix(.25,1.,on)),wNight);
 c=mix(c,cu.rgb*lamp*(.5+.25*l.y)*on*wNight,cu.a);
 // each pane sits a little differently in its frame, and old glass is not quite flat
 float f0=dark||k==${ROOM.office}?.30:h11(floor(sd)*.37+n.x)>.72?.20:.075,F=f0+(1.-f0)*pow(1.-cs,5.);vec2 w=(vec2(h11(floor(l.x*2.)+sd),h11(floor(l.y*2.)+sd*1.9))-.5)*.035+(vec2(vn(l*z*1.7+sd),vn(l*z*1.7+sd+7.))-.5)*(home?.022:.008);vec3 r=reflect(v,normalize(n+side*w.x+vec3(0.,w.y,0.)));
+vec2 smash=uBrokeN>0?smashed(p,n,side,l*z,z,fp):vec2(0.);if(smash.x>.99)return c*1.05;F*=1.-smash.x;c=mix(c,mix(vec3(dot(wLow+wTop,vec3(.33))),wLow+wTop,.25)*.42*vec3(.94,1.,.97)+wNight*lamp*.12,smash.y*.85);
 return c*(1.-F)+paneTown(p+n*(.4+max(0.,.4-(texture2D(wField,wUv(p.xz+n.xz*.4)).r*15.94-8.))),r)*min(F*uGlass,1.);}
 `;
 export async function cutGoods() { // runs in a worker (build.js)

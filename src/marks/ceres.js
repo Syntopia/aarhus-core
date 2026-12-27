@@ -1,0 +1,22 @@
+// Ceres Corner, after eight photos. Measured: the outline. Judged: storeys and where they step, the stacks of boxed balconies at the corners, the passage on leaning columns. By rule: windows and which box has which colour.
+import { L, tools, C, rise, ccw, face, V, mid } from './kit.js';
+const BRICK = '#8f857b', YARD = [-1165, 38], TEAK = '#b8752e', COL = ['#d8572a', '#e0a23a', '#c23c2c', '#a9cdb8', '#d9b64c'];
+const PARTS = [ // storeys, outline, and the walls that lean on the next part
+  [6, [[-1212.1, 2.6], [-1211.7, -8.6], [-1180.2, -14.3], [-1177, -.3], [-1182.4, -2.7]], 2],
+  [7, [[-1177, -.3], [-1180.2, -14.3], [-1134.2, 7.5], [-1138.7, 18.3], [-1161.3, 8.4], [-1160.7, 6.9]], 2],
+  [8, [[-1138.7, 18.3], [-1134.2, 7.5], [-1132.8, 5.2], [-1110.6, 16], [-1111.5, 38], [-1122.4, 37.5], [-1121.7, 26.9], [-1119.9, 27], [-1118.6, 24.2], [-1137.4, 15.4]], 0],
+  [6, [[-1122.4, 37.5], [-1111.5, 38], [-1112, 49.1], [-1116.2, 64.3], [-1140.4, 57.2], [-1136.8, 46.7], [-1121.9, 51.1], [-1121.3, 48.3], [-1123.2, 48]], 0]];
+export default function* (w, extra) {
+  const t = tools(w, Math.max(rise(-1160, 0), rise(-1112, 30), rise(-1205, 0)) + .12), h = 3.05; let box = 0;
+  for (const [n, [floors, r0, joined]] of PARTS.entries()) { const r = r0; if (ccw(r) !== r) r.reverse(); t.flats(r, { floors, h, wall: BRICK, low: -2.5, bay: 4.2, screens: TEAK, side: (k, i) => { const [x, y] = k.plan(k.L / 2), out = (x - YARD[0]) * k.N[0] - (y - YARD[1]) * k.N[2]; const inner = PARTS.some((q, m) => m !== n && q[1].some((p, j) => { const e = q[1][(j + 1) % q[1].length], c = mid(p, e); return Math.hypot(c[0] - x, c[1] - y) < 1.2; })); return inner ? 'blank' : k.L < 9 ? 'end' : out > 6 ? 'street' : 'yard'; },
+      ground: (k, u, j) => { if (j % 2) k.win(u, 1.6, .55, 2.75, { cols: 2, rows: 1, frame: '#33383a', deep: .2 }); else { k.win(u, 2.6, .1, 2.75, { lit: null, cols: 1, rows: 1, frame: '#33383a', deep: .75, reveal: TEAK }); k.pane(u - 1.3, u + .3, .1, 2.8, -.74, 1); k.rect(u + .3, u + 1.4, .1, 2.8, -.73, C(TEAK), L.wood); k.box(u - .52, u - .46, .1, 2.75, -.73, -.66, C('#33383a'), L.metal); t.slabOf([k.plan(u + 1.5, 0), k.plan(u + 1.5, 1.6), k.plan(u - 1.5, 1.6), k.plan(u - 1.5, 0)].reverse(), -.5, .3, '#b1aea6', L.slab); } },
+      more: (k, i, what) => { if (n === 1 && what === 'street') { // the passage, with its ochre ceiling and leaning columns of concrete
+          const m = 9; k.win(m, 9, .02, 3.05, { lit: null, cols: 1, rows: 1, bar: .01, frame: BRICK, deep: 3, reveal: '#c78a2c' }); k.rect(m - 4.5, m + 4.5, 0, 3.1, -2.98, C('#2c2b28'), L.brick); for (const s of [-3, 1.5]) { const a = k.plan(m + s, -.4), b = k.plan(m + s + 1.5, -.4), c = k.plan(m + s - .1, -.4); t.bar([...c, 0], [...c, 3.05], .45, .45, '#a7a399', L.plaster); t.rod([...a, 0], [...b, 3.05], .24, '#a7a399', 6, L.plaster); } } return 0; } });
+    // boxes at the corners: brick outside, a strong colour inside
+    for (const [i, a] of r.entries()) { const b = r[(i + 1) % r.length], k = t.kit(a, b), [x, y] = k.plan(k.L / 2), out = (x - YARD[0]) * k.N[0] - (y - YARD[1]) * k.N[2]; if (k.L < 16 || out < 6) continue; for (let f = 1; f + 1 < floors; f += 2) { const u = k.L - 1.7, y0 = f * h + .1, col = C(COL[box++ % COL.length]), W = 1.65, o = 1.6; k.box(u - W, u + W, y0 - .28, y0, 0, o, C(BRICK), L.brick); k.box(u - W, u + W, y0 + h - .45, y0 + h - .1, 0, o, C(BRICK), L.brick); k.box(u - W, u - W + .3, y0, y0 + h - .4, 0, o, C(BRICK), L.brick); k.box(u + W - .3, u + W, y0, y0 + h - .4, 0, o, C(BRICK), L.brick); k.rect(u - W + .3, u + W - .3, y0, y0 + h - .45, .03, col, L.smooth); k.pane(u - .9, u + .5, y0 + .1, y0 + 2.2, .05, 1); face(w.pen, k.at(u - W, y0 - .285, o), k.at(u - W, y0 - .285, 0), k.at(u + W, y0 - .285, 0), k.at(u + W, y0 - .285, o), col, L.smooth); t.side(k, u - W + .305, y0, y0 + h - .45, .03, o - .05, col); t.side(k, u + W - .305, y0, y0 + h - .45, .03, o - .05, col); k.rect(u - W + .3, u + W - .3, y0 + .05, y0 + 1, o - .1, C('#9fb2b6'), L.smooth); } }
+    yield; }
+  // large orange numbers by the doors in the yard
+  { const k = t.kit([-1138.7, 18.3], [-1161.3, 8.4]); for (const [u, s] of [[4, '7'], [13, '9']]) { k.box(u - 1.1, u + 1.1, .02, 2.6, 0, .05, C(TEAK), L.wood); t.text(k, s, u - .5, 1.4, 1.5, { ink: '#d8441f', o: .08 }); } }
+  // the yard steps down in low walls of concrete
+  for (const [a, b] of [[[-1150, 26], [-1132, 34]], [[-1170, 16], [-1156, 22]]]) { t.bar([...a, .25], [...b, .25], .5, .6, '#aca99f', L.plaster); t.fence(a, b, .35); }
+}

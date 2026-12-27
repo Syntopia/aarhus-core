@@ -1,5 +1,6 @@
 // Cars. Each body is a smooth solid described by a distance function (flanks, bonnet, nose, tail, cabin blended together)
 // and turned into a mesh; windows, lamps, shut lines and plates are drawn on a sheet and projected from four sides.
+import { BATTER, CRACKS, CREASE, TABLE, table } from './dents.js';
 import { once, painted, sheet as kept, smaller } from './lean.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -211,13 +212,17 @@ export function busSigns(lines) {
   const t = kept(new THREE.CanvasTexture(make()), make); t.format = THREE.RedFormat; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; SIGNS.value = t; ROWS.value = n;
 }
 export function bodyMaterial(t, art, night, { lit = 1 } = {}) {
-  const u = { sheetC: { value: art.color }, sheetM: { value: art.mask }, span: { value: art.size }, night, signs: SIGNS, rows: ROWS, lit: { value: lit }, brake: { value: 0 }, axles: { value: new THREE.Vector4(t.f, t.b, t.r, t.r + .062) }, inner: { value: t.W / 2 - (t.bus ? .6 : .42) } };
+  const u = { sheetC: { value: art.color }, sheetM: { value: art.mask }, span: { value: art.size }, night, signs: SIGNS, rows: ROWS, lit: { value: lit }, brake: { value: 0 }, axles: { value: new THREE.Vector4(t.f, t.b, t.r, t.r + .062) }, inner: { value: t.W / 2 - (t.bus ? .6 : .42) }, dents: table, mine: { value: 0 } /* its row of dents (dents.js), where the car is not one of a fleet */, belt: { value: t.belt } };
   const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .5, metalness: 0, specularIntensity: .35, clearcoat: 1, clearcoatRoughness: .03, side: THREE.DoubleSide }); made.push(m); m.userData.u = u;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float kind; attribute vec2 extra; varying vec2 vExtra; varying vec3 vP, vO; varying float vK, vStop, vTurn;').replace('#include <color_vertex>', '#include <color_vertex>\nvStop = 0.; vTurn = 0.;\n#ifdef USE_INSTANCING_COLOR\nvec3 kTold = step(4., instanceColor.rgb); vStop = kTold.r; vTurn = kTold.b - kTold.g; vColor.rgb -= 8. * kTold;\n#endif').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vO = normal; vK = kind; vExtra = extra;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute float kind; attribute vec3 extra; varying vec2 vExtra; varying vec2 vScar; flat varying float vRow; uniform float mine;\n${BATTER}\nvec3 beaten; varying vec3 vP, vO; varying float vK, vStop, vTurn;`).replace('#include <color_vertex>', '#include <color_vertex>\nvStop = 0.; vTurn = 0.;\n#ifdef USE_INSTANCING_COLOR\nvec3 kTold = step(4., instanceColor.rgb); vStop = kTold.r; vTurn = kTold.b * kTold.g > .5 ? 2. : kTold.b - kTold.g; vColor.rgb -= 8. * kTold;\n#endif').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvRow = extra.z + mine; vScar = vec2(0.); beaten = position; if (vRow > .5) vScar = batter(int(vRow + .5), position, beaten, objectNormal);').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = beaten; vP = position; vO = normal; vK = kind; vExtra = extra.xy;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec2 vExtra; varying vec3 vP, vO; varying float vK, vStop, vTurn; uniform sampler2D sheetC, sheetM, signs; uniform float rows; uniform vec4 span, axles; uniform float night, lit, brake, inner;
+varying vec2 vExtra; varying vec2 vScar; flat varying float vRow; varying vec3 vP, vO; varying float vK, vStop, vTurn; uniform sampler2D sheetC, sheetM, signs; uniform float belt;
+${TABLE}
+${CREASE}
+${CRACKS}
+float dead = 0., bare = 0., shards = 0.; uniform float rows; uniform vec4 span, axles; uniform float night, lit, brake, inner;
 vec3 kMask; vec3 kCol;`).replace('#include <color_fragment>', `#include <color_fragment>
 ${FADE('vExtra.x')}
 { vec3 n = normalize(vO); vec2 q; vec2 tot = vec2(span.x + span.z, 3. * span.y);
@@ -234,17 +239,29 @@ ${FADE('vExtra.x')}
     vec2 w = r.z > .5 ? vec2(448. + 192. * r.x, 1.) : vec2(448. * r.x, 1.); float on = textureGrad(signs, vec2(w.x / 640., 1. - (vExtra.y - clamp(r.y, .03, .97)) / rows), dFdx(vec2(vP.x + vP.z, 0.)) * .5, dFdy(vec2(0., vP.y)) * 4. / rows).r;
     if (r.x > 0. && r.x < 1. && r.y > 0. && r.y < 1.) { kCol = mix(vec3(.004), vec3(1., .5, .06), vExtra.y > .5 ? on : 0.); kMask = vec3(0., .5, 1.); } }` : ''}
   ${t.amb || t.pol ? `if (vK > 3.5) { kCol = vec3(.05, .20, .62); kMask = vec3(0., 1., 1.); }` : ''}
+  if (vRow > .5) { int row = int(vRow + .5); // damage: dents.js
+    if (vK < .5) { vec4 g0 = dentAt(row, 18), g1 = dentAt(row, 19), g2 = dentAt(row, 20); int bit = vP.x > 0. ? (vP.z > 0. ? 1 : 2) : (vP.z > 0. ? 4 : 8); bool pane = kMask.g > .7 && kMask.r < .3 && kMask.b < .3 && vP.y > belt - .04;
+      if (vP.y < belt + (vP.x < 0. ? .3 : .02) && abs(vP.z) > .25 && (int(g0.x + .5) & bit) != 0 && !pane) { bool lens = kMask.r < .3 && kMask.g > .7; dead = 1.; if (lens) { float c = dice(vP.zy * .45 + vP.x * .3); kCol = mix(kCol * .3, vec3(.16, .17, .18), c * .5); kMask = vec3(0., .35, 0.); } }
+      if (pane) { bool flank = abs(n.z) > .62; float hard = flank ? (vP.z > 0. ? g1.x : g0.w) : vP.x > 0. ? g0.y : g0.z; if (hard > 0.) { vec2 at = flank ? vP.xy - vec2(vP.z > 0. ? g2.x : g1.w, belt + .2) : vP.zy - vec2(vP.x > 0. ? g1.y : g1.z, belt + .2); shards = flank || vP.x < 0. ? max(cracks(at, hard), dice(at) * smoothstep(.45, .7, hard) * .75) : cracks(at, hard); kCol = mix(kCol, vec3(.42, .45, .46), shards * .8); kMask.g *= 1. - .6 * shards; } } }
+    if (vScar.x > .02 && kMask.b < .3 && !(kMask.g > .7 && kMask.r < .3)) { vec2 s = abs(n.z) > .5 ? vP.xy : abs(n.x) > .5 ? vP.zy : vP.xz; float edge = 1. - smoothstep(.0, .22, crease(vP)), rub = lump(vP * 9.) * .6 + lump(vP * 31.) * .4; // the paint goes from the ridges first
+      float line = scratch(s, vScar.x * .2), worn = smoothstep(1.02, 1.12, rub + vScar.x * .42 + edge * .35 * vScar.x); bare = max(line, worn); vec3 under = mix(vec3(.34, .345, .35), vec3(.12, .122, .125), max(line * .4, smoothstep(1.16, 1.24, rub + vScar.x * .42 + edge * .35 * vScar.x)));
+      kCol = mix(mix(kCol, diffuseColor.rgb, kMask.r), under, bare * .9); if (bare > .02) kMask = mix(vec3(0., kMask.g, kMask.b), vec3(0., .25, 0.), bare); } }
   if (!gl_FrontFacing) { kCol = vec3(.006); kMask = vec3(0.); }
   float shade = vK > 1.5 ? 1. : mix(.5, 1., smoothstep(.16, .62, vP.y));
   diffuseColor.rgb = mix(kCol, diffuseColor.rgb, kMask.r) * shade; if (vK < .5) { float g = fract(sin(dot(floor(vP.xy * 38.), vec2(12.9, 78.2))) * 43758.5); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.09, .08, .065), smoothstep(.8, .22, vP.y + .16 * sin(vP.x * 5.) * sin(vP.x * 2.3 + 1.)) * (.42 + .22 * g)); } } // road dirt`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{ float h = 0.; if (vScar.y > .002) h = crease(vP) * min(.03, vScar.y * .24) * faceDirection; vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float hx = dFdx(h), hy = dFdy(h), det = dot(sx, r1); // creases in the metal
+  if (vScar.y > .002) nonPerturbedNormal = normal = normalize(abs(det) * normal - sign(det) * (hx * r1 + hy * r2)); }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(.75, .05, kMask.g), roughness, kMask.r);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(vK > 2.5 && vK < 3.5 ? 1. : 0., .0, kMask.r);')
       .replace('#include <emissivemap_fragment>', `float front = step(0., vP.x); totalEmissiveRadiance += kCol * kMask.b * (1. - kMask.r) * lit * (front > .5 ? mix(1.1, 5., night) : mix(.12, 1.6, night) + max(brake, vStop) * 5.);
 ${t.amb || t.pol ? `if (kMask.b > .5 && kMask.r < .5 && kCol.b > 2.2 * kCol.r) { float beat = vK > 3.5 ? step(.12, abs(vP.z)) * step(fract(abs(vP.z) * 5.), .7) : 1.; totalEmissiveRadiance = kCol * (vK > 3.5 ? .10 : .3) + vec3(.02, .14, 1.) * mix(13., 10., night) * beat * step(.5, vExtra.y) * step(0., (vExtra.y - 1.5) * vP.z); } // blue lamps: left and right in turn while on call` : ''}
-{ float side = vP.z * vTurn, there = step(.5, abs(vTurn)) * step(inner + .16, side), rep = step(.62, abs(normalize(vO).z)) * step(abs(vP.x - axles.x + .6), .08) * step(abs(vP.y - .74), .028) * step(vK, .5); float on = there * max(step(.3, kMask.b) * (1. - kMask.r), rep); totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(1., .22, .0) * mix(2.4, 3.2, night), on); diffuseColor.rgb *= 1. - on; } // blinkers: the outer end of the lamps, and a small one behind the front wheel`)
+{ float side = vTurn > 1.5 ? abs(vP.z) : vP.z * vTurn, there = step(.5, abs(vTurn)) * step(inner + .16, side), rep = step(.62, abs(normalize(vO).z)) * step(abs(vP.x - axles.x + .6), .08) * step(abs(vP.y - .74), .028) * step(vK, .5); float on = there * max(step(.3, kMask.b) * (1. - kMask.r), rep) * (1. - dead); totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(1., .22, .0) * mix(2.4, 3.2, night), on); diffuseColor.rgb *= 1. - on; } // blinkers (2: both sides): the outer end of the lamps, and a small one behind the front wheel`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat *= max(kMask.r, kMask.g); material.clearcoatRoughness = mix(.02, .03, kMask.r);');
   };
-  m.customProgramCacheKey = () => 'car10' + (t.bus ? 'bus' : t.amb ? 'amb' : t.pol ? 'pol' : ''); return m;
+  m.customProgramCacheKey = () => 'car11' + (t.bus ? 'bus' : t.amb ? 'amb' : t.pol ? 'pol' : '');
+  // its shadow has the same dents, or they would lie in the dark of the whole car
+  const k = m.userData.shadow = new THREE.MeshDepthMaterial(); k.onBeforeCompile = s => { Object.assign(s.uniforms, { dents: table, axles: u.axles, mine: u.mine }); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 extra; uniform float mine;\n${BATTER}`).replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float row = extra.z + mine; if (row > .5) { vec3 n = vec3(0., 1., 0.); batter(int(row + .5), position, transformed, n); } }'); }; k.customProgramCacheKey = () => 'carshadow'; return m;
 }
 
 // ---------- wheels ----------

@@ -1,5 +1,6 @@
 // The houses as one sees them from afar: walls in one colour with windows drawn by a shader, and the real shape of the roof. The whole town takes about 10 MB this way.
 // layDistant works them out in a worker (build.js), distant() draws them and settles, for each tile of 110 m, whether the plain or the real houses are shown.
+import { MARKS } from './marks/plan.js';
 import * as THREE from 'three';
 import { absent, looks, plots } from './buildings.js';
 import { LAYER as L } from './textures.js';
@@ -25,7 +26,7 @@ export function layDistant(city) {
     out.push({ key, o, sets: sets.map(s => s.done()) }); }
   return out;
 }
-const set = ([ox, oz]) => { const P = [], N = [], C = [], S = [], I = []; const v = (p, n, c, u, w) => { P.push(p[0] - ox, p[1], p[2] - oz); N.push(n[0] * 127, n[1] * 127, n[2] * 127, 0); C.push(c[0], c[1], c[2], 255); S.push(Math.round(u * 64), Math.round(w * 64)); return P.length / 3 - 1; };
+export const set = ([ox, oz]) => { const P = [], N = [], C = [], S = [], I = []; const v = (p, n, c, u, w) => { P.push(p[0] - ox, p[1], p[2] - oz); N.push(n[0] * 127, n[1] * 127, n[2] * 127, 0); C.push(c[0], c[1], c[2], 255); S.push(Math.round(u * 64), Math.round(w * 64)); return P.length / 3 - 1; };
   return { quad(a, b, c, d, n, col, s) { const i = v(a, n, col, s[0], s[1]); v(b, n, col, s[2], s[3]); v(c, n, col, s[4], s[5]); v(d, n, col, s[6], s[7]); I.push(i, i + 1, i + 2, i, i + 2, i + 3); }, face(p, tri, n, col) { const i = P.length / 3; for (const a of p) v(a, n, col, 0, -1); for (const t of tri) I.push(i + t[0], i + t[1], i + t[2]); },
     done: () => I.length ? { position: new Float32Array(P), normal: new Int8Array(N), color: new Uint8Array(C), aWall: new Int16Array(S), index: P.length / 3 > 65535 ? new Uint32Array(I) : new Uint16Array(I) } : null }; };
 
@@ -40,11 +41,17 @@ const shape = (d, o, mat) => { const g = new THREE.BufferGeometry(); g.setAttrib
 // made: metres beyond which the hand-made houses are plain too. paved: the same for the ground
 export function distant(list, plains, { made, paved }) {
   const group = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92 }), flat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), tiles = new Map(), floor = []; const linear = s => { s.vertexShader = s.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb=pow(vColor.rgb,vec3(2.2));'); }; /* the colours are kept as they look, like those of the real houses */ mat.onBeforeCompile = s => { windows(s); linear(s); s.vertexShader = s.vertexShader.replace('vWall=aWall;', 'vWall=aWall/64.;'); }; mat.customProgramCacheKey = () => 'distant'; flat.onBeforeCompile = linear; flat.customProgramCacheKey = () => 'distant ground';
-  const show = (m, on) => { if (m) m.layers.mask = on ? 1 : 0; }, tail = new THREE.Vector3();
-  for (const { key, o, sets } of list) { const t = { x: o[0] + 55, z: o[1] + 55, real: false, m: sets.map(s => s && shape(s, o, mat)) }; for (const m of t.m) if (m) { m.name = 'distant'; group.add(m); } show(t.m[1], false); tiles.set(key, t); }
-  if (paved < Infinity) for (const { o, set } of plains) { const m = shape(set, o, flat); m.name = 'distant ground'; group.add(m); floor.push([m, m.geometry.boundingSphere.center.clone().add(m.position), m.geometry.boundingSphere.radius]); }
+  const show = (m, on) => { if (m) m.layers.mask = on ? 1 : 0; }, tail = new THREE.Vector3(); let veil = null;
+  const add = ({ key, o, sets }, of = '') => { const t = { of, marked: MARKS.some(m => Math.hypot(m.at[0] - o[0] - 55, m.at[1] + o[1] + 55) < m.r + 60), x: o[0] + 55, z: o[1] + 55, real: false, m: sets.map(s => s && shape(s, o, mat)) }; for (const m of t.m) if (m) { m.name = 'distant'; group.add(m); } show(t.m[1], false); tiles.set(of + key, t); return t.m.filter(Boolean); }; for (const t of list) add(t);
+  /* marked: near a landmark at the edge of the inner town, which is not there until somebody comes near */ if (paved < Infinity) for (const { o, set } of plains) { const m = shape(set, o, flat); m.name = 'distant ground'; group.add(m); floor.push([m, m.geometry.boundingSphere.center.clone().add(m.position), m.geometry.boundingSphere.radius]); }
   return { group, meshes: [...tiles.values()].flatMap(t => t.m.filter(Boolean)),
+    // tiles of the outer town come and go (wards.js). of: goes before their names
+    add, remove(key) { const t = tiles.get(key); if (!t) return; tiles.delete(key); for (const m of t.m) if (m) { group.remove(m); m.geometry.dispose(); } },
+    // f(x, z): a landmark of the outer town built by hand (marks.js) stands there, so its plain stand-in is hidden
+    veil(f) { veil = f; },
+    // one shape of the far view (far.js), with windows or as ground
+    view: (d, o, ground) => { const m = shape(d, o, ground ? flat : mat); m.name = 'far view'; return m; },
     // the real houses of a tile stand, or are gone again
     real(key, on) { const t = tiles.get(key); if (t) { t.real = on; show(t.m[0], !on); } },
-    tick(p) { for (const t of tiles.values()) if (t.m[1]) show(t.m[1], Math.hypot(t.x - p.x, t.z - p.z) > made); for (const [m, c, r] of floor) show(m, tail.copy(c).sub(p).length() + r > paved - 80); } };
+    tick(p) { for (const t of tiles.values()) if (t.m[1]) show(t.m[1], !veil?.(t.x, t.z) && (t.of || Math.hypot(t.x - p.x, t.z - p.z) > made || t.marked)); for (const [m, c, r] of floor) show(m, tail.copy(c).sub(p).length() + r > paved - 80); } };
 }

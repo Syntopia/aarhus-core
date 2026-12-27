@@ -4,6 +4,6 @@
 let clock = 0;
 export async function settle(x, y, z = 40, most = 20000) {
   dev.renderer.setAnimationLoop(null); const until = performance.now() + most, was = window.PAUSE; let calm = 0; window.PAUSE = 0; dev.setMode('fly');
-  while (calm < 12 && performance.now() < until) { dev.walker.hover(x, y, z, 0, 0); clock = Math.max(clock + 33, performance.now() + 50); dev.tick(clock); calm = dev.homes.waiting || dev.maps.busy || dev.store.lacks(dev.camera.position, 400) ? 0 : calm + 1; await new Promise(ok => setTimeout(ok, 4)); }
+  while (calm < 12 && performance.now() < until) { dev.walker.hover(x, y, z, 0, 0); clock = Math.max(clock + 33, performance.now() + 50); dev.tick(clock); calm = !dev.outer.ready(x, y, 260) || dev.homes.waiting || dev.maps.busy || dev.store.lacks(dev.camera.position, 400) ? 0 : calm + 1; await new Promise(ok => setTimeout(ok, 4)); }
   window.PAUSE = was; return calm >= 12;
 }

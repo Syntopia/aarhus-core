@@ -2,6 +2,7 @@
 // street goes there. The special places (places.js) are markers on it: those in the open, or with the switch at the top left the rooms one can walk into, which are listed as well. The town itself is drawn by chart.js.
 // Positions as everywhere: x east, y north. s is the scale in pixels per metre.
 import { drawing } from './chart.js';
+import { each } from './far.js';
 import { lean } from './lean.js';
 const CSS = `#hud #map{pointer-events:auto;cursor:pointer}#hud #map:hover{outline:3px solid #fff}body.touring #hud #map{pointer-events:none}body.map-open :is(#map,#speed,#street,#keys,#credit,#fps){visibility:hidden}
 #chart{position:fixed;inset:66px 24px 24px;box-sizing:border-box;border:2px solid #fff;border-radius:10px;overflow:hidden;background:#e6e1d4;z-index:4;outline:0;color:#15262c;font-size:13px;line-height:1.25;touch-action:none;user-select:none;-webkit-user-select:none;transform-origin:0 100%;animation:chart .2s ease-out}@keyframes chart{from{transform:scale(.3);opacity:.3}}
@@ -23,21 +24,23 @@ const ICONS = {
   tree: ['M12 21V13M12 16A6 6 0 1 1 12 4A6 6 0 1 1 12 16', '#4a773c'], dome: ['M3 19A9 9 0 0 1 21 19ZM12 10V19M7.5 19C7.5 14 9 11 12 10C15 11 16.5 14 16.5 19', '#4a773c'], boat: ['M4 16H20L17 20H7ZM12 13V3L18 13ZM9 13H6L9 7Z', '#2c6b91'], wave: ['M3 9C6 6 9 6 12 9C15 12 18 12 21 9M3 16C6 13 9 13 12 16C15 19 18 19 21 16', '#2c6b91'], anchor: ['M12 8V21M8 12H16M4 14A8 8 0 0 0 20 14M12 8A2.5 2.5 0 1 1 12 3A2.5 2.5 0 1 1 12 8', '#2c6b91'],
 };
 // the parts of town, in large faint letters: name, x, y. 1: written on water, and the smallest scale that has room for it
-const PARTS = [['Midtbyen', -110, -75], ['Latinerkvarteret', 110, 330, 0, .5], ['Øgaderne', -400, 760], ['Trøjborg', 400, 1560], ['Aarhus Ø', 1700, 850, 1], ['Frederiksbjerg', -420, -800], ['Sydhavnen', 960, -560], ['Aarhus Bugt', 1600, 420, 1]];
+const PARTS = [['Midtbyen', -110, -75], ['Latinerkvarteret', 110, 330, 0, .5], ['Øgaderne', -400, 760], ['Trøjborg', 400, 1560], ['Aarhus Ø', 1700, 850, 1], ['Frederiksbjerg', -420, -800], ['Sydhavnen', 960, -560], ['Aarhus Bugt', 1600, 420, 1], ['Gellerup', -4630, 250], ['Brabrand', -5500, -350], ['Åbyhøj', -2450, -330], ['Hasle', -3000, 1150], ['Fuglebakken', -2250, 1330], ['Christiansbjerg', -1050, 2350], ['Vejlby', 650, 3100], ['Viby', -2700, -2450], ['Marselisborg', -650, -2250], ['Vestre Kirkegård', -1500, 90, 0, .4]];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // room(): the house or roof one is in. goal(x, y): where a click would put one, [x, y, heading, up, street], or nothing. go: a goal was clicked. visit: a marker was
 export function atlas({ city, deck, library, places, canvas, who, mode, goal, go, visit, room }) {
   document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
-  const [fx0, fy0, fx1, fy1] = city.frame, { LAND, around, plan } = drawing({ city, deck, library, places });
+  const [fx0, fy0, fx1, fy1] = city.frame, [wx0, wy0, wx1, wy1] = city.whole.area.flat().reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [1e9, 1e9, -1e9, -1e9]) /* the old town, and all of the map */, { LAND, around, plan, widen } = drawing({ city, deck, library, places });
   // big: the town, F: open land, sea and plain houses far around it, coarser
   const M = 1.5, m = lean.on ? .75 : M /* what it is really drawn at: 66 MB, or 16 on a phone */, big = document.createElement('canvas'), bw = (fx1 - fx0) * M, bh = (fy1 - fy0) * M; big.width = bw * m / M; big.height = bh * m / M; plan(big.getContext('2d'), fx0, fy1, m, big.width, big.height);
-  const F = .2, FAR = 4200, bx = (fx0 + fx1) / 2 - FAR, by = (fy0 + fy1) / 2 + FAR, wide = document.createElement('canvas'); wide.width = wide.height = FAR * 2 * F; { const c = wide.getContext('2d'); c.fillStyle = LAND; c.fillRect(0, 0, wide.width, wide.height); around(c, bx, by, F); }
+  const F = .2, FAR = 5200, bx = (wx0 + wx1) / 2 - FAR, by = (wy0 + wy1) / 2 + FAR, wide = document.createElement('canvas'); wide.width = wide.height = FAR * 2 * F; const coarse = () => { const c = wide.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = LAND; c.fillRect(0, 0, wide.width, wide.height); around(c, bx, by, F); }; coarse();
 
   // ---------- in the corner ----------
   const mg = canvas.getContext('2d'); canvas.title = 'Open the map (P)'; canvas.onclick = () => toggle(true);
+  // out in the outer town a clean drawing of what lies round one, made anew after every 130 m
+  const patch = document.createElement('canvas'), PR = 320; let drawn = null; const local = me => { if (!suburban.length || me.x > fx0 + 190 && me.x < fx1 - 190 && me.y > fy0 + 190 && me.y < fy1 - 190) return false; if (!drawn || Math.hypot(drawn.x - me.x, drawn.y - me.y) > 130) { drawn = { x: me.x, y: me.y }; patch.width = patch.height = PR * 2 * M; const c = patch.getContext('2d'); c.fillStyle = LAND; c.fillRect(0, 0, patch.width, patch.height); around(c, me.x - PR, me.y + PR, M); } return true; };
   function corner(me) {
-    mg.save(); mg.fillStyle = LAND; mg.fillRect(0, 0, 400, 400); mg.translate(200, 200); mg.scale(.9, .9); mg.drawImage(wide, (bx - me.x) * M, (me.y - by) * M, FAR * 2 * M, FAR * 2 * M); mg.drawImage(big, -(me.x - fx0) * M, -(fy1 - me.y) * M, bw, bh); mg.lineWidth = 3; mg.strokeStyle = '#fff'; mg.fillStyle = '#15262c';
+    mg.save(); mg.fillStyle = LAND; mg.fillRect(0, 0, 400, 400); mg.translate(200, 200); mg.scale(.9, .9); mg.drawImage(wide, (bx - me.x) * M, (me.y - by) * M, FAR * 2 * M, FAR * 2 * M); if (local(me)) mg.drawImage(patch, (drawn.x - PR - me.x) * M, (me.y - drawn.y - PR) * M); mg.drawImage(big, -(me.x - fx0) * M, -(fy1 - me.y) * M, bw, bh); mg.lineWidth = 3; mg.strokeStyle = '#fff'; mg.fillStyle = '#15262c';
     for (const p of places) if (p.open) { const x = (p.x - me.x) * M, y = (me.y - p.y) * M; if (Math.abs(x) < 230 && Math.abs(y) < 230) { mg.beginPath(); mg.arc(x, y, p.icon === 'street' ? 7 : 10, 0, 7); mg.fillStyle = ICONS[p.icon][1]; mg.fill(); mg.stroke(); } }
     mg.rotate(-me.h); mg.fillStyle = '#a51f1d'; mg.beginPath(); mg.moveTo(17, 0); mg.lineTo(-11, 10); mg.lineTo(-6, 0); mg.lineTo(-11, -10); mg.closePath(); mg.fill(); mg.stroke(); mg.restore();
     if (!el.hidden) here(me);
@@ -59,8 +62,8 @@ export function atlas({ city, deck, library, places, canvas, who, mode, goal, go
   // the view: its middle in metres and its scale. The sharp picture is drawn when the map has come to rest; until then the last one is stretched
   let W = 1, H = 1, R = 1, view = null, least = .1, rest = 0, frame = 0, target = null; const sharp = document.createElement('canvas'); let at = null; const MOST = 9;
   const px = (x, y) => [(x - view.x) * view.s + W / 2, (view.y - y) * view.s + H / 2], metres = (X, Y) => [view.x + (X - W / 2) / view.s, view.y - (Y - H / 2) / view.s];
-  function size() { W = el.clientWidth; H = el.clientHeight; R = Math.min(2, devicePixelRatio || 1); cv.width = sharp.width = W * R; cv.height = sharp.height = H * R; at = null; least = Math.min(W / (fx1 - fx0), H / (fy1 - fy0)) * .94; if (view) moved(); }
-  function moved() { view.s = clamp(view.s, least, MOST); const w = W / 2 / view.s, h = H / 2 / view.s, keep = (v, a, b, r) => b - a < 2 * r ? (a + b) / 2 : clamp(v, a + r * .6, b - r * .6); view.x = keep(view.x, fx0, fx1, w); view.y = keep(view.y, fy0, fy1, h); frame ||= requestAnimationFrame(paint); clearTimeout(rest); rest = setTimeout(sharpen, 130); }
+  function size() { W = el.clientWidth; H = el.clientHeight; R = Math.min(2, devicePixelRatio || 1); cv.width = sharp.width = W * R; cv.height = sharp.height = H * R; at = null; least = Math.min(W / (wx1 - wx0), H / (wy1 - wy0)) * .94; if (view) moved(); }
+  function moved() { view.s = clamp(view.s, least, MOST); const w = W / 2 / view.s, h = H / 2 / view.s, keep = (v, a, b, r) => b - a < 2 * r ? (a + b) / 2 : clamp(v, a + r * .6, b - r * .6); view.x = keep(view.x, wx0, wx1, w); view.y = keep(view.y, wy0, wy1, h); frame ||= requestAnimationFrame(paint); clearTimeout(rest); rest = setTimeout(sharpen, 130); }
   function paint() {
     frame = 0; if (el.hidden) return; const k = view.s * R, [x, y] = px(fx0, fy1); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = LAND; g.fillRect(0, 0, cv.width, cv.height);
     if (!at || at.x !== view.x || at.y !== view.y || at.s !== view.s) { const [u, v] = px(bx, by); g.drawImage(wide, u * R, v * R, FAR * 2 * k, FAR * 2 * k); g.drawImage(big, x * R, y * R, bw * k / M, bh * k / M); }
@@ -75,9 +78,9 @@ export function atlas({ city, deck, library, places, canvas, who, mode, goal, go
     for (const [n, x, y, sea, from] of PARTS) { if (view.s < from) continue; const p = px(x, y), t = n.toUpperCase(), h = c.measureText(t).width / 2; if (p[0] - h < 6 || p[0] + h > W - 6) continue; if (!sea) { c.globalAlpha = a * .4; c.strokeStyle = '#fff'; c.strokeText(t, ...p); } c.globalAlpha = a * (sea ? .7 : .42); c.fillStyle = sea ? '#3d7597' : '#33444c'; c.fillText(t, ...p); } c.restore();
   }
   // names along the streets, the longest streets first, none on top of another
-  let streets = null; const width = {};
+  let streets = null, suburban = []; const width = {};
   function names(c) {
-    if (view.s < .75) return; streets ||= city.roads.filter(r => r.n).flatMap(r => { const L = [0]; r.g.forEach((q, i) => i && L.push(L[i - 1] + Math.hypot(q[0] - r.g[i - 1][0], q[1] - r.g[i - 1][1]))); return { n: r.n, g: r.g, L, l: L.at(-1) }; }).sort((a, b) => b.l - a.l);
+    if (view.s < .75) return; streets ||= [...city.roads.filter(r => r.n), ...suburban].flatMap(r => { const L = [0]; r.g.forEach((q, i) => i && L.push(L[i - 1] + Math.hypot(q[0] - r.g[i - 1][0], q[1] - r.g[i - 1][1]))); return { n: r.n, g: r.g, L, l: L.at(-1) }; }).sort((a, b) => b.l - a.l);
     c.setTransform(R, 0, 0, R, 0, 0); const f = clamp(9 + view.s * 1.2, 10, 15); c.font = `600 ${f}px "Avenir Next",Avenir,"Segoe UI",sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 3.5; c.lineJoin = 'round'; c.strokeStyle = '#fffd'; c.fillStyle = '#4b5a60'; const taken = [], told = [];
     for (const { n, g: r, L, l } of streets) { const w = (width[n] ??= c.measureText(n).width / f) * f; if (l * view.s < w * .8) continue;
       for (let t = l / 2, k = 0; k < 7; k++, t = l * [.5, .3, .7, .15, .85, .42, .6][k]) { let i = 1; while (i < r.length - 1 && L[i] < t) i++; const [ax, ay] = r[i - 1], [bx, by] = r[i], d = L[i] - L[i - 1] || 1, u = (t - L[i - 1]) / d, [x, y] = px(ax + (bx - ax) * u, ay + (by - ay) * u); if (d * view.s < w * .45 || x < 20 || y < 12 || x > W - 20 || y > H - 12) continue;
@@ -119,7 +122,7 @@ export function atlas({ city, deck, library, places, canvas, who, mode, goal, go
   function leave(then) { toggle(false); then(); }
   function toggle(on = el.hidden) {
     if (on === !el.hidden) return; el.hidden = !on; document.body.classList.toggle('map-open', on); if (!on) { if (el.contains(document.activeElement)) document.activeElement.blur(); down.clear(); el.classList.remove('drag'); show(null); clearTimeout(rest); return; }
-    size(); const m = who(), first = !view; if (!view || Math.abs(m.x - view.x) * view.s > W * .45 || Math.abs(m.y - view.y) * view.s > H * .45) view = { x: (fx0 + fx1) / 2, y: (fy0 + fy1) / 2, s: least }; turn(!!room(), first && !!room()); moved(); clearTimeout(rest); sharpen(); el.focus({ preventScroll: true });
+    size(); const m = who(), first = !view; if (!view || Math.abs(m.x - view.x) * view.s > W * .45 || Math.abs(m.y - view.y) * view.s > H * .45) view = { x: (fx0 + fx1) / 2, y: (fy0 + fy1) / 2, s: Math.min(W / (fx1 - fx0), H / (fy1 - fy0)) * .94 }; turn(!!room(), first && !!room()); moved(); clearTimeout(rest); sharpen(); el.focus({ preventScroll: true });
   }
-  return { toggle, corner, tell, get open() { return !el.hidden; } };
+  return { toggle, corner, tell, /* the outer town is known: draw it too */ widen({ all }) { widen(all); suburban = all.flatMap(t => { const l = []; if (t.far) each(t.far.r, 3, t.x, t.y, (g, [n]) => { if (t.far.n[n]) l.push({ n: t.far.n[n], g }); }); return l; }); streets = null; coarse(); if (!el.hidden) sharpen(); }, get open() { return !el.hidden; } };
 }

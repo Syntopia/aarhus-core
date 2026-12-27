@@ -72,7 +72,7 @@ vWw=(modelMatrix*q).xyz;}`);
 float d=vn(vec2((vWw.x+vWw.z)*1.9,vWw.y*.35))*.6+vn(vWw.xz*.8+vWw.y)*.4;diffuseColor.rgb*=1.-.15*smoothstep(.48,.78,d);
 ${ground ? `float pd=puddle(vWw.xz)*wt;vec2 cl=floor(vWw.xz*2.3);vec2 cp=fract(vWw.xz*2.3)-.5-(vec2(h21(cl),h21(cl+3.))-.5)*.7;diffuseColor.rgb*=1.-.45*step(.7,h21(cl+8.))*smoothstep(.055,.035,length(cp));diffuseColor.rgb*=.78+.3*vn(vWw.xz*.17);
 diffuseColor.rgb*=mix(1.,.44,wt)*mix(1.,.5,pd);roughnessFactor=mix(roughnessFactor,.4,wt);roughnessFactor=mix(roughnessFactor,.3,pd);float fl=max(pd,wt*.42);if(fl>.01)totalEmissiveRadiance+=wetMirror(vWw,wn,fl,pd);`
-      : 'diffuseColor.rgb*=mix(1.,.64,wt)*mix(1.,.9,wWet*ex);roughnessFactor=mix(roughnessFactor,min(roughnessFactor,.22),wt);'}}
+      : 'diffuseColor.rgb*=mix(1.,.64,wt)*mix(1.,.9,wWet*ex);roughnessFactor=mix(roughnessFactor,min(roughnessFactor,mix(.86,.22,smoothstep(.86,.98,wn.y))),wt);'}}
 #include <lights_physical_fragment>`); };
   m.customProgramCacheKey = () => key + 'wear' + ground; m.needsUpdate = true; return m;
 }

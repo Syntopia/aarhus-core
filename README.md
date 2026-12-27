@@ -8,9 +8,9 @@
 |---|---|
 | ![The railway station at night](docs/station-night.jpg) | ![The cathedral at night, floodlit](docs/cathedral-night.jpg) |
 
-A small, lightweight model of Aarhus that runs in the browser. Drive, walk or fly through the old town, Aarhus Ø, Øgaderne, Trøjborg, the university park, Den Gamle By, the botanical garden, the railway station and the harbour.
+A small, lightweight model of Aarhus that runs in the browser. Drive, walk or fly through the old town, Aarhus Ø, Øgaderne, Trøjborg, the university park, Den Gamle By, the botanical garden, the railway station and the harbour, and on through the suburbs out past Ringvejen and west to Gellerupparken.
 
-**[Open it](https://syntopia.github.io/aarhus-core/)**: about 14.5 MB to download, and it starts in seconds. Best on a computer with a keyboard and a graphics card; phones and tablets get touch controls and lighter graphics.
+**[Open it](https://syntopia.github.io/aarhus-core/)**: about 13 MB to download at the start, and it starts in seconds. the suburbs are fetched as you come near them, 29 MB if you visit them all. Best on a computer with a keyboard and a graphics card; phones and tablets get touch controls and lighter graphics.
 
 Nearly everything is procedural. Streets, house outlines, heights, house numbers and traffic lights come from open data; brick, windows, roofs, shops, weather, light, most sounds and traffic are made by code. Small clips of birds, water, bicycle freewheels and café chatter load as you approach them. Footsteps load when you walk. Nearby buildings shape the echoes you hear. Landmarks such as ARoS, Dokk1 and the cathedral are modelled in code by hand. It is not an exact copy: many details are placed by rule.
 
@@ -28,7 +28,7 @@ Everything the game needs is in the repository. Raw sources are not: [data/READM
 The code is [MIT](LICENSE). Data and people have their own licences:
 
 - Map: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. The map data in `public/data` is available under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
-- Heights: Aarhus Kommune, 3D-bymodel 2006, CC0.
+- Heights: Aarhus Kommune, 3D-bymodel 2006, CC0. The terrain of the outer town: [Mapterhorn](https://mapterhorn.com), CC BY 4.0, made from Danmarks Højdemodel, © Klimadatastyrelsen.
 - Roof colours, trees and courtyards: read from the GeoDanmark orthophoto, Klimadatastyrelsen. The photo is not included.
 - About 40 facade colours: read from [Panoramax](https://panoramax.fr) street photos, CC BY-SA 4.0. No photo is included.
 - People: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT ([licence](public/people/LICENSE.md)). Their poses when they stand, talk and phone: read from [Mixamo](https://www.mixamo.com) clips, © Adobe; the clips are not included.

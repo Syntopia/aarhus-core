@@ -14,7 +14,7 @@ export function face(pen, a, b, c, d, col, lay) { // any four corners, counter-c
 }
 export class Kit {
   constructor(pen, a, b, glass) { this.pen = pen; this.glass = glass; this.a = a; this.L = Math.hypot(b[0] - a[0], b[1] - a[1]); this.d = [(b[0] - a[0]) / this.L, (b[1] - a[1]) / this.L]; this.N = [this.d[1], 0, this.d[0]]; this.holes = []; this.shift = a[0] * this.d[0] + a[1] * this.d[1]; }
-  at(u, h, o = 0) { const [x, y] = this.d; return [this.a[0] + x * u + y * o, h, -(this.a[1] + y * u - x * o)]; }
+  at(u, h, o = 0) { const [x, y] = this.d; return [this.a[0] + x * u + y * o, h + (this.z || 0) /* the foot of a house on a hill */, -(this.a[1] + y * u - x * o)]; }
   plan(u, o = 0) { const p = this.at(u, 0, o); return [p[0], -p[2]]; }
   rect(u0, u1, v0, v1, o, col, lay) { const s = this.shift; this.pen.quad(this.at(u0, v0, o), this.at(u1, v0, o), this.at(u1, v1, o), this.at(u0, v1, o), this.N, [s + u0, v0, s + u1, v0, s + u1, v1, s + u0, v1], col, lay, 0); }
   box(u0, u1, v0, v1, o0, o1, col, lay = L.smooth) { const e = this.pen.hair(); u0 -= e; u1 += e; v0 -= e; v1 += e; this.slab([[u0, v0], [u1, v0], [u1, v1], [u0, v1]], o0, o1 + e, col, lay); }

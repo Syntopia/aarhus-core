@@ -1,8 +1,8 @@
 // Measures eaves, ridge and roof type of a footprint from the 2006 city model (CC0, Aarhus Kommune).
 import fs from 'node:fs';
-export function model(x0, y0, x1, y1, C = .5) {
-  const file = 'data/model2006/faces.f32'; if (!fs.existsSync(file)) return null;
-  const buf = fs.readFileSync(file), F = new Float32Array(buf.buffer, buf.byteOffset, buf.length / 4);
+export function faces(file = 'data/model2006/faces.f32') { if (!fs.existsSync(file)) return null; const b = fs.readFileSync(file); return new Float32Array(b.buffer, b.byteOffset, b.length / 4); }
+export function model(x0, y0, x1, y1, C = .5, F = faces()) {
+  if (!F) return null;
   const M = 30, X = x0 - M, Y = y0 - M, W = Math.ceil((x1 - x0 + 2 * M) / C), H = Math.ceil((y1 - y0 + 2 * M) / C);
   const top = new Float32Array(W * H).fill(-99), slope = new Float32Array(W * H), low = new Float32Array(W * H).fill(999);
   const idx = (x, y) => { const i = Math.floor((x - X) / C), j = Math.floor((y - Y) / C); return i < 0 || j < 0 || i >= W || j >= H ? -1 : j * W + i; };
