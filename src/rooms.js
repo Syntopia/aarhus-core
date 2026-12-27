@@ -6,8 +6,8 @@ import * as THREE from 'three';
 import { lean, halvedData } from './lean.js';
 import { W, NOISE, WET, CURTAIN } from './weather.js';
 const CELL = 512, COLS = 8, N = 64, FIRST = 48;
-// The people (windowfolk.js draws them): pictures of a walk for five of them, of waiting or talking for all eight, of sitting for six. They fill 21 more layers and then the eight where the still pictures of people were
-export const FOLK = { WALK: 16, STAND: 10, SEAT: 12, WALKERS: 5, SEATED: 6, who: [0, 4, 2, 7, 5], from: N, more: 21 }, A = FOLK.WALK * FOLK.WALKERS, B = A + 8 * FOLK.STAND;
+// The people stand on a sheet that windowfolk.js draws for every picture: who walks past, how many sit, and the sheet's measures in metres
+export const FOLK = { who: [0, 4, 2, 7, 5], SEATED: 6, CELL: 1.05, WIDE: 1.68, HIGH: 2.1 };
 // width in metres of the square that each picture shows
 const SIZES = [...Array(12).fill(2), 2.1, 2.1, 1.8, 1.7, 1.3, 1.3, 1.8, 1.5, 1.4, 1.4, 1.4, 1.3, 1.4, 1.3, 1.3, 1, 1.9, .9, 1.2, 1, 1.5, 1.1, 2.2, 2.1, 1.3, .9, ...Array(10).fill(2.6), ...Array(10).fill(2), ...Array(6).fill(2.6)]; // from FIRST on: ten more mannequins, six more café walls
 const I = { doll: 0, guest: 6, pair: 12, pair2: 13, rail: 14, folded: 15, shoes: 16, bags: 17, chair: 18, plant: 19, flowers: 20, cakes: 21, bread: 22, wine: 23, books: 24, pots: 25, sale: 26, bar: 28, gold: 29, toys: 30, specs: 31, barber: 32, gifts: 33, sofa: 34, table: 35, sport: 36, jars: 37, wBooks: 38, wClothes: 39, wBar: 40, wFood: 41, wShoes: 42, wCafe: 43, wPanel: 44, wGifts: 45, wLiving: 46, wKitchen: 47 };
@@ -43,23 +43,22 @@ export function shopRoom(t, r = 0) {
   return ROOM[m ? m[0] : ['clothes', 'gifts', 'furniture', 'office'][r * 4 | 0]];
 }
 const V4 = f => ({ value: K.map(k => new THREE.Vector4(...f(k))) }), blank = new THREE.DataArrayTexture(new Uint8Array(4 * N), 1, 1, N); blank.needsUpdate = true;
-export const R = { uGoods: { value: blank }, uGS: { value: SIZES }, uRF: V4(k => k[1]), uRM: V4(k => k[2]), uRW: V4(k => [k[3], k[4], k[5], k[6]]), uRL: V4(k => k.slice(7)), uSecs: { value: new Float32Array(8).fill(5) }, uSteps: { value: new Float32Array(8).fill(1.4) }, uFolk: { value: 0 }, uGlass: { value: 1 }, uRooms: { value: 1 } };
+export const R = { uGoods: { value: blank }, uGS: { value: SIZES }, uRF: V4(k => k[1]), uRM: V4(k => k[2]), uRW: V4(k => [k[3], k[4], k[5], k[6]]), uRL: V4(k => k.slice(7)), uPeople: { value: null }, uWalk: { value: FOLK.who.map(() => new THREE.Vector2(1.4, 1)) }, uFolk: { value: 0 }, uGlass: { value: 1 }, uRooms: { value: 1 } };
 
 // needs NOISE and WET (weather.js) before it
 export const ROOMS = `
-uniform mediump sampler2DArray uGoods;uniform float uGS[${N}],uSecs[8],uSteps[8],uFolk,uGlass,uRooms;uniform vec4 uRF[${K.length}],uRM[${K.length}],uRW[${K.length}],uRL[${K.length}];
+uniform mediump sampler2DArray uGoods;uniform float uGS[${N}],uFolk,uGlass,uRooms;uniform sampler2D uPeople;uniform vec2 uWalk[5];uniform vec4 uRF[${K.length}],uRM[${K.length}],uRW[${K.length}],uRL[${K.length}];
 vec4 good(float L,vec2 q,float turn,float fp){float s=uGS[int(L+.5)];vec2 u=vec2(q.x*turn/s+.5,q.y/s);if(u.x<=0.||u.x>=1.||u.y<=0.||u.y>=1.)return vec4(0.);return textureLod(uGoods,vec3(u,L),clamp(log2(fp*float(textureSize(uGoods,0).x)/s)-.25,0.,7.));}
-// one picture of a person: q = metres from between the feet. film: n pictures from the one numbered a, now at t rounds, each blended into the next
-vec4 folk(float id,vec2 q,float turn,float fp){vec2 u=vec2(q.x*turn/1.05+.5,q.y/2.1);if(u.x<=.01||u.x>=.99||u.y<=.003||u.y>=.99)return vec4(0.);float l=floor(id/8.),c=id-8.*l;return textureLod(uGoods,vec3((vec2(mod(c,4.),floor(c/4.))+u)*vec2(.25,.5),l<${FOLK.more}.?l+${N}.:l-${FOLK.more - 6}.),clamp(log2(fp*float(textureSize(uGoods,0).x)*.238)-.4,0.,3.));}
-vec4 film(float a,float n,float t,vec2 q,float turn,float fp){float x=fract(t)*n,f=min(floor(x),n-1.);vec4 b=mix(folk(a+f,q,turn,fp),folk(a+mod(f+1.,n),q,turn,fp),smoothstep(.25,.75,x-f));return vec4(b.rgb/max(b.a,.02),b.a);}
+// a person from the sheet: at = the middle of their place on it, in metres, row = 0 walking, 1 standing, 2 sitting, wide = half the place. q = metres from between the feet
+vec4 folk(float at,float row,float wide,vec2 q,float turn,float fp){float x=q.x*turn;if(abs(x)>=wide-.01||q.y<=.006||q.y>=2.08)return vec4(0.);vec4 b=textureLod(uPeople,vec2((at+x)/8.4,(row+q.y/2.1)/3.),clamp(log2(fp*float(textureSize(uPeople,0).x)/8.4)-.4,0.,4.));return vec4(b.rgb/max(b.a,.02),b.a);}
 // one row of things (mannequins: sixteen outfits, each window goes through them with its own odd step, so neighbours differ): the row is divided into places, chance decides what stands in each
 vec4 row(vec4 list,float w,vec2 q,float base,float sd,float fp,float full){float x=q.x/w+h11(sd*3.3),i=floor(x);if(h11(i*3.17+sd*1.31)>full)return vec4(0.);float L=list[int(h11(i*7.7+sd*2.1+.5)*3.999)],r=h11(sd*1.7+i*1.9);if(L<0.)return vec4(0.);if(L<6.){L=mod((i+floor(h11(sd*4.7)*16.))*(3.+2.*floor(h11(sd*8.3+.6)*6.)),16.);if(L>5.5)L+=${FIRST - 6}.;}else if(L<12.)L=6.+mod(i+floor(h11(sd*2.9)*6.),6.);
-if(L>5.5&&L<13.5&&uFolk>.5){float u=h11(sd*3.1+i*5.7),x0=(fract(x)-.5)*w;vec2 p=vec2(x0,q.y-base);if(L<11.5){int j=int(mod(3.*i+floor(h11(sd*2.9)*7.999),8.));return film(${A}.+float(j)*${FOLK.STAND}.,${FOLK.STAND}.,wTime/uSecs[j]+u*9.,vec2(x0+(r-.5)*max(0.,w-1.05)*.5,p.y),r>.5?-1.:1.,fp);} // somebody waits, talks or phones
-float j=mod(2.*i+floor(h11(sd*2.3)*5.999),6.),k=mod(j+1.,6.); /* neighbours are never the same */ bool right=x0>0.;return film(${B}.+(right?k:j)*${FOLK.SEAT}.,${FOLK.SEAT}.,wTime/5.+u*7.+(right?.43:0.),vec2(x0-(right?.525:-.525),p.y),right?-1.:1.,fp);} // two at a table
+if(L>5.5&&L<13.5&&uFolk>.5){float x0=(fract(x)-.5)*w;vec2 p=vec2(x0,q.y-base);if(L<11.5){float j=mod(3.*i+floor(h11(sd*2.9)*7.999),8.);return folk((j+.5)*1.05,1.,.525,vec2(x0+(r-.5)*max(0.,w-1.05)*.5,p.y),r>.5?-1.:1.,fp);} // somebody waits, talks or phones
+float j=mod(2.*i+floor(h11(sd*2.3)*5.999),6.),k=mod(j+1.,6.); /* neighbours are never the same */ bool right=x0>0.;return folk(((right?k:j)+.5)*1.05,2.,.535,vec2(x0-(right?.525:-.525),p.y),right?-1.:1.,fp);} // two at a table
 float turn=(L>22.5&&L<24.5)||(L>25.5&&L<26.5)?1.:r>.5?-1.:1.;return good(L,vec2((fract(x)-.5)*w+(r-.5)*max(0.,w-uGS[int(L+.5)])*.5,q.y-base),turn,fp);}
 // somebody who walks through the room, now and then: in from one side, out at the other. The feet follow the way walked
 vec4 passer(vec2 p,vec2 z,float lo,float sd,float fp,bool home){float P=home?41.:14.+14.*h11(sd*1.9),n=wTime/P+h11(sd*4.3),k=floor(n),h=h11(k*2.3+sd*1.7);if(h>(home?.4:.72))return vec4(0.);float v=.72+.3*h11(k+sd),x=fract(n)*P*v-1.2,to=h11(k*5.1+sd)>.5?1.:-1.;if(x>z.x+1.2)return vec4(0.);
-if(uFolk>.5){float j=min(4.,floor(h11(k*3.7+sd*2.2)*5.)),s=x/uSteps[int(j)];return film(j*${FOLK.WALK}.,${FOLK.WALK}.,s,vec2(p.x-(to<0.?z.x-x:x),p.y-lo),to,fp);}
+if(uFolk>.5){float j=min(4.,floor(h11(k*3.7+sd*2.2)*5.));vec2 g=uWalk[int(j)];x=fract(n)*P*g.y+g.x*(fract((k-h11(sd*4.3))*P*g.y/g.x)-2.);/* everybody of one kind is in step with the sheet, so they set out where that step falls */if(x>z.x+1.2)return vec4(0.);return folk((j+.5)*1.68,0.,.84,vec2(p.x-(to<0.?z.x-x:x),p.y-lo),to,fp);}
 if(to<0.)x=z.x-x;float s=x*4.2;return good(6.+floor(h11(k*3.7+sd*2.2)*5.99),vec2(p.x-x+.018*sin(s)*(p.y-lo),p.y-lo-.022*abs(cos(s))),to,fp);}
 vec3 boards(vec2 p,float sd){float h=h11(sd*2.9);vec3 c=h<.5?mix(vec3(.30,.18,.10),vec3(.46,.33,.21),h*2.):mix(vec3(.30,.29,.28),vec3(.52,.50,.46),h*2.-1.);return c*(h<.5?.8+.35*h21(vec2(floor(p.x*7.),floor(p.y*.7+h21(vec2(floor(p.x*7.),3.))))):.93+.1*step(.5,fract((floor(p.x*2.)+floor(p.y*2.))*.5)));}
 // o = where the line of sight passes the glass (metres from its lower left corner), d = its direction per metre of depth
@@ -94,11 +93,11 @@ return c*(1.-F)+paneTown(p+n*(.4+max(0.,.4-(texture2D(wField,wUv(p.xz+n.xz*.4)).
 `;
 export async function cutGoods() { // runs in a worker (build.js)
   const pix = async f => { const i = await createImageBitmap(await (await fetch(asset(f))).blob()), g = new OffscreenCanvas(i.width, i.height).getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0); return g; };
-  const [a, b] = await Promise.all([pix('/goods/goods.webp'), pix('/goods/goods-mask.webp')]), out = new Uint8Array(CELL * CELL * 4 * (N + FOLK.more)), row = CELL * 4;
+  const [a, b] = await Promise.all([pix('/goods/goods.webp'), pix('/goods/goods-mask.webp')]), out = new Uint8Array(CELL * CELL * 4 * N), row = CELL * 4;
   for (let n = 0; n < N; n++) { const x = n % COLS * CELL, y = Math.floor(n / COLS) * CELL, p = a.getImageData(x, y, CELL, CELL).data, q = b.getImageData(x, y, CELL, CELL).data; for (let i = 0; i < q.length; i += 4) p[i + 3] = q[i]; for (let j = 0; j < CELL; j++) out.set(p.subarray(j * row, (j + 1) * row), (n * CELL + CELL - 1 - j) * row); }
   return halvedData(out, CELL);
 }
-export function setGoods(out) { const cell = lean.on ? CELL / 2 : CELL, t = new THREE.DataArrayTexture(out, cell, cell, N + FOLK.more); t.onUpdate = () => { t.image.data = null; t.source.dataReady = false; }; /* the copy in ordinary memory is let go */ t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true; R.uGoods.value = t; }
+export function setGoods(out) { const cell = lean.on ? CELL / 2 : CELL, t = new THREE.DataArrayTexture(out, cell, cell, N); t.onUpdate = () => { t.image.data = null; t.source.dataReady = false; }; /* the copy in ordinary memory is let go */ t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true; R.uGoods.value = t; }
 // a mesh of panes for the hand-made houses: [4 corners, normal, seed 0..1 (above .58 = lamp lit at night), size for curtains or 0,0, kind of room; MIRROR = dark glass only]
 export const MIRROR = -1;
 export function paneMesh(glass) {

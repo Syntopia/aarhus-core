@@ -3,18 +3,19 @@
 // and street lamps spill on the ground at night, and the shade under the trees. Nothing here moves, so it costs a few lookups per pixel.
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { W, FLOOD, HILL } from './weather.js';
+import { W, FLOOD, HILL, joinMaps } from './weather.js';
 import { SHOPS } from './rooms.js';
 import { fine } from './spill.js';
 const HEIGHTS = [.7, 4, 9, 17], SKY = .8; // metres; pixels per metre
 export const T = { uLight: { value: null }, uSpill: W.uSpill, uLF: W.wFrame, uCity: { value: 1 }, uGlowK: { value: 1 }, wNight: W.wNight, wFlood: W.wFlood, wFloodA: W.wFloodA, uFloodNear: W.uFloodNear, wHill: W.wHill, wHillF: W.wHillF };
 
 export function bakeCity(renderer, city) {
+  joinMaps(renderer);
   const w = Math.round(W.wFrame.value.z), h = Math.round(W.wFrame.value.w), rt = new THREE.WebGLArrayRenderTarget(Math.round(w * SKY), Math.round(h * SKY), 8, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
-  const q = new FullScreenQuad(new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { wTown: W.wTown, wField: W.wField, wCover: W.wCover, uF: W.wFrame, uH: { value: 0 }, uMode: { value: 0 } }, vertexShader: 'varying vec2 vU;void main(){vU=uv;gl_Position=vec4(position.xy,0.,1.);}',
-    fragmentShader: `varying vec2 vU;uniform sampler2D wTown,wField,wCover;uniform vec4 uF;uniform float uH;uniform int uMode;
+  const q = new FullScreenQuad(new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { wTown: W.wTown, wField: W.wField, uF: W.wFrame, uH: { value: 0 }, uMode: { value: 0 } }, vertexShader: 'varying vec2 vU;void main(){vU=uv;gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader: `varying vec2 vU;uniform sampler2D wTown,wField;uniform vec4 uF;uniform float uH;uniform int uMode;
 vec2 U(vec2 p){return (p-uF.xy)/vec2(uF.z,-uF.w);}float S(vec2 p){return texture2D(wField,U(p)).r*15.94-8.;}
-float R(vec2 p){return texture2D(wCover,U(p)).r*16.;}float H(vec2 p){return R(p)>uH&&S(p)>0.?0.:texture2D(wTown,U(p)).a*64.;} // a street under a house is open below its ceiling
+float R(vec2 p){return texture2D(wField,U(p)).g*16.;}float H(vec2 p){return R(p)>uH&&S(p)>0.?0.:texture2D(wTown,U(p)).a*64.;} // a street under a house is open below its ceiling
 void main(){vec2 p=uF.xy+vU*vec2(uF.z,-uF.w);if(S(p)<-7.5&&H(p)<.3){gl_FragColor=uMode==0?vec4(1.,1.,.5,.5):vec4(0.,0.,0.,1.);return;}for(int i=0;i<4;i++){if(H(p)<uH+.3)break;vec2 g=vec2(S(p+vec2(1.,0.))-S(p-vec2(1.,0.)),S(p+vec2(0.,1.))-S(p-vec2(0.,1.)));p+=normalize(g+1e-4)*max(.7,.7-S(p));} // a wall asks for the light just outside it
 float up=0.,c0=0.,r0=R(p),in0=step(uH,r0)*step(.5,r0);vec2 c1=vec2(0.);vec3 b=vec3(0.);for(int a=0;a<24;a++){float A=(float(a)+.5)/24.*6.28319;vec2 d=vec2(cos(A),sin(A));float s=0.,t=.6,lid=99.,un=in0;vec3 k=vec3(0.);for(int i=0;i<30;i++){vec2 u=U(p+d*t);if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)break;vec4 m=texture2D(wTown,u);if(un>.5){float r=R(p+d*t);if(r>uH&&r>.5)lid=(r0-uH)/t;else un=0.;}float e=(H(p+d*t)-uH)/t;if(e>s){s=e;k=un>.5||in0>.5&&t<4.?vec3(.42,.41,.38):m.rgb;}t*=1.17;}
 float an=atan(s),f=1.-.63662*(an+sin(an)*cos(an)),v=cos(an)*cos(an);if(in0>.5){float al=atan(lid),fl=1.-.63662*(al+sin(al)*cos(al)),vl=cos(al)*cos(al);f=max(0.,f-fl);v=max(0.,v-vl);if(s>lid)k=vec3(.36,.35,.32);k*=.62;}up+=v;c0+=f;c1+=d*f*2.;b+=pow(k,vec3(2.2))*(1.-.5*(v+f));}

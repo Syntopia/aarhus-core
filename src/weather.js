@@ -1,12 +1,20 @@
 // Weather and wear, all worked out in code: a grey sky, rain, wet ground that mirrors the houses, dirt, and curtains.
 // The city material (mesh.js), hand-made glass (workshop.js) and plain materials (weatherize) share the pieces below.
 import * as THREE from 'three';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { deck, DECK, BEAM, rise } from './levels.js';
 import { terrace, SOFFIT } from './dokk-plan.js';
 
 const blank = () => { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; return t; };
-// wTown: wall colour and height of what stands on each square metre. wCover: height of a roof one can stand under.
-export const W = { wWet: { value: 0 }, wRain: { value: 0 }, wTime: { value: 0 }, wTop: { value: new THREE.Vector3() }, wLow: { value: new THREE.Vector3() }, wLit: { value: 1 }, wTown: { value: blank() }, wCover: { value: blank() }, wField: { value: blank() }, wFrame: { value: new THREE.Vector4(0, 0, 1, 1) }, wNight: { value: 0 }, uSpill: { value: blank() }, wFlood: { value: new THREE.Vector4(0, 0, -1, -1) }, wFloodA: { value: new THREE.Vector2(1, 0) }, uFloodNear: { value: 0 }, wHill: { value: blank() }, wHillF: { value: new THREE.Vector4(0, 0, 1, 1) }, wWind: { value: new THREE.Vector3(-.95, .32, .5) }, wBlow: { value: new THREE.Vector2() } }; // uFloodNear: the camera can see the floodlit cathedral, else the sum is skipped // uSpill: light on the ground from shops and lamps (light.js)
+// wTown: wall colour and height of what stands on each square metre. wField: how far it is to the nearest wall (red), and the height of a roof one can stand under (green).
+// the two that become wField: joined on the graphics card, since the facades have no place for one more picture
+const two = {};
+export function joinMaps(renderer) {
+  const { cover, field } = two, rt = new THREE.WebGLRenderTarget(field.image.width, field.image.height, { format: THREE.RGFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }), old = renderer.getRenderTarget();
+  const q = new FullScreenQuad(new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { f: { value: field }, c: { value: cover } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'varying vec2 u;uniform sampler2D f,c;void main(){gl_FragColor=vec4(texture2D(f,u).r,texture2D(c,u).r,0.,1.);}' }));
+  renderer.setRenderTarget(rt); q.render(renderer); renderer.setRenderTarget(old); q.material.dispose(); field.dispose(); cover.dispose(); W.wField.value.dispose(); W.wField.value = rt.texture;
+}
+export const W = { wWet: { value: 0 }, wRain: { value: 0 }, wTime: { value: 0 }, wTop: { value: new THREE.Vector3() }, wLow: { value: new THREE.Vector3() }, wLit: { value: 1 }, wTown: { value: blank() }, wField: { value: blank() }, wFrame: { value: new THREE.Vector4(0, 0, 1, 1) }, wNight: { value: 0 }, uSpill: { value: blank() }, wFlood: { value: new THREE.Vector4(0, 0, -1, -1) }, wFloodA: { value: new THREE.Vector2(1, 0) }, uFloodNear: { value: 0 }, wHill: { value: blank() }, wHillF: { value: new THREE.Vector4(0, 0, 1, 1) }, wWind: { value: new THREE.Vector3(-.95, .32, .5) }, wBlow: { value: new THREE.Vector2() } }; // uFloodNear: the camera can see the floodlit cathedral, else the sum is skipped // uSpill: light on the ground from shops and lamps (light.js)
 
 export const NOISE = `
 float h11(float p){return fract(sin(p*127.1)*43758.5453);}
@@ -28,9 +36,9 @@ export const HILL = `uniform sampler2D wHill;uniform vec4 wHillF;float wG(vec2 p
 export const WIND = `uniform vec3 wWind;uniform vec2 wBlow;float gust(vec2 p){vec2 q=p-wBlow;float a=dot(q,wWind.xy),b=dot(q,vec2(-wWind.y,wWind.x));return wWind.z*(.52+.33*sin(a*.06+1.6*sin(b*.037))+.2*sin(a*.151+b*.07+2.))*mix(.85,1.3,clamp((p.x+200.)/800.,0.,1.));}
 `;
 export const WET = FLOOD + HILL + `
-uniform sampler2D wTown,wCover,wField,uSpill;uniform vec4 wFrame;uniform vec3 wTop,wLow;uniform float wWet,wRain,wTime,wLit,wNight;
+uniform sampler2D wTown,wField,uSpill;uniform vec4 wFrame;uniform vec3 wTop,wLow;uniform float wWet,wRain,wTime,wLit,wNight;
 vec2 wUv(vec2 p){return (p-wFrame.xy)/vec2(wFrame.z,-wFrame.w);}
-float wOpen(vec3 p){return 1.-.9*step(p.y-wG(p.xz)+.35,texture2D(wCover,wUv(p.xz)).r*16.);} // 1 under open sky
+float wOpen(vec3 p){return 1.-.9*step(p.y-wG(p.xz)+.35,texture2D(wField,wUv(p.xz)).g*16.);} // 1 under open sky
 float puddle(vec2 p){return smoothstep(.60,.70,vn(p*.23+3.7)*.52+vn(p*.71)*.30+vn(p*2.9)*.18);}
 vec2 ripples(vec2 p){vec2 g=vec2(0.);for(int k=0;k<2;k++){vec2 q=p*(k==0?2.6:4.1)+float(k)*7.3,i=floor(q);float h=h21(i+float(k)*31.),t=fract(wTime*(.9+.5*h)+h*9.);vec2 d=fract(q)-.5-(vec2(h21(i+5.),h21(i+9.))-.5)*.5;float r=length(d),w=r-t*.42;g+=d/(r+.01)*sin(w*60.)*exp(-w*w*420.)*(1.-t);}return g;}
 // what a wet street shows of the houses: walk along the mirrored ray through the distance map until a wall is tall enough to meet it
@@ -63,7 +71,7 @@ export function townMap(city, walls, field) {
   const list = city.buildings.filter(b => !b.open && b.y < 2.5).sort((a, b) => a.H - b.H), col = layer(f => list.forEach(b => f(b.r, `rgb(${(walls.get(b) || [150, 140, 130]).map(v => v | 0).join()})`))), up = layer(f => list.forEach(b => f(b.r, `rgb(${Math.min(255, b.H * 4) | 0},0,0)`)));
   const roof = layer(f => { const c = v => `rgb(${v * 16 | 0},0,0)`; f([terrace], c(SOFFIT)); f([deck], c(DECK - BEAM)); for (const u of city.under) f([u.r], c(u.h)); });
   for (let i = 0; i < col.length; i += 4) col[i + 3] = up[i]; const tex = d => { const t = new THREE.DataTexture(new Uint8Array(d.buffer), w, h); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
-  W.wTown.value = tex(col); W.wCover.value = tex(roof); W.wField.value = field; W.wFrame.value.set(x0, -y0, city.grid[0] * city.grid[2], city.grid[1] * city.grid[2]);
+  W.wTown.value = tex(col); two.cover = tex(roof); two.field = field; W.wFrame.value.set(x0, -y0, city.grid[0] * city.grid[2], city.grid[1] * city.grid[2]);
 }
 // wetness and grime for the ordinary materials of props and hand-made buildings
 const done = new WeakSet();
@@ -114,9 +122,9 @@ vec3 cl=mix(mix(low,top,.35)*.92,glow*1.02+low*.12,lit)*mix(1.,.90,smoothstep(.7
 export function rainfall(n = 9000) {
   const g = new THREE.InstancedBufferGeometry(), r = new Float32Array(n * 4).map(() => Math.random()), colour = { value: new THREE.Vector3(1, 1, 1) }; g.setAttribute('position', new THREE.Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('aR', new THREE.InstancedBufferAttribute(r, 4)); g.instanceCount = n;
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...W, colour, tDepth: { value: null }, uP: { value: new THREE.Vector4() }, uFull: { value: new THREE.Vector2(1, 1) }, uAlone: { value: 0 } }, // uAlone: laid on top of the finished scene, so it looks up itself what stands in front
-    vertexShader: `attribute vec4 aR;varying float vA;uniform float wTime;uniform sampler2D wCover;uniform vec4 wFrame;${HILL}${WIND}
+    vertexShader: `attribute vec4 aR;varying float vA;uniform float wTime;uniform sampler2D wField;uniform vec4 wFrame;${HILL}${WIND}
 void main(){vec3 box=vec3(34.,15.,34.);float fall=8.+3.*aR.w,g=gust(cameraPosition.xz);vec3 v=vec3(wWind.x*5.5*g,-fall,wWind.y*5.5*g);vec3 p=mod(aR.xyz*box+vec3(wBlow.x*.45,-fall*wTime,wBlow.y*.45)-cameraPosition,box)-box*.5+cameraPosition;p.y+=2.;vec3 e=cameraPosition-p;float l=length(e);vec3 ax=normalize(v),sd=normalize(cross(ax,e));
-float c=texture2D(wCover,(p.xz-wFrame.xy)/vec2(wFrame.z,-wFrame.w)).r*16.;vA=(p.y-wG(p.xz)<c+.3?0.:1.)*smoothstep(.8,2.5,l)*smoothstep(18.,9.,l)*(.5+.5*aR.w);p+=sd*position.x*(.004+l*.0011)-ax*position.y*(.28+.22*aR.w);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+float c=texture2D(wField,(p.xz-wFrame.xy)/vec2(wFrame.z,-wFrame.w)).g*16.;vA=(p.y-wG(p.xz)<c+.3?0.:1.)*smoothstep(.8,2.5,l)*smoothstep(18.,9.,l)*(.5+.5*aR.w);p+=sd*position.x*(.004+l*.0011)-ax*position.y*(.28+.22*aR.w);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
     fragmentShader: `varying float vA;uniform vec3 colour;uniform float wRain;uniform highp sampler2D tDepth;uniform vec4 uP;uniform vec2 uFull;uniform float uAlone;void main(){if(vA<.01)discard;if(uAlone>.5){float d=textureLod(tDepth,gl_FragCoord.xy/uFull,0.).r;
 #ifdef USE_REVERSED_DEPTH_BUFFER
 if(gl_FragCoord.z<d)discard;

@@ -94,7 +94,7 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `public/sound/` | Seven short mono clips generated with OpenAI Sound (151 KB total). Footsteps load on foot and the rest load on approach. The 19 cuts in steps.mp3 are each 0.26 seconds long. The café, water and freewheel loops include 0.2 seconds of matching sound at each end. Bird call offsets and lengths are in `src/ambience.js` |
 | `src/trees.js` | Street trees: five kinds, leaves in clumps at real size, light coming through |
 | `src/rooms.js` | Behind the glass: rooms with depth worked out per pixel, goods and people from the picture atlas placed by chance, and glass that mirrors the street |
-| `src/windowfolk.js` | The people behind the glass: draws walking, waiting and sitting figures into spare layers of the atlas after the start |
+| `src/windowfolk.js` | The people behind the glass: walking, standing and sitting figures, drawn for every picture onto one sheet that all windows share |
 | `public/goods/` | The atlas: 8 x 8 pictures of 512 px (`goods.webp`) and their outlines (`goods-mask.webp`, white = solid). Swap a cell to change what shops show; widths in metres are in `SIZES` in `src/rooms.js` |
 | `scripts/extract-poses.mjs` | Reads the Mixamo clips in `data/mixamo` into `public/people/poses.bin` |
 | `scripts/gpu-mem.js` | Development only: adds up the graphics memory the game asks for |
