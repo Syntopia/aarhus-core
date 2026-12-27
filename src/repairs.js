@@ -25,7 +25,7 @@ export function dents(city, list) {
   return { dent, hit };
 }
 // painted onto the street's own surface: same stones, same colour, and the shader (mesh.js) darkens, seams or sinks them
-export function drawRepairs(pen, list, tint) {
-  list.forEach((f, i) => { const c = Math.cos(f.a), s = Math.sin(f.a), z = (f.kind === 3 ? .12 : 0) + .005 + i % 9 * .0006, lay = f.kind === 1 ? L.asphalt : L.sett, col = tint[f.kind], m = Math.ceil(f.l / 6), seed = -(10 + f.t * 10 + Math.min(.99, f.tone) * 9), p = (u, v) => [f.x + c * u - s * v, z, -(f.y + s * u + c * v)];
+export function drawRepairs(pen, list, tint, mine = () => true) {
+  list.forEach((f, i) => { if (!mine(f.x, f.y)) return; const c = Math.cos(f.a), s = Math.sin(f.a), z = (f.kind === 3 ? .12 : 0) + .005 + i % 9 * .0006, lay = f.kind === 1 ? L.asphalt : L.sett, col = tint[f.kind], m = Math.ceil(f.l / 6), seed = -(10 + f.t * 10 + Math.min(.99, f.tone) * 9), p = (u, v) => [f.x + c * u - s * v, z, -(f.y + s * u + c * v)];
     for (let k = 0; k < m; k++) { const a = f.l * (k / m - .5), b = f.l * ((k + 1) / m - .5), q = [p(a, -f.w / 2), p(b, -f.w / 2), p(b, f.w / 2), p(a, f.w / 2)]; pen.quad(...q, [0, 1, 0], q.flatMap(e => [e[0], e[2]]), col, lay, seed); pen.loc(f.l / m, f.w); } });
 }

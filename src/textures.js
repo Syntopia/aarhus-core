@@ -57,6 +57,6 @@ export function paintSurfaces() {
 }
 // the textures exist from the start and are filled when the numbers arrive
 export function surfaces(renderer) {
-  const count = Object.keys(LAYER).length, n = lean.on ? N / 2 : N, mk = d => { const t = new THREE.DataArrayTexture(d, n, n, count); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return t; }, surf = mk(null), norm = mk(null);
-  return { surf, norm, fill({ data, nor }) { surf.image.data = data; norm.image.data = nor; surf.needsUpdate = norm.needsUpdate = true; } };
+  const count = Object.keys(LAYER).length, n = lean.on ? N / 2 : N, mk = d => { const t = new THREE.DataArrayTexture(d, n, n, count); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.onUpdate = () => { if (t.image.data) { t.image.data = null; t.source.dataReady = false; } }; /* the copy in ordinary memory is let go; `again` in crew.js makes a new one */ return t; }, surf = mk(null), norm = mk(null);
+  return { surf, norm, fill({ data, nor }) { surf.image.data = data; norm.image.data = nor; surf.source.dataReady = norm.source.dataReady = true; surf.needsUpdate = norm.needsUpdate = true; } };
 }

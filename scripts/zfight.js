@@ -1,16 +1,22 @@
 // Development only: finds faces that lie in the same plane and overlap, which flicker (z-fighting).
-// In the browser console on the dev server:  const z = await import('/scripts/zfight.js'); const f = z.scan(); z.sum(f)
+// In the browser console on the dev server:  const z = await import('/scripts/zfight.js'); const f = await z.scan(); z.sum(f)
 // The whole map needs more memory than a tab may have since the west was added: give z.scan({ box: [x0, y0, x1, y1] }) and take it in parts.
 // Every entry: where it is (local metres and height), overlapping area, gap in metres, and what the two faces belong to.
 import * as THREE from 'three';
+import { settle } from './settle.js';
 const CELL = 4;
 const tag = o => { const p = []; for (let q = o; q?.parent; q = q.parent) p.unshift(q.name || q.type[0] + q.parent.children.indexOf(q)); return p.join('/'); };
 // gap: the depth buffer (32 bit, reversed) keeps faces apart from about half a millimetre. Where a browser lacks it, up to 4 mm matters far away.
 // Faces closer than this count. least: smallest overlap in m². Moving things, leaves and people are left out.
-export function scan({ gap = .0004, least = .01, skip = () => false, box, scene = window.dev.scene } = {}) { // scene: another one, such as dev.nave.inn.scene, the cathedral from inside
+// Shapes keep no numbers of their own (src/store.js), so they are borrowed first; with a box it goes there and waits until all of it has come.
+export async function scan(o = {}) {
+  const { scene = window.dev.scene, box } = o; if (scene !== window.dev.scene) return look(o); if (box) await settle((box[0] + box[2]) / 2, (box[1] + box[3]) / 2);
+  const l = []; scene.traverse(m => { if (m.isMesh) l.push(m); }); return window.dev.store.lend(l, () => look(o));
+}
+function look({ gap = .0004, least = .01, skip = () => false, box, scene = window.dev.scene } = {}) { // scene: another one, such as dev.nave.inn.scene, the cathedral from inside
   const S = scene, T = [], info = [], m4 = new THREE.Matrix4(), v = new THREE.Vector3(), cells = new Map(); S.updateMatrixWorld(true);
   S.traverse(o => {
-    if (!o.isMesh || o.isSkinnedMesh || skip(o)) return; const g = o.geometry, P = g.attributes.position, m = [o.material].flat()[0], I = g.index?.array; if (!P || m.polygonOffset || m.depthTest === false || m.isShaderMaterial && m.side === THREE.BackSide) return;
+    if (!o.isMesh || o.isSkinnedMesh || skip(o) || /^distant/.test(o.name) && !o.layers.mask) return; const g = o.geometry, P = g.attributes.position, m = [o.material].flat()[0], I = g.index?.array; if (!P || m.polygonOffset || m.depthTest === false || m.isShaderMaterial && m.side === THREE.BackSide) return;
     const aT = g.attributes.aT, aL = g.attributes.aL, aS = g.attributes.aS, col = g.attributes.color, id = info.push({ o, tag: tag(o), two: m.side === THREE.DoubleSide, clear: m.transparent, col: m.color?.getHexString() }) - 1, n = I ? I.length : P.count, k = o.isInstancedMesh ? o.count : 1;
     if (m.alphaTest > 0 && o.isInstancedMesh) return;
     g.computeBoundingSphere(); if (k > 1 && g.boundingSphere.radius < .12) return;

@@ -52,7 +52,8 @@ function describe(b, i) {
   return d;
 }
 
-const absent = b => b.a < .8 && b.H < 30 || b.gone, looks = (b, bi) => { const d = describe(b, bi); if (b.id === MAGASIN) { d.wall = hex('#2b3034'); d.lay = L.smooth; d.none = 1; } /* its street faces are built in magasin.js */ if (b.dress) Object.assign(d, b.dress); /* set by hand in landmarks.js */ return d; };
+export const absent = b => b.a < .8 && b.H < 30 || b.gone;
+export const looks = (b, bi) => { const d = describe(b, bi); if (b.id === MAGASIN) { d.wall = hex('#2b3034'); d.lay = L.smooth; d.none = 1; } /* its street faces are built in magasin.js */ if (b.dress) Object.assign(d, b.dress); /* set by hand in landmarks.js */ return d; };
 const plainRoof = (b, d) => !b.fine && !['church', 'marble', 'glass', 'gallery'].includes(d.kind);
 const place = (b, i) => { const r = b.r[0], p = r[(i * 3 + 1) % r.length]; return [b.c[0] + (p[0] - b.c[0]) * .45, b.c[1] + (p[1] - b.c[1]) * .45]; };
 // the ridges of a pitched roof: [one end, the other end, length]
@@ -63,7 +64,7 @@ function ridgesOf(b) {
   return out;
 }
 // where the chimneys stand: two never closer than 1.8 m, also across a party wall. That needs all houses in order, so it is settled first; after this every tile can be built on its own
-function chimneys(city) {
+export function chimneys(city) {
   const all = new Map(), near = new Map(); city.buildings.forEach((b, bi) => { if (absent(b) || b.noRoof || b.roof.flat || b.a <= 75 || !plainRoof(b, looks(b, bi))) return; const ridges = ridgesOf(b).sort((a, c) => c[2] - a[2]), list = []; if (!ridges.length) return;
     for (let i = 0, k = Math.min(6, 1 + (b.a / 150 | 0)); i < k; i++) { const [a, c, l] = ridges[Math.min(ridges.length - 1, i ? hash(bi, i) * ridges.length | 0 : 0)], t = .12 + .76 * hash(i, bi, 8), x = a[0] + (c[0] - a[0]) * t, y = a[1] + (c[1] - a[1]) * t, z = a[2] + (c[2] - a[2]) * t, X = Math.floor(x / 2), Y = Math.floor(y / 2); let ok = true; for (let p = -1; p < 2 && ok; p++) for (let q = -1; q < 2 && ok; q++) for (const s of near.get((X + p) * 65536 + Y + q) || []) if (Math.hypot(s[0] - x, s[1] - y) < 1.8) ok = false; if (!ok) continue; const id = X * 65536 + Y; near.has(id) || near.set(id, []); near.get(id).push([x, y]); list.push([i, a, c, l, x, y, z]); }
     all.set(bi, list); }); return all;
@@ -75,9 +76,10 @@ export const trace = b => { let s = b.H * 3.1 + b.y * 1.7 + (b.n || 0) * 5.3 + O
 export const wallColour = (b, bi) => absent(b) ? null : looks(b, bi).wall;
 // Returns a function that builds one tile. Runs in a worker (build.js), so it takes and gives plain data: parts and letters are places on the sheets,
 // shops the lit windows (rooms.js), bits the small things on the roofs (skyline.js)
-export function builder(city, parts, letters) {
-  const holes = city.under.filter(p => p.c), stacks = chimneys(city);
-  return list => { const pen = new Pen(), lit = [], BITS = { pot: [], yagi: [], dish: [], vent: [], cowl: [], hatch: [], mast: [], smoke: [] }; for (const bi of list) { const b = city.buildings[bi]; if (absent(b)) continue; const d = looks(b, bi), top = b.H, ring = /ARoS/.test(b.name || '') && b.y > 40 && b.mat === 'glass';
+// stacks: from chimneys(). city.buildings needs only those in the list; o is the tile's own zero point
+export function builder(city, parts, letters, stacks = chimneys(city)) {
+  const holes = city.under.filter(p => p.c);
+  return (list, o) => { const pen = new Pen(o), lit = [], BITS = { pot: [], yagi: [], dish: [], vent: [], cowl: [], hatch: [], mast: [], smoke: [] }; for (const bi of list) { const b = city.buildings[bi]; if (absent(b)) continue; const d = looks(b, bi), top = b.H, ring = /ARoS/.test(b.name || '') && b.y > 40 && b.mat === 'glass';
     const n0 = pen.n, low = b.g || (b.H < 6 && b.y < 1 ? lift(...b.c) : 0); // little houses move whole; on the hills each house stands at its own height
     for (const w of b.w) if ((b.id !== MAGASIN || !w[5]) && !b.skip?.(w)) wall(b, d, w);
     if (!b.noRoof) roof(b, d);

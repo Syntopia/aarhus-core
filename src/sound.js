@@ -11,7 +11,7 @@ const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), CATHEDRAL = [155
 export function paving(city) {
   const [x0, y0, x1, y1] = city.frame, w = Math.ceil(x1 - x0), h = Math.ceil(y1 - y0), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.setTransform(1, 0, 0, 1, -x0, -y0);
   const fill = (polys, v) => { g.fillStyle = `rgb(${v * 40},0,0)`; for (const p of polys) { g.beginPath(); for (const r of p) { r.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); } g.fill('evenodd'); } }; for (const [k, v] of [['gravel', 5], ['sand', 5], ['slab', 1], ['yard', 1], ['green', 4], ['sett', 2], ['fan', 2], ['settRoad', 2], ['fanroad', 2], ['stone', 1], ['pebble', 3], ['bed', 4]]) fill(city.ground[k] || [], v); for (const [, polys] of city.lanes || []) fill(polys, 3);
-  const d = g.getImageData(0, 0, w, h).data; return (x, y) => { const i = Math.floor(x - x0), j = Math.floor(y - y0); return i < 0 || j < 0 || i >= w || j >= h ? 0 : Math.round(d[(j * w + i) * 4] / 40); };
+  const all = g.getImageData(0, 0, w, h).data, d = new Uint8Array(w * h); for (let i = 0; i < d.length; i++) d[i] = Math.round(all[i * 4] / 40); return (x, y) => { const i = Math.floor(x - x0), j = Math.floor(y - y0); return i < 0 || j < 0 || i >= w || j >= h ? 0 : d[j * w + i]; };
 }
 export const ROUGH = [.06, .16, .6, 1, .75, .06];
 
@@ -198,19 +198,19 @@ export function sound(S, scene) {
     // lock, the noise moves from the brake discs to the contact patches.
     const pressure = rolling && me.braking ? Math.sqrt(me.pedal) : 0;
     const pad = pressure * clamp((v - .45) / 2.2) * (me.locked ? .24 : 1);
-    set(N.brake.gain, .17 * pad, .045);
+    set(N.brake.gain, .32 * pad, .045);
     if (pad) set(N.pads.frequency, 330 + 23 * v, .04);
-    set(N.ring.gain, .17 * pad * clamp((8 - v) / 4), .045);
-    set(N.creak.gain, .48 * pressure * clamp((4 - v) / 2.5) * clamp((v - .45) / 1.2), .045);
+    set(N.ring.gain, .29 * pad * clamp((8 - v) / 4), .045);
+    set(N.creak.gain, .77 * pressure * clamp((4 - v) / 2.5) * clamp((v - .45) / 1.2), .045);
 
     const speed = rolling ? Math.hypot(v, me.side) : 0;
     const slip = speed > 1 ? slipSpeed(me) : 0;
     const slide = Math.max(clamp((slip - .7) / 4.5), me.locked ? .86 : 0) * clamp((speed - 1.5) / 6);
     const loose = surface >= 4, stone = STONE[surface];
     const bite = loose ? 0 : slide * (1 - .59 * wet) * (1 - .55 * stone);
-    set(N.grit.gain, slide * (surface === 5 ? .67 : .12 * stone), .03);
-    set(N.scrub.gain, slide * (loose ? .124 : .095 - .018 * wet), .032);
-    set(N.skid.gain, .103 * bite ** 1.25, .055);
+    set(N.grit.gain, slide * (surface === 5 ? .86 : .18 * stone), .03);
+    set(N.scrub.gain, slide * (loose ? .18 : .144 - .028 * wet), .032);
+    set(N.skid.gain, .175 * bite ** 1.25, .055);
     if (slide) {
       set(N.rubber.frequency, (loose ? 260 : 510 + 350 * wet) + 22 * speed, .04);
       const pitch = .76 + .2 * slide + .14 * clamp(speed / 21) + .09 * clamp(slip / 7);
@@ -292,8 +292,63 @@ export function sound(S, scene) {
     }
   }
 
-  function impacts(me, inside) {
+  // Several wheels or limbs can touch together. Keep the strongest tap per
+  // material, and don't retrigger it while the car is pushing the same load.
+  const contacts = new Map(), touching = new WeakMap(), heard = new Map();
+  function impact(kind, speed, x, y, target) {
+    if (!S.sound || ac?.state !== 'running' || speed < .65) return;
+    const now = ac.currentTime, last = touching.get(target);
+    touching.set(target, now);
+    hit = knock = now;
+    if (last !== undefined && last !== now && now - last < .55) return;
+    if (speed > (contacts.get(kind)?.speed || 0)) contacts.set(kind, { speed, x, y });
+  }
+  function collision(kind, speed, pan) {
+    const h = Math.sqrt(clamp(speed / 15)), car = kind === 'car', bike = kind === 'bike';
+    const pitch = .91 + .18 * Math.random(), p = panner(N.glass, pan);
+    p.connect(gain(.42, N.echo));
+    // The first knock comes through the bodywork even with the windows up.
+    strike((car ? 69 : 92) * pitch, [[1, 1, .38], [1.73, .66, .32], [3.21, .29, .16]],
+      (car ? .34 : .26) * h, pan * .4, .26, 0, 1300, N.master);
+    burst(N.master, 205, .88 * h, .41, 0, .004);
+    if (bike) {
+      // Frame, spokes and a lighter clatter as the bike goes down.
+      burst(p, 860, .71 * h, .52, .007);
+      strike(748 * pitch, [[1, .64, .48], [1.48, .6, .59], [2.78, .35, .63], [4.1, .24, .71]], .14 * h, pan, .51);
+      for (let i = 0; i < 8; i++) {
+        const t = i * .06 + .036 * Math.random();
+        burst(p, 1650 + 2400 * Math.random(), .44 * h / (1 + .26 * i), .24, t, .002, 2.4);
+      }
+      burst(p, 590, .72 * h, .36, .24);
+      strike(537 * pitch, [[1, .6, .46], [2.36, .44, .54], [3.8, .26, .67]], .105 * h, pan, .4, .24);
+    } else if (car) {
+      // Sheet metal folds in short, uneven bursts after the bumper hits.
+      burst(p, 590, .89 * h, .64, .014, .012);
+      for (let i = 0; i < 10; i++) {
+        const t = .019 + i * .038 + .033 * Math.random();
+        burst(p, 850 + 3600 * Math.random(), .54 * h * h / (1 + .14 * i), .28, t, .002, 1.35);
+      }
+      strike(158 * pitch, [[1, 1, .47], [2.19, .57, .35], [3.46, .32, .33]], .21 * h, pan, .46, .086);
+      burst(p, 320, .78 * h, .6, .123);
+      burst(p, 1040, .27 * h * h, .65, .25, .075);
+      if (speed > 7) strike(1890 * pitch, [[1, .6, .43], [1.71, .45, .51], [2.4, .18, .38]], .052 * h, pan, .4, .32);
+    } else {
+      burst(p, 420, .68 * h, .43, .004, .008);
+      burst(p, 1900, .19 * h, .49, .022);
+      burst(p, 236, .93 * h, .52, .088, .014);
+      burst(p, 820, .21 * h, .63, .118, .025);
+    }
+  }
+
+  function impacts(me, inside, side) {
     const now = ac.currentTime, change = Math.abs(me.v - lastV);
+    if (!me.afoot) for (const [kind, c] of contacts) {
+      const last = heard.get(kind);
+      if (last !== undefined && now - last < .09) continue;
+      collision(kind, c.speed, side(c.x, c.y));
+      heard.set(kind, now);
+    }
+    contacts.clear();
     if (!me.afoot && !me.fresh && change > 1.4 && now - hit > .25) {
       hit = now;
       const h = clamp(change / 9);
@@ -481,9 +536,10 @@ export function sound(S, scene) {
 
   return {
     room(to) { room = to; }, town(level) { if (N) set(N.outside.gain, level, .2); }, // indoors, see church-sound.js
-    hearShops, wake, step, bells() { bellIn = 0; },
+    hearShops, wake, step, impact, bells() { bellIn = 0; },
     get on() { return ac?.state === 'running'; }, get nodes() { return { ac, ...N }; },
     pause() {
+      contacts.clear();
       if (N) set(N.master.gain, 0, .04);
     },
     tick(dt, me, camera, opts) {
@@ -492,6 +548,7 @@ export function sound(S, scene) {
       if (!N && S.sound) build();
       if (N) set(N.master.gain, S.sound * 1.5, .065);
       if (!S.sound) {
+        contacts.clear();
         lastV = me.afoot ? 0 : me.v;
         me.thump = me.clank = agents.flap = 0;
         return;
@@ -506,7 +563,7 @@ export function sound(S, scene) {
       const walking = me.afoot && !me.air;
       if (walking) clip('steps');
       drive(dt, me, v, opts);
-      impacts(me, inside);
+      impacts(me, inside, side);
       set(N.glass.frequency, inside ? 1450 : me.covered ? 3900 : 15000);
       set(N.outside.gain, inside ? .6 : 1);
       N.ambience(dt, me, camera, side, height, opts);

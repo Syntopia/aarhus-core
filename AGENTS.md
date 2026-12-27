@@ -29,7 +29,7 @@ npm run heights    building heights from the municipal 3D model of 2006
 npm run data       scripts/build-data.mjs, about 20 seconds
 ```
 
-`npm run data` writes `data/city.json` (readable, for looking things up) and `public/data/city.bin` and `grid.bin` (what the game loads).
+`npm run data` writes `data/city.json` (readable, for looking things up) and what the game loads: `public/data/core.bin` (roads, lines, junctions, hills) and `public/data/tiles/x_y.bin`, one for each 512 m with its houses, ground, props and four pieces of 256 m of the grids. `scripts/tiles.mjs` cuts the town up and checks that the tiles joined give the same town. `src/tiles.js` opens them.
 Data and code must match. After a change to what build-data writes, rebuild and then reload the page. "… is not iterable" at start nearly always means old data. The dev server reloads as soon as code is saved, so that message can also appear for a moment during a rebuild.
 `data/` is not in version control (see [data/README.md](data/README.md)), but `public/` is: commit it after a rebuild, since GitHub only runs `vite build`.
 
@@ -143,7 +143,7 @@ Read positions and storey heights from `data/city.json` rather than typing them.
 - Its coordinates: u from the west front towards the altar, w to the north, z up. `toChurch` and `toTown` in church.js convert.
 - Light: two grids of 78 × 15 × 42 points, one for daylight from every window and one for the candles, worked out once. The hour and weather only change their colours (`HOURS` in church.js). The one real lamp is the sun, whose shadow is redrawn only when the sky changes. `outer` and `lid` in domkirke.js are walls only the sun sees: without them light drips through the seams of the vaults.
 - From the plan of 1873, scaled to our outline: piers, aisles, transept, choir, apse. Judged from photos (the parish's press photos and one from the user, reference only): heights, organ, pulpit, font, screen, altarpiece, chandeliers. Simplified or by rule: all figures and paintings, which memorial hangs where, the writing on them, the colours of the great window, the side chapels (left out), the music.
-- To look at it: `scripts/church-look.js` (`await c.into(); c.at(u, w, height, to u, to w, to height)`). Overlapping faces: `z.scan({ scene: dev.nave.inn.scene })`; what is left is white wall on white wall.
+- To look at it: `scripts/church-look.js` (`await c.into(); c.at(u, w, height, to u, to w, to height)`). Overlapping faces: `await z.scan({ scene: dev.nave.inn.scene })`; what is left is white wall on white wall.
 - On 26 December 2026, 1512 × 770: 7 to 8 ms per picture inside, against 20 to 33 in the town in the same sitting; the view in the door 0.3 ms.
 
 ### Inside ARoS, the Dome and the rainbow panorama
@@ -195,16 +195,37 @@ Read positions and storey heights from `data/city.json` rather than typing them.
 
 Several workers build the town at once, and the page only puts the pieces together. December 2026, 10 cores: first picture after about 3 seconds instead of 9.
 
-- `src/crew.js` hires the workers and settles who does what; `src/build.js` is the worker. Jobs: `surfaces`, `goods` (shop windows), `cars`, `people`, `ground`, `houses` (one tile of 110 m at a time, nearest first), `spill` (light on the ground at night, `src/spill.js`).
+- `src/crew.js` hires the workers and settles who does what; `src/build.js` is the worker. Jobs: `surfaces`, `goods` (shop windows), `cars`, `people`, `ground` (one tile of 512 m at a time), `distant`, `house` (one tile of 110 m, nearest first), `spill` (light on the ground at night, `src/spill.js`). One worker, `land`, stays for the houses and light that come later; the others end after the start.
 - Each such part is two functions: one that works it out as plain arrays (`layGround`, `builder`, `bakePeople`, `makeCars`, `paintSurfaces`, `cutGoods`, `drawSpill`), and one on the page that makes it something to draw. Code that runs in a worker has no page: use `OffscreenCanvas`, never `document`.
 - The hand-made places run on the page first, because they change ordinary houses. `trace()` in `src/buildings.js` is a number that shows whether a house was changed, and only those are sent to the workers. A new kind of change that `trace` does not see would be lost: add it there.
 - The game starts when the houses within `NEAR` metres (main.js) stand. The rest goes through `arrive()`, a few milliseconds per picture. Do not assume that all houses, people or `SHOPS` exist at the start: wait for `everyHouse`, or look them up when needed (`alive.shops()`, `audio.hearShops()`). Until somebody has arrived, `nobody()` in `src/people.js` stands in and nothing is drawn.
 - Every tile of houses must come out the same whatever the order. What depends on other houses is settled beforehand for all of them (`chimneys`).
-- Poses, shop windows and the light from lamps have no copy in ordinary memory. When the browser loses the graphics card and gets it back, `again` in `src/crew.js` has a worker make them once more, and main.js redraws `bakeCity` and the reflections. A new large texture that lets go of its data belongs there too. To test: `WEBGL_lose_context`.
+- Poses, shop windows and the light from lamps have no copy in ordinary memory. When the browser loses the graphics card and gets it back, `again` in `src/crew.js` has a worker make them once more (the paving and brick of `src/textures.js` too), `store.again` brings the shapes back, `maps.fill` the maps, and main.js the reflections. A new large texture that lets go of its data belongs there too. To test: `WEBGL_lose_context`.
 - Shaders and pictures go to the graphics card while the page waits for the workers. Left to the first picture they stop the game for a second or two. Whatever joins later goes through `post.warm()`.
 - `Edges` in `src/mesh.js` finds shared edges by number. Do not go back to text keys in a `Map`: that doubled the time for the ground.
 - After a change here, check that the town is the same: hash the buffers of all meshes before and after. Traffic, people, birds and loose leaves differ from run to run.
 - Time it with `performance.getEntriesByName('ready')`, and time the first pictures too. A pane in the background gets one picture a second, which looks like a stutter but is not.
+
+## Only what is near exists
+
+Built 27 December 2026, so that the map can grow and phones can carry it. Distances are `SPAN` in main.js, shorter on phones.
+
+- Houses: `src/homes.js` has a worker make a tile of 110 m when it comes within `homes` metres and throws it away 80 m further out. So never look for a house's mesh: it may not be there.
+- Further away stand the plain ones of `src/distant.js`: walls with drawn windows and roofs in the average colour (`TONE`), and plain ground. Hand-made houses get a stand-in as well. What reaches higher than 45 m is always kept whole, for the skyline.
+- `src/store.js` keeps all large shapes packed (gzip) and lets go of the plain numbers once the graphics card has them; beyond `far` the card lets go too. **`geometry.attributes.position.array` is therefore often empty.** Borrow it: `await store.lend(meshes, () => …)`. A shape that is away has `layers.mask` 0, not `visible` false. A new group of large shapes goes through `keep()` in main.js.
+- `src/townmaps.js` is a square of K × K blocks of 256 m round the player with walls, heights, daylight and light at night. It wraps round, so only blocks that come in are drawn. In a shader ask `wIn(p)` before reading `wField`, `wTown` or `uSpill`, and give the same answer outside as inside, or a line shows in the water.
+- Shapes have their own zero point (`Pen(o)`, `mesh.position`), so corners stay exact however far the town reaches. In a shader use `vWp`, never `position` as a place in the town.
+- After a jump of more than 150 m the nearest shapes come first (about 0.1 s) and the last picture stays until the ground is there.
+- `workshop.finish` empties the pen, and `team.take(job)` hands a result over once: do not keep either.
+- Not done: the start still reads all 36 tiles, because hand-made places, traffic and props want the whole town. A much larger map needs those per tile as well. Phones still get unpacked textures.
+- Development scripts call `settle(x, y)` in `scripts/settle.js`, which goes there and waits until all is in. `zfight`, `tour-check`, `look` and `compare` do it themselves and are all asynchronous now.
+- Measured on 27 December 2026, old and new in turn. Graphics memory after the start, 1400 × 800: 1551 MB, then 1085; phone settings 841, then 401. (Earlier figures left out the daylight map, 150 MB, which `gpu-mem.js` did not count.) Buffers held in ordinary memory: 1153 MB, then about 320; phone 1002, then 218. Time per picture in the street the same, from the air 60 against 72 ms on a busy computer. Flying across the town at 50 m/s: median 16.5 against 22 ms, slowest hundredth 33 to 36 against 45. Start 3.8 against 4.4 s. None of it tried on a real phone.
+
+## When loading fails
+
+- `window.LOG` (a small script in `index.html`, so that it works before anything else is fetched) writes to `localStorage` which step the start has reached, errors, memory, graphics card and place. If the page dies, the next start shows it with a text to copy; an error the page survives shows at once. Records live under `aarhus-run-…`; a Web Lock tells a dead page from one open in another tab.
+- Call `LOG.step('…')` at a new stage of the start, `LOG.fail(…)` for what cannot be recovered. `lastFailure` in a bug report's `state.json` is the same record.
+- To test: stop the tab's process, or `Page.crash` through the developer protocol; a normal reload is no failure.
 
 ## Graphics memory
 
@@ -231,7 +252,7 @@ Several workers build the town at once, and the page only puts the pieces togeth
 - **Get more:** `python3 scripts/fetch-orto.py --list` shows which tiles touch the map and are missing, without using the key. Without `--list` it downloads them; `--east 575600` limits it to tiles from there on. It needs `DATAFORDELER_KEY` in `.env.local`, a personal key from datafordeler.dk.
 - **Service:** `https://wms.datafordeler.dk/GeoDanmarkOrto/orto_foraar/1.0.0/WMS`, WMS 1.3.0, layer `orto_foraar`.
 
-Pictures from chosen places, side by side: `scripts/look.js` (`look([[x, y, height, to x, to y, to height, 'name']])`).
+Pictures from chosen places, side by side: `scripts/look.js` (`await look([[x, y, height, to x, to y, to height, 'name']])`).
 
 Comparing game and photo from above, in the browser console on the dev server:
 
@@ -427,7 +448,7 @@ Start the dev server: `npm run dev`, or `aarhus` (port 5178) from the local `.cl
 - The cathedral's floodlight is a formula, `floodAt` in `src/weather.js`, tuned to a night photo: pools at the foot, dim roofs and spire. The fixtures are `props.floods`. `uFloodNear` skips the sum when the cathedral is out of view. Another building needs its own box, not a second copy of the shader.
 - Møllestien has lanterns on the houses (`props.lanterns`); where they really hang is not known.
 - Place views: walking arrives at a spot with room in front (`outlook` in main.js).
-- Flickering faces (z-fighting): `const z = await import('/scripts/zfight.js'); z.sum(z.scan())` in the browser console lists visible faces that overlap in one plane. The whole map no longer fits in a tab's memory: use `z.scan({ box: [x0, y0, x1, y1] })` and take it in parts. Run it after adding geometry. What is left is mostly specks, or hidden behind a cornice. To see it in a picture: keep the camera still, change only `camera.near` by a few percent, and compare; every pixel that changes is fighting (113,000 in 49 views before the clean-up of December 2026, 220 after).
+- Flickering faces (z-fighting): `const z = await import('/scripts/zfight.js'); z.sum(await z.scan())` in the browser console lists visible faces that overlap in one plane. The whole map no longer fits in a tab's memory: use `z.scan({ box: [x0, y0, x1, y1] })` and take it in parts. Run it after adding geometry. What is left is mostly specks, or hidden behind a cornice. To see it in a picture: keep the camera still, change only `camera.near` by a few percent, and compare; every pixel that changes is fighting (113,000 in 49 views before the clean-up of December 2026, 220 after).
 - The depth buffer is reversed and 32 bit (`reversedDepthBuffer` in main.js), so half a millimetre is enough distance. Shaders that write `gl_Position.z` or read depth need `USE_REVERSED_DEPTH_BUFFER` (see look.js, weather.js), and a `Frustum` needs `camera.reversedDepth`.
 - `pen.hair()` makes each box and cornice 0 to 6 mm larger than the last, so that crossing ones do not share planes. Keep about 1 cm between a box and what is laid on it. Paving kinds and road paint have their own small steps in `src/ground.js`.
 - `weatherize` names a shader after its code and its `customProgramCacheKey`. Materials made by one function with different pieces of shader need their own key, or they all get the first one's look.

@@ -6,7 +6,7 @@ import { apart } from './movable-shapes.js';
 import { LIE } from './limp.js';
 const N = 32, REACH = 30, KEEP = 52; // cells to a square of ground; metres within which things are known, and beyond which they are forgotten
 export function physics({ scene, world, city, grid, S, phone, alive, stops }) {
-  const { sdf, kind, GW, GH, CELL, X0, Y0 } = grid, SIDE = N * CELL, MOST = phone ? 90 : 180, out = { on: false, stats: {}, loose: 0, awake: 0 }, pieces = [], pools = new Map();
+  const { cells: map, GW, GH, CELL, X0, Y0 } = grid, SIDE = N * CELL, MOST = phone ? 90 : 180, out = { on: false, contacts: [], stats: {}, loose: 0, awake: 0 }, pieces = [], pools = new Map();
   let work = null, busy = false, saved = 0, add = [], drop = [], gone = [], ground = [], dirty = new Set();
   const cells = new Map(), key = (x, y) => Math.floor(x / 16) + ',' + Math.floor(y / 16), put = (m, k, v) => { m.has(k) ? m.get(k).push(v) : m.set(k, [v]); }; for (const t of MOVABLE) put(cells, key(t.x, t.y), t);
   const shy = new Set(), known = new Set(), loose = new Set(), moving = new Set(), have = new Map(); let mid = null, near = [], posts = null;
@@ -32,7 +32,7 @@ export function physics({ scene, world, city, grid, S, phone, alive, stops }) {
   const reset = () => { for (const t of [...loose]) tidy(t); for (const t of [...known]) forget(t); for (const t of [...shy]) calm(t); };
 
   // ---------- ground ----------
-  const square = k => { const [a, b] = k.split(',').map(Number), i0 = a * N, j0 = b * N, m = N + 1, sd = new Uint8Array(m * m), kd = new Uint8Array(m * m).fill(1); for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) { const x = i0 + i, y = j0 + j; if (x < 0 || y < 0 || x >= GW || y >= GH) continue; sd[j * m + i] = sdf[y * GW + x]; kd[j * m + i] = kind[y * GW + x]; }
+  const square = k => { const [a, b] = k.split(',').map(Number), i0 = a * N, j0 = b * N, m = N + 1, sd = new Uint8Array(m * m), kd = new Uint8Array(m * m).fill(1); for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) { const x = i0 + i, y = j0 + j; if (x < 0 || y < 0 || x >= GW || y >= GH) continue; sd[j * m + i] = map.sdf(x, y); kd[j * m + i] = map.kind(x, y); }
     const x0 = X0 + (i0 + .5) * CELL, y0 = Y0 + (j0 + .5) * CELL, st = city.steps?.front, wide = st && st.some(p => p[0] > x0 - 6 && p[0] < x0 + SIDE + 6 && p[1] > y0 - 6 && p[1] < y0 + SIDE + 6);
     if (!posts) { posts = new Map(); const at = (x, y) => Math.floor(((x - X0) / CELL - .5) / N) + ',' + Math.floor(((y - Y0) / CELL - .5) / N); for (const b of stops) if (!b[4]) put(posts, at(b[0], b[1]), b.slice(0, 4)); }
     ground.push({ key: k, x0, y0, n: N, sd, kd, steps: !!wide, posts: posts.get(k) || [] }); have.set(k, [x0 + SIDE / 2, y0 + SIDE / 2]); };
@@ -45,7 +45,17 @@ export function physics({ scene, world, city, grid, S, phone, alive, stops }) {
     for (const [k, p] of have) if (Math.hypot(p[0] - d.x, p[1] - d.y) > KEEP + 30 && ![...moving].some(o => Math.hypot(o.p[0] - p[0], -o.p[2] - p[1]) < SIDE + 4)) { have.delete(k); gone.push(k); } if (full) mid = null; };
 
   // ---------- what the worker answers ----------
-  const answer = ({ data }) => { if (data.ready) { out.on = true; return; } if (data.error) { console.warn('No physics:', data.error); return; } busy = false; Object.assign(out.stats, { took: data.took, bodies: data.bodies, squares: data.patches }); const l = data.out; for (const [id, b] of data.limbs) if (pieces[id] && known.has(pieces[id].of)) pieces[id].limbs = b; if (data.push) { out.push = data.push; out.hard = data.hard; } out.bang = Math.max(out.bang || 0, data.bang);
+  const answer = ({ data }) => { if (data.ready) { out.on = true; return; } if (data.error) { console.warn('No physics:', data.error); return; } busy = false; Object.assign(out.stats, { took: data.took, bodies: data.bodies, squares: data.patches }); const l = data.out; for (const [id, b] of data.limbs) if (pieces[id] && known.has(pieces[id].of)) pieces[id].limbs = b; if (data.push) { out.push = data.push; out.hard = data.hard; }
+    if (data.contacts) for (const [id, impulse] of data.contacts) {
+      const o = pieces[id];
+      if (!o || o.off || !known.has(o.of)) continue;
+      const shape = o.kind.shape;
+      const kind = o.of.heavy ? 'car' : shape === 'walker' ? 'person' : shape === 'bike' || shape === 'rider' ? 'bike' : null;
+      if (!kind) continue;
+      // Approximate closing speed from the impulse and effective mass (kg).
+      const mass = o.of.heavy ? 625 : shape === 'bike' ? 15 : 65;
+      out.contacts.push([kind, impulse / mass, o.p[0], -o.p[2], o.of.agent || o.of]);
+    }
     for (let i = 0; i < l.length; i += 9) { const o = pieces[l[i]]; if (!o || o.off || !known.has(o.of)) continue; const first = !o.of.loose; if (first) { /* woken but not moved: still part of the town */ const now = l.subarray(i + 1, i + 8), w = [...o.p, ...o.q], off = Math.hypot(now[0] - w[0], now[1] - w[1], now[2] - w[2]), turn = Math.abs(now[3] * w[3] + now[4] * w[4] + now[5] * w[5] + now[6] * w[6]); if (off < .02 && turn > .9999) continue; release(o.of); } if (l[i + 8]) o.still ||= performance.now(); else o.still = 0; o.p = [l[i + 1], l[i + 2], l[i + 3]]; o.q = [l[i + 4], l[i + 5], l[i + 6], l[i + 7]]; l[i + 8] ? moving.delete(o) : moving.add(o); { const now = performance.now(), dt = Math.max(.008, Math.min(.1, (now - (o.seen || 0)) / 1000)); o.v = o.was ? [(o.p[0] - o.was[0]) / dt, -(o.p[2] - o.was[2]) / dt] : [0, 0]; o.was = o.p; o.seen = now; } place(o); if (o.of.heavy && !o.of.agent) { const w = o.of.wreck ||= (w => (alive.agents.wrecks.push(w), w))({ p: 1, type: 'parked', up: false }); w.x = o.p[0]; w.y = -o.p[2]; w.h = facing(o.q); } if (o.of.agent?.fall && o.kind.shape !== 'bike') o.of.agent.fall.still = !!l[i + 8]; if (!o.of.own && (first || !o.of.fled)) { const h = home(o.of, o.kind, {}).p; if (Math.hypot(o.p[0] - h[0], o.p[2] - h[2]) > .1) scare(o.of, mid || [o.of.x, o.of.y]); } } };
   const load = () => { if (work) return; work = new Worker(new URL('./physics-work.js', import.meta.url), { type: 'module' }); work.onmessage = answer; work.onerror = e => { console.warn('No physics:', e.message); out.on = false; reset(); }; work.postMessage({ start: { hills: city.hills, cell: CELL, cars: Object.fromEntries(Object.entries(alive.types).map(([k, c]) => [k, c.t])) } }); };
   const ball = new THREE.Sphere(new THREE.Vector3(), 2.2), cone = new THREE.Frustum(), pv = new THREE.Matrix4(); let clean = 0, settling = 0;
@@ -78,6 +88,6 @@ export function physics({ scene, world, city, grid, S, phone, alive, stops }) {
   // what the hits took from the pusher's speed since last asked: [east, south]
   const taken = () => { const p = out.push; out.push = null; return p; };
   // what a car can run into: the traffic, and the parked cars near by where they are now
-  let ring = []; const solid = () => out.on && S.physics ? ring : alive.agents.cars, listed = () => { ring = alive.agents.cars.slice(); for (const t of near) if (t.heavy && t.held && !t.agent && t.parts) { const o = t.parts[0]; ring.push({ p: 1, type: 'parked', x: o.p[0], y: -o.p[2], h: facing(o.q), up: false, soft: t.heavy.L / 2 }); } };
+  let ring = []; const solid = () => out.on && S.physics ? ring : alive.agents.cars, listed = () => { ring = alive.agents.cars.slice(); for (const t of near) if (t.heavy && t.held && !t.agent && t.parts) { const o = t.parts[0]; ring.push({ p: 1, type: 'parked', target: t, x: o.p[0], y: -o.p[2], h: facing(o.q), up: false, soft: t.heavy.L / 2 }); } };
   let count = 0; return Object.assign(out, { solid, load, tick, taken, reset, cells, things(add) { for (const o of moving) if (o.of.own) { const t = o.of.heavy; if (!t && !o.of.agent) add(o, o.p[0], o.p[1] - .3, -o.p[2], 0, .8, .8, 1.6); else if (!o.of.agent) add(o, o.p[0], o.p[1], -o.p[2], facing(o.q), t.L / 2 + .06, t.W / 2 + .14, t.H + .3); else if (o.kind.shape === 'rider' || o.kind.shape === 'walker') o.limbs ? add(o, o.limbs[0], o.limbs[1] - 1, -o.limbs[2], 0, 1.3, 1.3, 2.2, 1) : add(o, o.p[0], o.p[1] - .2, -o.p[2], 0, 1.8, 1.8, 2, 1); } else if (o.pool) { const r = o.r ??= Math.max(...o.pool.draw.map(([g]) => { if (!g.boundingSphere) g.computeBoundingSphere(); return g.boundingSphere.radius + g.boundingSphere.center.length() * .5; })); add(o, o.p[0], o.p[1] - r * .4, -o.p[2], 0, r, r, r * 1.6, 1); } } });
 }

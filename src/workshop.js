@@ -39,7 +39,7 @@ export function workshop(city, night) {
     if (!l.length) return; const m = new THREE.InstancedMesh(leafGeo, leafMat, l.length), e = new THREE.Euler(); l.forEach(([p, y, x, z, s, b], i) => { m.setMatrixAt(i, m4.compose(v.set(...p), q.setFromEuler(e.set(x, y, z, 'YXZ')), sc.setScalar(s))); m.setColorAt(i, tint.setRGB(b * .62, b * .66, b * .6)); }); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); group.add(m);
   };
   const finish = (mat, cut) => { // cut: size of the tiles for something spread over a large area
-    for (const m of cut ? pen.tiles(mat, cut) : [pen.mesh(mat)]) if (m) { m.castShadow = true; group.add(m); } if (glass.length) group.add(paneMesh(glass));
+    for (const m of cut ? pen.tiles(mat, cut) : [pen.mesh(mat)]) if (m) { m.castShadow = true; group.add(m); } if (glass.length) group.add(paneMesh(glass)); pen.clear();
     let last = -1; return { group, block, tick() { if (night.value === last) return; last = night.value; for (const [m, a, b] of glow) m.emissiveIntensity = a + (b - a) * last; } };
   };
   return { group, pen, glass, block, solid, B, kit, near, own, dress, decal, shopfront, cafefront, put, house, awning, ivy, finish };

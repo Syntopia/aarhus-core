@@ -7,10 +7,10 @@ import { lift, both, deckDist, setHills } from './levels.js';
 import { bodyOf, WEIGHT, N as LIMBS } from './limp-plan.js';
 import { FEET, SHAPES, WEIGHTS, apart, carShape } from './movable-shapes.js';
 const KERB = .12, LOOSE = 0x00020017, FIXED = 0x0004001a, RAIL = 0x0004000a, STOP = 0x00040010, PUSHER = 0x0001000a, SHOVE = 0x00010010, CAR = 0x0010001f, RIDER = 0x00080015; // who they are, and whom they touch. A rider does not touch the bike. Cars have their own railings (STOP) and their own shape of whoever pushes them (SHOVE), both too tall to climb
-let world = null, cell = .5; const patches = new Map(), bodies = new Map(), movers = new Map(), awake = new Set(), last = new Map(); let me = null;
+let world = null, cell = .5; const patches = new Map(), bodies = new Map(), movers = new Map(), awake = new Set(), last = new Map(); let me = null, events;
 const ready = (async () => {
   const from = fetch(file), into = { './rapier_wasm3d_bg.js': bg }; let made; try { made = await WebAssembly.instantiateStreaming(from, into); } catch { made = await WebAssembly.instantiate(await (await fetch(file)).arrayBuffer(), into); }
-  bg.__wbg_set_wasm(made.instance.exports); made.instance.exports.__wbindgen_start?.(); world = new R.World({ x: 0, y: -9.81, z: 0 }); postMessage({ ready: true });
+  bg.__wbg_set_wasm(made.instance.exports); made.instance.exports.__wbindgen_start?.(); world = new R.World({ x: 0, y: -9.81, z: 0 }); events = new R.EventQueue(true); postMessage({ ready: true });
 })().catch(e => postMessage({ error: String(e?.message || e) }));
 
 // ---------- ground and walls: squares of N cells ----------
@@ -48,7 +48,7 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 const ANG = [3, 4, 5];
 function limp(id, shape, at, q, v, joints) {
   const P = bodyOf(joints), all = P.map((p, k) => { const o = turnBy(q, p.c), body = world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(at[0] + o[0], at[1] + o[1], at[2] + o[2]).setRotation(q).setLinvel(v[0], 0, v[1]).setLinearDamping(.1).setAngularDamping(k < 3 ? 1.6 : 2.4).setCcdEnabled(true)), d = sub(p.b, p.a), l = Math.hypot(...d), u = unit(d), w = 1 + u[1], t = w < 1e-4 ? [1, 0, 0, 0] : [u[2], 0, -u[0], w], n = Math.hypot(...t); // a capsule stands up; it is turned to lie along the bone
-    const c = world.createCollider(R.ColliderDesc.capsule(Math.max(.01, l / 2 - p.r * (k > 2 ? .2 : .55)), p.r).setRotation({ x: t[0] / n, y: t[1] / n, z: t[2] / n, w: t[3] / n }).setMass(p.m).setFriction(.75).setRestitution(.04).setCollisionGroups(RIDER), body); c.p = p; body.limb = k; return body; });
+    const c = world.createCollider(R.ColliderDesc.capsule(Math.max(.01, l / 2 - p.r * (k > 2 ? .2 : .55)), p.r).setRotation({ x: t[0] / n, y: t[1] / n, z: t[2] / n, w: t[3] / n }).setMass(p.m).setFriction(.75).setRestitution(.04).setCollisionGroups(RIDER), body); c.p = p; body.limb = k; body.figure = id; return body; });
   P.forEach((p, k) => { if (p.up === undefined) return; const o = P[p.up], a = xyz(sub(p.at, o.c)), b = xyz(sub(p.at, p.c)), raw = (j, i, lo, hi) => j.rawSet.jointSetLimits(j.handle, ANG[i], Math.min(-.02, lo), Math.max(.02, hi)); let j;
     if (k === 4 || k === 6 || k === 8 || k === 10) { // elbows and knees bend one way only
       const u = unit(sub(o.b, o.a)), f = unit(sub(p.b, p.a)); let ax = cross(u, f); const s = Math.hypot(...ax), natural = [0, 0, k > 6 ? -1 : 1]; ax = s > .2 && dot(ax, natural) > 0 ? unit(ax) : natural; const now = Math.max(0, Math.atan2(dot(cross(u, f), ax), dot(u, f))); j = world.createImpulseJoint(R.JointData.revolute(a, b, xyz(ax)), all[p.up], all[k], true); j.setLimits(Math.min(-.02, .03 - now), Math.max(.02, 2.4 - now)); j.configureMotorVelocity(0, k > 6 ? 1.6 : .35); }
@@ -68,7 +68,8 @@ const rouse = who => { for (const [id, t] of waiting) { const b = bodies.get(id)
 const SIZES = { car: { mass: 1250, parts: [['box', 2.02, .34, .84, 0, .55, 0], ['box', 1.1, .32, .74, -.45, 1.15, 0]] }, foot: { mass: 78, parts: [['cyl', .82, .24, 0, .86, 0]] } };
 function player(d) {
   if (me && (!d || d.kind !== me.kind)) { world.removeRigidBody(me.body); me = null; } if (!d) return;
-  if (!me) { const s = SIZES[d.kind], body = world.createRigidBody(R.RigidBodyDesc.dynamic().setGravityScale(0).setCanSleep(false).enabledRotations(false, true, false).setCcdEnabled(true)); s.parts.forEach(p => world.createCollider(make(p).setMass(s.mass / s.parts.length).setFriction(.35).setCollisionGroups(PUSHER), body)); if (d.kind === 'car') world.createCollider(make(['box', 2.02, .72, .84, 0, .75, 0]).setMass(0).setFriction(.35).setCollisionGroups(SHOVE), body); else body.collider(0).setCollisionGroups(PUSHER | 0x10); me = { kind: d.kind, body, was: null }; }
+  if (!me) { const s = SIZES[d.kind], body = world.createRigidBody(R.RigidBodyDesc.dynamic().setGravityScale(0).setCanSleep(false).enabledRotations(false, true, false).setCcdEnabled(true)); s.parts.forEach(p => world.createCollider(make(p).setMass(s.mass / s.parts.length).setFriction(.35).setCollisionGroups(PUSHER), body)); if (d.kind === 'car') world.createCollider(make(['box', 2.02, .72, .84, 0, .75, 0]).setMass(0).setFriction(.35).setCollisionGroups(SHOVE), body); else body.collider(0).setCollisionGroups(PUSHER | 0x10); if (d.kind === 'car') for (let i = 0; i < body.numColliders(); i++) body.collider(i).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS);
+    me = { kind: d.kind, body, was: null }; }
 }
 const lose = id => { const b = bodies.get(id); if (b) { const p = b.translation(); for (const o of b.all || [b]) world.removeRigidBody(o); /* what lay on it must fall */ for (const [i, o] of bodies) if (i !== id && !waiting.has(i)) { const q = o.translation(); if (Math.abs(q.x - p.x) < 7 && Math.abs(q.z - p.z) < 7) o.wakeUp(); } bodies.delete(id); waiting.delete(id); awake.delete(id); last.delete(id); } };
 const turned = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -85,11 +86,23 @@ onmessage = async ({ data: d }) => {
   for (const m of movers.values()) { const p = m.body.translation(), r = m.body.rotation(); m.from = [p.x, p.y, p.z, 2 * Math.atan2(r.y, r.w)]; }
   if (waiting.size) { const who = me ? [[me.was[0], -me.was[2], me.was[3], ...me.kind === 'car' ? [2.06, .88] : [.26, .26], me.was[1], before.x, -before.z, me.kind === 'car' && Math.hypot(before.x, before.z) > .3]] : []; for (const [, x, y, z, h, l, w] of d.movers) { const m = [...movers.values()].find(m => m.to[0] === x && m.to[2] === z); who.push([x, -z, h, l, w, y, (x - m.from[0]) / d.dt, -(z - m.from[2]) / d.dt, true]); }
     for (const id of awake) { const b = bodies.get(id), v = b.linvel(), w = b.angvel(); if (Math.hypot(v.x, v.z) < .25 && Math.hypot(w.x, w.y, w.z) < .4) continue; const c = b.worldCom(), r = b.rotation(), flat = b.big ? 0 : .12 + .5 * Math.min(1, 2 * (r.x * r.x + r.z * r.z)); who.push([c.x, -c.z, facing(r), b.feet[0] + (b.big ? 0 : .1), b.feet[1] + flat, b.translation().y, v.x, -v.z, b.big]); } if (who.length) rouse(who); }
-  const speed = new Map(), given = [0, 0], hard = [0, 0, 0]; let bang = 0;
+  const given = [0, 0], hard = [0, 0, 0];
+  // Only the player's car reports contact forces. Sum the impulses across
+  // its colliders, the parts of a figure and all substeps of this frame.
+  let contacts;
+  const contact = e => {
+    const a = world.getCollider(e.collider1()).parent();
+    const b = a.handle === me.body.handle ? world.getCollider(e.collider2()).parent() : a;
+    const id = b.figure ?? b.userData;
+    if (id === undefined) return;
+    contacts ??= new Map();
+    contacts.set(id, (contacts.get(id) || 0) + e.totalForceMagnitude() * dt);
+  };
   for (let i = 1; i <= n; i++) {
     for (const m of movers.values()) { const t = i / n, a = m.from[3] + turned(m.from[3], m.to[3]) * t; m.body.setNextKinematicTranslation({ x: m.from[0] + (m.to[0] - m.from[0]) * t, y: m.from[1] + (m.to[1] - m.from[1]) * t, z: m.from[2] + (m.to[2] - m.from[2]) * t }); m.body.setNextKinematicRotation({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) }); }
-    world.step();
-    world.forEachActiveRigidBody(b => { const id = b.userData; if (b.limb) { above(b); slower(b, 17, 22); return; } if (id === undefined) return; awake.add(id); above(b); if (b.soft) { const r = b.rotation(); if (1 - 2 * (r.x * r.x + r.z * r.z) < .5) { b.soft = false; if (b.all) low(b); else for (let c = 0; c < b.numColliders(); c++) b.collider(c).setCollisionGroups(RIDER & ~0x10); } } /* who lies down no longer holds up a car */ const v = b.linvel(), s = Math.hypot(v.x, v.y, v.z), w = b.angvel(), t = Math.hypot(w.x, w.y, w.z); const car = b.mass() > 500, most = car ? 30 : 17; if (car && v.y > 1.6) { v.y = 1.6; b.setLinvel(v, true); } /* a car that is hit slides and may tip, but is not flung up */ if (s > most) b.setLinvel({ x: v.x * most / s, y: v.y * most / s, z: v.z * most / s }, true); if (t > 16) b.setAngvel({ x: w.x * 16 / t, y: w.y * 16 / t, z: w.z * 16 / t }, true); const was = speed.get(id); if (was !== undefined) bang = Math.max(bang, Math.abs(was - s) * weight(b)); speed.set(id, s); });
+    if (me?.kind === 'car') { world.step(events); events.drainContactForceEvents(contact); }
+    else world.step();
+    world.forEachActiveRigidBody(b => { const id = b.userData; if (b.limb) { above(b); slower(b, 17, 22); return; } if (id === undefined) return; awake.add(id); above(b); if (b.soft) { const r = b.rotation(); if (1 - 2 * (r.x * r.x + r.z * r.z) < .5) { b.soft = false; if (b.all) low(b); else for (let c = 0; c < b.numColliders(); c++) b.collider(c).setCollisionGroups(RIDER & ~0x10); } } /* who lies down no longer holds up a car */ const v = b.linvel(), s = Math.hypot(v.x, v.y, v.z), w = b.angvel(), t = Math.hypot(w.x, w.y, w.z); const car = b.mass() > 500, most = car ? 30 : 17; if (car && v.y > 1.6) { v.y = 1.6; b.setLinvel(v, true); } /* a car that is hit slides and may tip, but is not flung up */ if (s > most) b.setLinvel({ x: v.x * most / s, y: v.y * most / s, z: v.z * most / s }, true); if (t > 16) b.setAngvel({ x: w.x * 16 / t, y: w.y * 16 / t, z: w.z * 16 / t }, true); });
   }
   // A walker feels the whole resistance and can be stopped. A car loses the speed it has given to things, which leaves out what is only wedged between it and the ground
   if (me?.kind === 'foot') { const v = me.body.linvel(); push = [v.x - before.x, v.z - before.z]; }
@@ -100,5 +113,5 @@ onmessage = async ({ data: d }) => {
       const v = b.linvel(), o = turnBy(q, b.c0); if (sunk !== !!b.damp) { b.damp = sunk; for (const l of b.all) l.setLinearDamping(sunk ? 3 : .1); } b.age += d.dt; b.calm = b.age > 1 && b.all.every(l => { const s = l.linvel(); return Math.hypot(s.x, s.y, s.z) < .22; }) ? b.calm + d.dt : 0; if (!rest && b.calm > .5 && !leans(b)) { rest = true; for (const l of b.all) l.sleep(); }
       const a = new Float32Array(LIMBS * 7); b.all.forEach((l, i) => { const t = l.translation(), r = l.rotation(); a.set([t.x, t.y, t.z, r.x, r.y, r.z, r.w], i * 7); }); limbs.push([id, a]); p.x -= o[0]; p.y -= o[1]; p.z -= o[2]; }
     out.set([id, p.x, p.y, p.z, q.x, q.y, q.z, q.w, rest ? 1 : 0], k); k += 9; if (rest) { awake.delete(id); last.delete(id); } }
-  postMessage({ out, limbs, push, hard, bang, took: performance.now() - began, bodies: bodies.size, patches: patches.size }, [out.buffer]);
+  postMessage({ out, limbs, push, hard, contacts, took: performance.now() - began, bodies: bodies.size, patches: patches.size }, [out.buffer]);
 };

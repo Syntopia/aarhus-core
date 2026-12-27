@@ -1,20 +1,11 @@
 // Weather and wear, all worked out in code: a grey sky, rain, wet ground that mirrors the houses, dirt, and curtains.
 // The city material (mesh.js), hand-made glass (workshop.js) and plain materials (weatherize) share the pieces below.
 import * as THREE from 'three';
-import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { deck, DECK, BEAM, rise } from './levels.js';
-import { terrace, SOFFIT } from './dokk-plan.js';
+import { rise } from './levels.js';
 
 const blank = () => { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; return t; };
 // wTown: wall colour and height of what stands on each square metre. wField: how far it is to the nearest wall (red), and the height of a roof one can stand under (green).
-// the two that become wField: joined on the graphics card, since the facades have no place for one more picture
-const two = {};
-export function joinMaps(renderer) {
-  const { cover, field } = two, rt = new THREE.WebGLRenderTarget(field.image.width, field.image.height, { format: THREE.RGFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }), old = renderer.getRenderTarget();
-  const q = new FullScreenQuad(new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { f: { value: field }, c: { value: cover } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'varying vec2 u;uniform sampler2D f,c;void main(){gl_FragColor=vec4(texture2D(f,u).r,texture2D(c,u).r,0.,1.);}' }));
-  renderer.setRenderTarget(rt); q.render(renderer); renderer.setRenderTarget(old); q.material.dispose(); field.dispose(); cover.dispose(); W.wField.value.dispose(); W.wField.value = rt.texture;
-}
-export const W = { wWet: { value: 0 }, wRain: { value: 0 }, wTime: { value: 0 }, wTop: { value: new THREE.Vector3() }, wLow: { value: new THREE.Vector3() }, wLit: { value: 1 }, wTown: { value: blank() }, wField: { value: blank() }, wFrame: { value: new THREE.Vector4(0, 0, 1, 1) }, wNight: { value: 0 }, uSpill: { value: blank() }, wFlood: { value: new THREE.Vector4(0, 0, -1, -1) }, wFloodA: { value: new THREE.Vector2(1, 0) }, uFloodNear: { value: 0 }, wHill: { value: blank() }, wHillF: { value: new THREE.Vector4(0, 0, 1, 1) }, wWind: { value: new THREE.Vector3(-.95, .32, .5) }, wBlow: { value: new THREE.Vector2() } }; // uFloodNear: the camera can see the floodlit cathedral, else the sum is skipped // uSpill: light on the ground from shops and lamps (light.js)
+export const W = { wWet: { value: 0 }, wRain: { value: 0 }, wTime: { value: 0 }, wTop: { value: new THREE.Vector3() }, wLow: { value: new THREE.Vector3() }, wLit: { value: 1 }, wTown: { value: blank() }, wField: { value: blank() }, wFrame: { value: new THREE.Vector4(0, 0, 1, 1) }, wMid: { value: new THREE.Vector4(0, 0, 1, 1) } /* the part of the maps that holds true: middle and half size (townmaps.js) */, wNight: { value: 0 }, uSpill: { value: blank() }, wFlood: { value: new THREE.Vector4(0, 0, -1, -1) }, wFloodA: { value: new THREE.Vector2(1, 0) }, uFloodNear: { value: 0 }, wHill: { value: blank() }, wHillF: { value: new THREE.Vector4(0, 0, 1, 1) }, wWind: { value: new THREE.Vector3(-.95, .32, .5) }, wBlow: { value: new THREE.Vector2() } }; // uFloodNear: the camera can see the floodlit cathedral, else the sum is skipped // uSpill: light on the ground from shops and lamps (light.js)
 
 export const NOISE = `
 float h11(float p){return fract(sin(p*127.1)*43758.5453);}
@@ -36,14 +27,15 @@ export const HILL = `uniform sampler2D wHill;uniform vec4 wHillF;float wG(vec2 p
 export const WIND = `uniform vec3 wWind;uniform vec2 wBlow;float gust(vec2 p){vec2 q=p-wBlow;float a=dot(q,wWind.xy),b=dot(q,vec2(-wWind.y,wWind.x));return wWind.z*(.52+.33*sin(a*.06+1.6*sin(b*.037))+.2*sin(a*.151+b*.07+2.))*mix(.85,1.3,clamp((p.x+200.)/800.,0.,1.));}
 `;
 export const WET = FLOOD + HILL + `
-uniform sampler2D wTown,wField,uSpill;uniform vec4 wFrame;uniform vec3 wTop,wLow;uniform float wWet,wRain,wTime,wLit,wNight;
+uniform sampler2D wTown,wField,uSpill;uniform vec4 wFrame,wMid;uniform vec3 wTop,wLow;uniform float wWet,wRain,wTime,wLit,wNight;
 vec2 wUv(vec2 p){return (p-wFrame.xy)/vec2(wFrame.z,-wFrame.w);}
-float wOpen(vec3 p){return 1.-.9*step(p.y-wG(p.xz)+.35,texture2D(wField,wUv(p.xz)).g*16.);} // 1 under open sky
+bool wIn(vec2 p){vec2 e=abs(p-wMid.xy)-wMid.zw;return max(e.x,e.y)<0.;} // the maps know this place
+float wOpen(vec3 p){return 1.-.9*step(p.y-wG(p.xz)+.35,wIn(p.xz)?texture2D(wField,wUv(p.xz)).g*16.:0.);} // 1 under open sky. The water lies lower than the street and counts as covered, which dims what it mirrors
 float puddle(vec2 p){return smoothstep(.60,.70,vn(p*.23+3.7)*.52+vn(p*.71)*.30+vn(p*2.9)*.18);}
 vec2 ripples(vec2 p){vec2 g=vec2(0.);for(int k=0;k<2;k++){vec2 q=p*(k==0?2.6:4.1)+float(k)*7.3,i=floor(q);float h=h21(i+float(k)*31.),t=fract(wTime*(.9+.5*h)+h*9.);vec2 d=fract(q)-.5-(vec2(h21(i+5.),h21(i+9.))-.5)*.5;float r=length(d),w=r-t*.42;g+=d/(r+.01)*sin(w*60.)*exp(-w*w*420.)*(1.-t);}return g;}
 // what a wet street shows of the houses: walk along the mirrored ray through the distance map until a wall is tall enough to meet it
 vec3 mirrorTown(vec3 p,vec3 r){p.y-=wG(p.xz);vec3 sky=mix(wLow,wTop,smoothstep(0.,.7,r.y));float f=length(r.xz),k=r.y/max(f,.001);if(p.y>4.||k>3.)return sky;vec2 d=r.xz/f;float t=.7;
-for(int i=0;i<15;i++){vec2 q=p.xz+d*t,u=wUv(q);if(u.x<0.||u.y<0.||u.x>1.||u.y>1.||t>95.)break;float s=texture2D(wField,u).r*15.94-8.;if(s<.2){vec4 b=texture2D(wTown,u);float y=p.y+t*k;if(b.a*64.>y+.2){
+for(int i=0;i<15;i++){vec2 q=p.xz+d*t,u=wUv(q);if(!wIn(q)||t>95.)break;float s=texture2D(wField,u).r*15.94-8.;if(s<.2){vec4 b=texture2D(wTown,u);float y=p.y+t*k;if(b.a*64.>y+.2){
 vec2 c=vec2((q.x*d.y-q.y*d.x)*.42+q.x*.1,y/3.3),g=abs(fract(c)-.5);float w=smoothstep(.27,.2,g.x)*smoothstep(.3,.24,g.y),h=h21(floor(c));vec3 a=pow(b.rgb,vec3(2.2))*wLit;a=mix(a,wLow*.18,w*.75);
 vec3 sp=textureLod(uSpill,wUv(q-d*2.),0.).rgb;a+=wNight*(vec3(1.,.66,.34)*w*step(.68,h)*.7+sp*(pow(b.rgb,vec3(2.2))*1.6*smoothstep(9.,1.5,y)+.75*smoothstep(3.6,2.6,y)));if(wNight>0.&&uFloodNear>0.)a+=wNight*pow(b.rgb,vec3(2.2))*floodAt(vec3(q.x,y,q.y),vec3(-d.x,0.,-d.y));return mix(a,wLow,smoothstep(30.,110.,t)*.6);}t+=1.7;}else t+=max(s*.96,.5);}return sky;}
 vec3 wetMirror(vec3 p,vec3 n,float film,float calm){vec3 v=p-cameraPosition;float l=length(v);v/=l;n=normalize(mix(vec3(0.,1.,0.),n,(1.-calm)*.22*exp(-l*.045)));if(wRain>0.&&l<26.){vec2 g=ripples(p.xz)*wRain*(1.-l/26.);n=normalize(n+vec3(g.x,0.,g.y)*(.10+.22*calm));}
@@ -64,14 +56,6 @@ return vec4(c*mix(.55,1.,smoothstep(1.,.75,l.y)),a);}
 export function hillMap(city) {
   const { x, y, c, w, h } = city.hills, S = 2, W0 = w * S, H0 = h * S, d = new Uint16Array(W0 * H0), s = c / S; for (let j = 0; j < H0; j++) for (let i = 0; i < W0; i++) d[j * W0 + i] = THREE.DataUtils.toHalfFloat(rise(x + (i + .5) * s, y + (j + .5) * s));
   const t = new THREE.DataTexture(d, W0, H0, THREE.RedFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; W.wHill.value = t; W.wHillF.value.set(x, -y, w * c, -h * c);
-}
-// a map of house heights and wall colours, one pixel per metre
-export function townMap(city, walls, field) {
-  const [x0, y0, x1, y1] = city.frame, w = Math.ceil(x1 - x0), h = Math.ceil(y1 - y0), layer = f => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.setTransform(w / (x1 - x0), 0, 0, h / (y1 - y0), -x0 * w / (x1 - x0), -y0 * h / (y1 - y0)); const fill = (rings, col) => { g.fillStyle = col; g.beginPath(); for (const r of rings) { r.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.closePath(); } g.fill('evenodd'); }; f(fill); return g.getImageData(0, 0, w, h).data; };
-  const list = city.buildings.filter(b => !b.open && b.y < 2.5).sort((a, b) => a.H - b.H), col = layer(f => list.forEach(b => f(b.r, `rgb(${(walls.get(b) || [150, 140, 130]).map(v => v | 0).join()})`))), up = layer(f => list.forEach(b => f(b.r, `rgb(${Math.min(255, b.H * 4) | 0},0,0)`)));
-  const roof = layer(f => { const c = v => `rgb(${v * 16 | 0},0,0)`; f([terrace], c(SOFFIT)); f([deck], c(DECK - BEAM)); for (const u of city.under) f([u.r], c(u.h)); });
-  for (let i = 0; i < col.length; i += 4) col[i + 3] = up[i]; const tex = d => { const t = new THREE.DataTexture(new Uint8Array(d.buffer), w, h); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
-  W.wTown.value = tex(col); two.cover = tex(roof); two.field = field; W.wFrame.value.set(x0, -y0, city.grid[0] * city.grid[2], city.grid[1] * city.grid[2]);
 }
 // wetness and grime for the ordinary materials of props and hand-made buildings
 const done = new WeakSet();

@@ -1,4 +1,5 @@
-// Turns data/osm.json into data/city.json and, packed, public/data/city.bin + grid.bin (local metres, x = east, y = north).
+// Turns data/osm.json into data/city.json and, packed, public/data (core.bin and tiles, see tiles.mjs) (local metres, x = east, y = north).
+import { split as intoTiles } from './tiles.mjs';
 import { SUNK } from './sunk.mjs';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
@@ -748,10 +749,10 @@ const out = {
   props, hedges,
 };
 fs.mkdirSync('public/data', { recursive: true });
-fs.writeFileSync('data/city.json', JSON.stringify(out)); const pack = (f, d) => { const z = zlib.gzipSync(d, { level: 9 }); fs.writeFileSync('public/data/' + f, z); return (z.length / 1e6).toFixed(2) + ' MB'; }, packed = [pack('city.bin', JSON.stringify(out)), pack('grid.bin', grid)];
+fs.writeFileSync('data/city.json', JSON.stringify(out)); const packed = intoTiles(out, grid);
 console.log('heights', tally, 'facades from photos', nf);
 console.log('buildings', B.length, 'pitched', nr, 'guessed height', B.filter(b => b.guess).length, 'walls', B.reduce((s, b) => s + b.walls.length, 0), 'street', B.reduce((s, b) => s + b.walls.filter(w => w.street).length, 0), 'shops', ns);
-console.log('props', Object.fromEntries(Object.entries(props).map(([k, v]) => [k, v.length])), 'packed: city', packed[0], 'grid', packed[1]);
+console.log('props', Object.fromEntries(Object.entries(props).map(([k, v]) => [k, v.length])), 'packed:', packed);
 
 // ---------- map preview for checking ----------
 const col = { lane: '#6d6a70', fanroad: '#6d6a70', fan: '#c3a58c', road: '#777', settRoad: '#8a7f78', cycle: '#5b8fc7', sett: '#c9b79a', green: '#8fbf77', bed: '#a5794f', gravel: '#d8c9a8', sand: '#e6d8ae', walk: '#a5a5a5', pebble: '#b7aa9a', lot: '#888', brick: '#b0604a', tar: '#999', paint: '#fff', slab: '#ddd', stone: '#e3d9c4', band: '#888', yard: '#eee8dc', water: '#5fa8d3' };

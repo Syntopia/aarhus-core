@@ -92,6 +92,10 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/taa.js` | Temporal anti-aliasing: blends each picture with the ones before it, following the camera and everything that moves |
 | `src/panel.js` | Graphics panel. **G** opens it; settings are remembered in the browser |
 | `src/crew.js`, `src/build.js` | Loading: workers that build surfaces, ground, houses, cars and people at the same time, the houses nearest the start first |
+| `src/tiles.js`, `scripts/tiles.mjs` | The town in tiles of 512 m: cutting it up, and opening it in the game |
+| `src/homes.js`, `src/distant.js` | Houses near the player, made when they come near, and the simple ones and simple ground that stand further away |
+| `src/store.js` | Keeps large shapes packed and takes those far away off the graphics card |
+| `src/townmaps.js` | The maps shaders ask about walls, heights and light, for a square that follows the player |
 | `src/light.js` | Light that knows the city: at the start the graphics card works out how much sky every spot sees and what colour the walls around throw back. Also the light that shops and lamps spill on the street at night |
 | `src/camera.js` | The hand behind the camera: unsteady hand, swing and lean in turns, dolly zoom when speeding up and braking (off by default, slider in the panel) |
 | `src/sound.js` | Web Audio mix for the engine, tyres, brakes, weather, footsteps, cafés, passing traffic, tram and bells. Starts at the first key or click. **M** turns it off |
@@ -103,6 +107,7 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/windowfolk.js` | The people behind the glass: walking, standing and sitting figures, drawn for every picture onto one sheet that all windows share |
 | `public/goods/` | The atlas: 8 x 8 pictures of 512 px (`goods.webp`) and their outlines (`goods-mask.webp`, white = solid). Swap a cell to change what shops show; widths in metres are in `SIZES` in `src/rooms.js` |
 | `scripts/extract-poses.mjs` | Reads the Mixamo clips in `data/mixamo` into `public/people/poses.bin` |
+| `scripts/settle.js` | Development only: goes to a place and waits until everything there is loaded |
 | `scripts/gpu-mem.js` | Development only: adds up the graphics memory the game asks for |
 | `scripts/pose-look.js`, `scripts/drive-look.js` | Development only: the eight people in a row with one pose after another; the car at speed, or any car of the traffic from close by |
 | `scripts/bake-goods.js` | Development only: models the goods in 3D, lights them and renders the atlas. Mannequins and guests are Rocketbox people; `bake([48, 49])` renders just those cells again and keeps the rest |
