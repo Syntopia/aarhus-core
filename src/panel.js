@@ -28,6 +28,7 @@ export function panel(s, { apply, world }) {
   add('h3', { textContent: 'Windows' }); tick('Rooms inside', 'rooms'); slide('Reflections', 'glass', 0, 3, .1);
   add('h3', { textContent: 'Finish' }); slide('Sharpen', 'sharpen', 0, 1, .05); slide('Vignette', 'vignette', 0, 1, .02); slide('Film grain', 'grain', 0, 1, .05);
   add('h3', { textContent: 'Scene' }); pick('Time', index(world.times), world.time, world.setTime); pick('Weather', index(world.skies), world.sky, world.setSky); slide('Haze', 'fog', 0, 4, .1); slide('Lens angle', 'fov', 35, 90, 1, '°');
+  add('h3', { textContent: 'Physics' }); tick('Things fall over', 'physics');
   add('h3', { textContent: 'Camera' }); slide('Handheld', 'camShake', 0, 3, .1); slide('Turn swing', 'camSwing', 0, 1.6, .1); slide('Dolly zoom', 'dolly', 0, 2, .1);
   add('h3', { textContent: 'Sound' }); slide('Volume', 'sound', 0, 1, .05);
   add('h3', { textContent: 'Detail' }); tick('Temporal AA', 'taa'); tick('Fine textures', 'fine'); tick('Compressed', 'packed'); { const p = add('p', { className: 'stats', textContent: 'Textures change when the page is reloaded.' }); syncs.push(() => { p.hidden = lean.on === !s.fine && lean.packed === s.packed; }); } slide('Resolution', 'scale', .5, 2, .25, '×'); choose('Edge samples', 'samples', [[0, 'Off'], [2, '2'], [4, '4'], [8, '8']]); tick('Shadows', 'shadows'); choose('Shadow detail', 'shadowSize', [[1024, 'Low'], [2048, 'Medium'], [3072, 'High'], [4096, 'Very high']]);

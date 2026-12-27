@@ -34,6 +34,10 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/shapes.js` | Shapes the four above share: flat faces, columns, beams, pitched roofs |
 | `src/tour.js` | The flythrough: route, camera, chapters and changing sky |
 | `src/foot.js` | Walking and flying: looking round, collisions with houses, parked and moving cars |
+| `src/movable.js`, `src/movable-shapes.js` | The list of things that can be knocked over; what each weighs and its simple shape in the physics |
+| `src/physics.js`, `src/physics-work.js` | Real physics (Rapier) round the player: the page's side, and the worker that does the sums |
+| `src/tyres.js` | How the player's car holds the road: grip, locked wheels, slides, rolling over |
+| `src/skids.js` | The black marks of the player's sliding tyres |
 | `src/touch.js` | Touch controls: stick, pedals and buttons that act as keys, looking round by dragging, and the layout for phones |
 | `src/watch.js` | Records frame times, events and errors; the frame graph (key F, then click the counter) |
 | `src/report.js` | The bug report (key B or Report): text, marks on the picture and reference pictures, saved as a zip |

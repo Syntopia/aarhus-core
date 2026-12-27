@@ -2,6 +2,7 @@
 // the engine, surfaces and weather. Small location sounds load on approach.
 import { ambience } from './ambience.js';
 import { SHOPS, ROOM } from './rooms.js';
+import { slipSpeed } from './tyres.js';
 import { samples } from './samples.js';
 import { asset } from './unpack.js';
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), CATHEDRAL = [155, 111];
@@ -53,7 +54,7 @@ export function sound(S, scene) {
   }
 
   function build() {
-    const { white, motor, joints, drops, taps, street, sirenLoop } = samples(ac);
+    const { white, motor, joints, treadSlip, drops, taps, street, sirenLoop } = samples(ac);
     const out = ac.createDynamicsCompressor();
     out.threshold.value = -10; out.knee.value = 9; out.ratio.value = 8; out.attack.value = .002; out.release.value = .18;
     // Keep headroom for several nearby impacts in the compressor's attack time.
@@ -94,15 +95,19 @@ export function sound(S, scene) {
     road.connect(gain(.22, echo));
     const bumps = gain(0, master), stones = loop(joints, filter('lowpass', 680, -3, bumps));
     stones.connect(filter('bandpass', 129, 1.25, gain(1.7, bumps)));
-    const skid = gain(0, glass), rubber = filter('bandpass', 870, 14, skid);
-    const squeal = filter('bandpass', 1360, 29, gain(.65, skid));
-    const friction = loop(white, rubber); loop(white, squeal);
-    const brake = gain(0, glass), pads = filter('bandpass', 580, 4.2, brake);
+    const skid = gain(0, glass), squeal = loop(treadSlip, skid);
+    const scrub = gain(0, glass), rubber = filter('bandpass', 750, 1.4, scrub);
+    const friction = loop(white, rubber);
+    const grit = gain(0, glass);
+    stones.connect(filter('bandpass', 1350, .7, grit));
+    skid.connect(gain(.42, echo)); scrub.connect(gain(.24, echo));
+    const brake = gain(0, glass), pads = filter('bandpass', 580, 2.8, brake);
     friction.connect(pads);
-    friction.connect(filter('bandpass', 2080, 82, gain(.85, brake)));
+    const ring = gain(0, glass);
+    friction.connect(filter('bandpass', 1650, 94, ring));
     const creak = gain(0, master);
-    friction.connect(filter('bandpass', 168, 7, creak));
-    friction.connect(filter('bandpass', 1510, 115, gain(.28, creak)));
+    friction.connect(filter('bandpass', 159, 9, creak));
+    friction.connect(filter('bandpass', 325, 12, gain(.46, creak)));
     brake.connect(gain(.24, echo));
 
     const air = gain(0, glass), wind = gain(0, glass);
@@ -139,13 +144,13 @@ export function sound(S, scene) {
     const tramN = filter('bandpass', 340, .6, tramG);
     loop(white, tramN);
     N = { white, sirenLoop, master, outside, glass, echo, eng, pipe, crank, intake, throat, reverse, whine,
-      road, tread, rumble, spray, bumps, stones, skid, rubber, squeal, brake, pads, creak, air, wind, rain, roof, wiper, blade,
+      road, tread, rumble, spray, bumps, stones, grit, skid, scrub, rubber, squeal, brake, pads, ring, creak, air, wind, rain, roof, wiper, blade,
       talkG, talkP, voices, cars, tp, tramG, hum, tramN, glass };
     N.ambience = ambience(ac, scene, N, { set, gain, filter, panner, loop, clip, strike, burst });
   }
 
   function drive(dt, me, v, { surface, wet, inside, rain }) {
-    const gas = me.gas || 0, back = me.v < -.1, idle = 835 + 19 * Math.sin(ac.currentTime * 4.7);
+    const gas = me.braking ? 0 : me.gas || 0, back = me.v < -.1, idle = 835 + 19 * Math.sin(ac.currentTime * 4.7);
     shift = Math.max(0, shift - dt);
     if (back || v < 1 || me.fresh) gear = shift = 0;
     else if (!shift) {
@@ -175,18 +180,41 @@ export function sound(S, scene) {
     set(N.spray.gain, me.covered ? 0 : wet * (.012 + .032 * rain) * speed ** 1.3);
     set(N.stones.playbackRate, clamp(v / SPACING[surface] / 32, .24, 4), .045);
     set(N.bumps.gain, stone * (.19 + .18 * speed) * clamp(v / 3), .05);
-    // Pad friction follows actual braking. S also selects reverse once stopped.
-    const pressure = me.v > .5 && (me.braking || me.handbrake) ? clamp(-me.acc / 11) : 0;
-    set(N.brake.gain, pressure * clamp(v / 3) * (.072 + .022 * speed), .035);
-    if (pressure) set(N.pads.frequency, 285 + 21 * v, .04);
-    set(N.creak.gain, .24 * pressure * clamp((5 - v) / 3) * clamp(v / 1.4), .024);
-    const scrub = me.handbrake && pressure ? .75 : .09 * pressure;
-    const slip = Math.max((Math.abs(me.side) - 1.1) / 4, scrub * clamp((v - 3) / 11));
-    const slide = grass || surface === 5 ? 0 : clamp(slip) * (1 - wet * .62);
-    set(N.skid.gain, .68 * slide, .035);
+    tyres(me, v, surface, me.covered ? 0 : wet);
+  }
+
+  let lever = false;
+  function tyres(me, v, surface, wet) {
+    const rolling = !me.afoot && !me.over;
+    const hand = rolling && me.handbrake;
+    if (hand && !lever && !me.fresh) {
+      burst(N.master, 580, .44, .092);
+      burst(N.master, 2300, .13, .064, .028);
+      burst(N.master, 1200, .15, .075, .059);
+    }
+    lever = hand;
+
+    // The pedal also works when slowing down in reverse. Once the wheels
+    // lock, the noise moves from the brake discs to the contact patches.
+    const pressure = rolling && me.braking ? Math.sqrt(me.pedal) : 0;
+    const pad = pressure * clamp((v - .45) / 2.2) * (me.locked ? .24 : 1);
+    set(N.brake.gain, .17 * pad, .045);
+    if (pad) set(N.pads.frequency, 330 + 23 * v, .04);
+    set(N.ring.gain, .17 * pad * clamp((8 - v) / 4), .045);
+    set(N.creak.gain, .48 * pressure * clamp((4 - v) / 2.5) * clamp((v - .45) / 1.2), .045);
+
+    const speed = rolling ? Math.hypot(v, me.side) : 0;
+    const slip = speed > 1 ? slipSpeed(me) : 0;
+    const slide = Math.max(clamp((slip - .7) / 4.5), me.locked ? .86 : 0) * clamp((speed - 1.5) / 6);
+    const loose = surface >= 4, stone = STONE[surface];
+    const bite = loose ? 0 : slide * (1 - .59 * wet) * (1 - .55 * stone);
+    set(N.grit.gain, slide * (surface === 5 ? .67 : .12 * stone), .03);
+    set(N.scrub.gain, slide * (loose ? .124 : .095 - .018 * wet), .032);
+    set(N.skid.gain, .103 * bite ** 1.25, .055);
     if (slide) {
-      set(N.rubber.frequency, 720 + 275 * slide + 8 * v + 49 * Math.sin(ac.currentTime * 31), .024);
-      set(N.squeal.frequency, 1190 + 420 * slide + 65 * Math.sin(ac.currentTime * 23), .025);
+      set(N.rubber.frequency, (loose ? 260 : 510 + 350 * wet) + 22 * speed, .04);
+      const pitch = .76 + .2 * slide + .14 * clamp(speed / 21) + .09 * clamp(slip / 7);
+      if (bite) set(N.squeal.playbackRate, pitch - .065 * wet, .065);
     }
   }
 

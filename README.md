@@ -32,4 +32,4 @@ The code is [MIT](LICENSE). Data and people have their own licences:
 - Roof colours, trees and courtyards: read from the GeoDanmark orthophoto, Klimadatastyrelsen. The photo is not included.
 - About 40 facade colours: read from [Panoramax](https://panoramax.fr) street photos, CC BY-SA 4.0. No photo is included.
 - People: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT ([licence](public/people/LICENSE.md)). Their poses when they stand, talk and phone: read from [Mixamo](https://www.mixamo.com) clips, © Adobe; the clips are not included.
-- Drawn with [three.js](https://threejs.org), MIT.
+- Drawn with [three.js](https://threejs.org), MIT. Physics by [Rapier](https://rapier.rs), Apache 2.0.

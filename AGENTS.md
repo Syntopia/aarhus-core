@@ -287,6 +287,27 @@ Corrected from the photos on Aarhus Ø so far: car parks and the ferry terminal 
 - The facades use all 16 textures a shader may have. For a new one, join two others first, as `joinMaps` in `src/weather.js` does: `wField` holds the distance to walls (red) and the height of roofs one can stand under (green).
 - Where patches, vans, birds and chimney pots are is made up by rule. Do not present it as real.
 
+## Things that give way: physics
+
+- Rapier (`@dimforge/rapier3d`, Apache-2.0) runs in a worker, `src/physics-work.js`; `src/physics.js` is the page's side. It is fetched when all houses and people stand (about 1.2 MB gzipped), and only things within about 40 m of the player exist in it. "Things fall over" in the panel (`S.physics`) turns it off. The Tour, flying and the rooms run without it.
+- `MOVABLE` in `src/movable.js` lists everything loose: furniture, benches, bins, small signs, bus stop poles, bollards, low street-name signs, parked bikes and parked cars. They are drawn with the rest of the town until hit; then `physics.js` takes them out and draws them itself. A new kind needs a shape in `src/movable-shapes.js` and `movable(…)` or an item with `own: { pose, back }`. Lamp posts, traffic lights, trees and tubs in the ground stay firm.
+- What nobody has touched is a fixed body and becomes loose only when the player or something moving is about to touch it (`rouse`). Do not make it loose from the start: things overlap in the map and push each other away. `firm` means only a car moves it.
+- Traffic, cyclists and people on foot are handed over by `strike` in `src/life.js` a moment before the blow (`collide`), and taken back by `resume`. Who falls keeps the pose they had (stiff, no joints yet), lies 2.5 s, gets up and walks on. A locked bike's owner beside it counts as a person too. No blood.
+- A shoved car stands with its warning lights on, then drives on if it is upright and still near its lane; otherwise it stays until nobody sees it.
+- At most 180 loose pieces, 90 on phones; the furthest and unseen are tidied up first. Everything goes back once one is away and it is out of sight.
+- On 27 December 2026, window 1400 × 800: in steady driving the page's side takes about 0.005 ms a picture; in a pile-up of 27 to 31 loose pieces 0.5 to 1.1 ms more per picture than without, and up to 2.3 ms in the worker (4.6 on a busy computer). Turning it off and on again costs far more for a moment, so do not measure that way.
+- Cars meet railings (`STOP`) and whoever pushes them (`SHOVE`) as shapes too tall to climb, and are never flung upward. What leans on a car that may drive off must not fall asleep (`leans`), or it hangs in the air afterwards. In `world.block` a level of 0 means below the bridge, undefined means not given: `lift` takes 0 for the bridge.
+- `RACK`: a bike rack is solid only while the physics is off.
+- Judged, not measured: all weights, how easily things tip, which poles are firm.
+
+### The player's car
+
+- `src/tyres.js`, plain functions without three.js, so it can be tested in node. Two axles with limited grip; braking, pulling and cornering share it. No anti-lock brakes: the pedal goes down in about half a second, and a long hard press locks the wheels. Weight moves forward when braking, so braking hard in a bend brings the tail round. `HOLD` is grip by paving, dry and wet.
+- The steering is limited to what the tyres hold, and helps to catch a slide. In a corner they hold about twice what real ones do (`corner`), because the user found a real car's turning too slow (27 December 2026). It fades as the brakes go on.
+- On level ground the car never rolls over, as in reality. It takes a kerb hit sideways (tips from about 7.5 m/s, below that it hops) or a very hard blow from the side. Then it is a body rolling from corner to corner (`tumble`), slides to rest, and is put on its wheels after about 2 s.
+- In node, full brakes from 50 km/h: 13 m on dry asphalt, 19 m on wet. The numbers are those of an ordinary estate car, not of one model.
+- Skid marks: one draw, 700 strips, oldest first out.
+
 ## Buses
 
 - `city.lines` (build-data, "bus lines"): number `l`, destination `to`, `c` 1 for lines out of town, `r` the streets in order, as index + 1 into `city.roads`, negative against the road's direction. So the order of `roads` and the lines must come from the same `npm run data`. 23 lines, 59 stretches, 3.5 KB.

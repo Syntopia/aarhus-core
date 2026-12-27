@@ -13,7 +13,7 @@ export const DEFAULTS = {
   curve: 0, exposure: 1.05, contrast: 1, saturation: 1.04, warmth: 0, vignette: .16, sharpen: .25, grain: 0,
   ao: true, aoStrength: 1.15, aoRadius: 1.8, aoFar: 160, aoSlices: 3, aoSteps: 4, aoFull: false,
   bloom: true, bloomStrength: .06, bloomFrom: 1,
-  taa: true, fine: true, packed: true, scale: 1.5, samples: 4, shadows: true, shadowSize: 3072, fov: 58, fog: 1, rooms: true, glass: 1, city: 1, relief: 1, spill: 1, sound: .7, camShake: 1, camSwing: 1, dolly: 0, view: 0, split: false,
+  taa: true, fine: true, packed: true, physics: true, scale: 1.5, samples: 4, shadows: true, shadowSize: 3072, fov: 58, fog: 1, rooms: true, glass: 1, city: 1, relief: 1, spill: 1, sound: .7, camShake: 1, camSwing: 1, dolly: 0, view: 0, split: false,
 };
 export const PRESETS = {
   Low: { fine: false, taa: true, scale: 1, samples: 2, ao: true, aoSlices: 2, aoSteps: 3, aoFull: false, bloom: false, shadowSize: 2048 },

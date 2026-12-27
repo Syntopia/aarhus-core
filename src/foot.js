@@ -11,9 +11,9 @@ export function solids(city) {
   return (x, y, z) => { let top = 0; for (const b of cells.get(Math.floor(x / 40) + ',' + Math.floor(y / 40)) || []) { if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1 || z > b.hi || z < b.lo - .5 || b.hi <= top) continue; let c = false; for (const r of b.r) for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; if (c) top = b.hi; } return top; };
 }
 
-export function foot({ world, hits, solid, frame, car, cars, step, canvas, active, S }) {
+export function foot({ world, hits, solid, frame, car, cars, wrecks, step, canvas, active, S }) {
   const p = { x: 0, y: 0, z: 0, h: 0, tilt: 0, v: 0, up: undefined, wide: .5, air: false, gas: 0, side: 0, afoot: true, vx: 0, vy: 0, vz: 0, car }; let stride = 0, strideScale = 1, held = false, dip = 0;
-  const things = (x, y, r, each) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const b of hits.get((Math.floor(x / 6) + i) + ',' + (Math.floor(y / 6) + j)) || []) if ((b[3] === undefined || !!b[3] === !!p.up) && Math.hypot(b[0] - x, b[1] - y) < b[2] + r) each(b[0], b[1], b[2] + r); };
+  const things = (x, y, r, each) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const b of hits.get((Math.floor(x / 6) + i) + ',' + (Math.floor(y / 6) + j)) || []) if ((b[3] === undefined || !!b[3] === !!p.up) && !(b[4]?.held && (!(b[4].heavy || b[4].firm) || b[4].loose)) && Math.hypot(b[0] - x, b[1] - y) < b[2] + r) each(b[0], b[1], b[2] + r); };
   const room = (x, y) => { if (world.dist(x, y, p.up) < .45) return false; let ok = true; things(x, y, .3, () => { ok = false; }); return ok; };
 
   // ---------- looking round ----------
@@ -34,7 +34,7 @@ export function foot({ world, hits, solid, frame, car, cars, step, canvas, activ
       const out = (bx, by, r) => { const dx = p.x - bx, dy = p.y - by, d = Math.hypot(dx, dy) || .001; if (d < r) { p.x += dx / d * (r - d); p.y += dy / d * (r - d); } };
       for (let i = 0; i < 2; i++) { const d = here.dist(p.x, p.y, p.up); if (d < .35) { const g = here.grad(p.x, p.y, p.up), m = Math.min(.5, .35 - d); p.x += g[0] * m; p.y += g[1] * m; } }
       if (!p.indoors) { things(p.x, p.y, .28, out); for (const u of [-1.25, 0, 1.25]) out(car.x + Math.cos(car.h) * u, car.y + Math.sin(car.h) * u, 1.15);
-      for (const a of cars) if (a.p && Math.hypot(a.x - p.x, a.y - p.y) < 8 && !!a.up === !!p.up) for (const u of a.type === 'bus' ? [-4.6, -2.3, 0, 2.3, 4.6] : [-1.2, 0, 1.2]) out(a.x + Math.cos(a.h) * u, a.y + Math.sin(a.h) * u, a.type === 'bus' ? 1.6 : 1.2); }
+      for (const a of cars.concat(wrecks())) if (a.p && Math.hypot(a.x - p.x, a.y - p.y) < 8 && !!a.up === !!p.up) for (const u of a.type === 'bus' ? [-4.6, -2.3, 0, 2.3, 4.6] : [-1.2, 0, 1.2]) out(a.x + Math.cos(a.h) * u, a.y + Math.sin(a.h) * u, a.type === 'bus' ? 1.6 : 1.2); }
       // Count only ground actually covered, after walls and traffic push us
       // back. Lengthening strides keep the camera and footfalls together.
       const speed = Math.hypot(p.vx, p.vy);

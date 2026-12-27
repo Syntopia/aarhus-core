@@ -48,6 +48,21 @@ export function samples(ac) {
     }
   });
 
+  // The two tyres chatter at slightly different pitches. Small, irregular
+  // changes in grip disturb both the pitch and the overtones.
+  const treadSlip = make(12000, 1.6, 1, (d, rate) => {
+    const overlap = 600;
+    for (const hz of [902, 1018]) {
+      let p = 0, grip = 0;
+      for (let i = 0; i < d.length + overlap; i++) {
+        grip += .012 * (noise() - grip);
+        p += tau * (hz + 720 * grip + 148 * noise()) / rate;
+        const wave = Math.sin(p) + (.32 + grip) * Math.sin(2 * p) + .13 * Math.sin(3 * p);
+        d[i % d.length] += .42 * wave * Math.min(1, i / overlap, (d.length + overlap - i) / overlap);
+      }
+    }
+  });
+
   // The very short high transients that stand out above distant rain.
   // Some drops break up and hit a second time just after the first.
   const drops = make(24000, 3.7, 1, (d, rate) => {
@@ -117,5 +132,5 @@ export function samples(ac) {
       }
     });
   }
-  return { white, motor, joints, drops, taps, street, sirenLoop };
+  return { white, motor, joints, treadSlip, drops, taps, street, sirenLoop };
 }
