@@ -6,6 +6,7 @@ import { raw, rise, isHigh } from './levels.js';
 import { custom, railing, riverside } from './river.js';
 import { repairs, drawRepairs, dents } from './repairs.js';
 import { waterMaterial } from './water.js';
+import { W } from './weather.js';
 const hex = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; };
 export const KERB = .12, WATER = -2.05;
 const FLOOR = { brick: [KERB, L.clinker, '#a56757'], lot: [0, L.asphalt, '#7c7d7e'], tar: [KERB, L.asphalt, '#85868a'], paint: [KERB + .012, L.asphalt, '#dcdbd6'], fanroad: [0, L.fan, '#a89c8f'], fan: [KERB, L.fan, '#ad9688'], road: [0, L.asphalt, '#77787a'], settRoad: [0, L.sett, '#a29b94'], cycle: [KERB * .6, L.asphalt, '#7d7f82'], sett: [KERB, L.sett, '#bbad9c'], court: [KERB, L.clinker, '#c2a083'], green: [KERB, L.grass, '#6d8550'], slab: [KERB, L.slab, '#a8a297'], stone: [KERB, L.clinker, '#b0a590'], band: [KERB, L.sett, '#6f7072'], yard: [KERB, L.clinker, '#988e82'], bed: [KERB, L.grass, '#8a6a4a'], gravel: [KERB, L.asphalt, '#b5a488'], ballast: [KERB, L.grass, '#7d7062'], sand: [KERB, L.grass, '#b9a988'], walk: [KERB, L.asphalt, '#8a8a87'], pebble: [KERB, L.cobble, '#b9aa95'] };
@@ -61,9 +62,9 @@ export function ground(d, city, mat) {
   const group = new THREE.Group(); group.add(...tilesOf(d.land, mat)); if (d.bank) group.add(meshOf(d.bank, mat));
   const w = meshOf(d.water, waterMaterial()); w.renderOrder = 1; /* after the streets that hide most of it */ w.castShadow = false; group.add(w);
   // land beyond the mapped area, so the edge never shows the void
-  const far = new THREE.Mesh(openLand(), new THREE.MeshStandardMaterial({ color: 0x77806a, roughness: 1 })); far.rotation.x = -Math.PI / 2; far.position.y = -2.6; group.add(far);
-  const bare = (a, m) => { const g = new THREE.BufferGeometry(); for (const k in a) k === 'index' ? g.setIndex(new THREE.BufferAttribute(a[k], 1)) : g.setAttribute(k, new THREE.BufferAttribute(a[k], 3)); return new THREE.Mesh(g, new THREE.MeshStandardMaterial(m)); };
-  group.add(bare(d.beyond, { vertexColors: true, roughness: .95 })); if (d.country) { const m = bare(d.country, { color: 0x6f7560, roughness: 1 }); m.receiveShadow = true; group.add(m); } return { group, seats: d.seats, ...dents(city, d.list) };
+  const far = new THREE.Mesh(openLand(), gardens(new THREE.MeshStandardMaterial({ color: 0x77806a, roughness: 1 }))); far.rotation.x = -Math.PI / 2; far.position.y = -2.6; group.add(far);
+  const bare = (a, m) => { const g = new THREE.BufferGeometry(); for (const k in a) k === 'index' ? g.setIndex(new THREE.BufferAttribute(a[k], 1)) : g.setAttribute(k, new THREE.BufferAttribute(a[k], k === 'aWall' ? 2 : 3)); return new THREE.Mesh(g, new THREE.MeshStandardMaterial(m)); };
+  const town = bare(d.beyond, { vertexColors: true, roughness: .95 }); town.material.onBeforeCompile = windows; group.add(town); if (d.country) { const m = bare(d.country, { color: 0x6f7560, roughness: 1 }); gardens(m.material); m.receiveShadow = true; group.add(m); } return { group, seats: d.seats, ...dents(city, d.list) };
 }
 // the hills go on outside the map: a coarse sheet of land, a little lower than the streets where the two meet
 function country(city) {
@@ -72,11 +73,25 @@ function country(city) {
   for (let j = 0; j + 1 < h; j++) for (let i = 0; i + 1 < w; i++) { const q = j * w + i, k = [q, q + 1, q + w + 1, q + w], n = k.filter(v => inn[v]).length; if (n === 4 || k.every(v => up[v] < .05)) continue; if (n) for (const v of k) P[v * 3 + 1] = up[v] - .9; I.push(k[0], k[1], k[2], k[0], k[2], k[3]); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return { position: g.attributes.position.array, normal: g.attributes.normal.array, index: g.index.array };
 }
-// the town outside the map: plain blocks with a hint of windows
+// the land there as it looks from the air: lawns, gardens and crowns of trees as dark tufts, no roads. Fades to one colour in the distance
+function gardens(m) {
+  m.onBeforeCompile = s => { s.vertexShader = 'varying vec2 vLand;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvLand=(modelMatrix*vec4(transformed,1.)).xz;');
+    s.fragmentShader = `varying vec2 vLand;float gh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x),f.y);}
+float tuft(vec2 p,float r){vec2 i=floor(p),f=fract(p);float d=9.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 o=vec2(x,y),q=i+o;d=min(d,length(o+vec2(gh(q),gh(q+7.3))-f)+.5*step(r,gh(q+3.1)));}return d;}\n` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+{vec2 p=mod(vLand+4096.,8192.);float w=max(fwidth(p.x),fwidth(p.y)),k=smoothstep(7.,1.5,w),b=gn(p/46.),g=gn(p/11.);vec3 c=mix(vec3(.085,.125,.04),vec3(.17,.19,.085),smoothstep(.3,.7,g*.45+b*.55));float r=.3+.6*b,d=tuft(p/8.5,r),n=gn(p*1.3);c=mix(c,vec3(.035,.066,.018)*(.7+.7*n),smoothstep(.46,.36,d+.12*n)*.65);diffuseColor.rgb=mix(vec3(.095,.128,.055),c,k);}`); }; m.customProgramCacheKey = () => 'gardens'; return m;
+}
+// the windows of the houses outside the map: a pane with a pale frame for each 2.7 m and storey, some lit at night
+function windows(s) {
+  s.uniforms.wNight = W.wNight; s.vertexShader = 'attribute vec2 aWall;varying vec2 vWall;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWall=aWall;');
+  s.fragmentShader = 'uniform float wNight;varying vec2 vWall;float vLit;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+vLit=0.;if(vWall.y>=0.){vec2 c=vec2(vWall.x/2.7,vWall.y),g=abs(fract(c)-vec2(.5,.56)),w=max(fwidth(c),vec2(1e-4));float dim=smoothstep(.9,.3,max(w.x,w.y)),h=fract(sin(dot(floor(c),vec2(12.9898,78.233)))*43758.5453);vec2 e=smoothstep(w,-w,g-vec2(.24,.27)),i=smoothstep(w,-w,g-vec2(.205,.24))*smoothstep(-w,w,abs(g-vec2(0.,.1))-vec2(.013,.012));
+float f=e.x*e.y,p=i.x*i.y;diffuseColor.rgb*=.93+.07*step(.06,fract(c.y));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.61,.57),f*dim);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.055,.065)+.05*h,mix(.24,p,dim));vLit=p*step(.66,h)*dim;}`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=wNight*vLit*vec3(1.,.66,.34)*.55;');
+}
+// the town outside the map: plain blocks, their windows drawn by the shader above. aWall: metres along the wall and storeys above its foot, below 0 on roofs
 function beyond(city) {
-  const P = [], N = [], C = [], tint = ['#a5604a', '#c9b48c', '#b98a63', '#d8d3c6', '#8f5a48', '#bfb9ab', '#a98f78'].map(c => new THREE.Color(c)), dark = new THREE.Color('#55585b'), put = (a, b, c, n, k) => { for (const p of [a, b, c]) { P.push(...p); N.push(...n); C.push(k.r, k.g, k.b); } };
-  for (const [h, t, r] of city.back) { if (r.length < 3) continue; const G = rise(...r[0]), from = P.length; const wall = tint[t], n = Math.max(1, Math.round(h / 3.2)), pane = wall.clone().lerp(dark, .62);
-    r.forEach((a, i) => { const b = r[(i + 1) % r.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .5) return; const nn = [(b[1] - a[1]) / l, 0, (b[0] - a[0]) / l], at = (y, o = 0) => p => [p[0] + nn[0] * o, y, -p[1] + nn[2] * o], quad = (y0, y1, k, o) => { const f = at(y0, o), g = at(y1, o); put(f(a), f(b), g(b), nn, k); put(f(a), g(b), g(a), nn, k); }; quad(-3, h, wall); if (l > 5) for (let f = 0; f < n; f++) quad(h / n * (f + .32), h / n * (f + .74), pane, .05); });
+  const P = [], N = [], C = [], S = [], tint = ['#a5604a', '#c9b48c', '#b98a63', '#d8d3c6', '#8f5a48', '#bfb9ab', '#a98f78'].map(c => new THREE.Color(c)), dark = new THREE.Color('#55585b'), put = (a, b, c, n, k, w) => { for (const u of w || [0, 0, 0]) S.push(...(u || [0, -1])); for (const p of [a, b, c]) { P.push(...p); N.push(...n); C.push(k.r, k.g, k.b); } };
+  for (const [h, t, r] of city.back) { if (r.length < 3) continue; const G = rise(...r[0]), from = P.length; const wall = tint[t], n = Math.max(1, Math.round(h / 3.2));
+    r.forEach((a, i) => { const b = r[(i + 1) % r.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .5) return; const nn = [(b[1] - a[1]) / l, 0, (b[0] - a[0]) / l], at = (y, o = 0) => p => [p[0] + nn[0] * o, y, -p[1] + nn[2] * o], quad = (y0, y1) => { const f = at(y0), g = at(y1), m = Math.max(1, Math.round(l / 2.7)) * 2.7, e = y0 < 0 || l < 2 ? -1 : 0, t = e < 0 ? -1 : n - .001; put(f(a), f(b), g(b), nn, wall, [[0, e], [m, e], [m, t]]); put(f(a), g(b), g(a), nn, wall, [[0, e], [m, t], [0, t]]); }; quad(-3, 0); quad(0, h); });
     for (const t of THREE.ShapeUtils.triangulateShape(r.map(q => new THREE.Vector2(...q)), [])) put(...t.map(i => [r[i][0], h, -r[i][1]]), [0, 1, 0], dark); if (G) for (let i = from + 1; i < P.length; i += 3) P[i] += G; }
-  return { position: new Float32Array(P), normal: new Float32Array(N), color: new Float32Array(C) };
+  return { position: new Float32Array(P), normal: new Float32Array(N), color: new Float32Array(C), aWall: new Float32Array(S) };
 }

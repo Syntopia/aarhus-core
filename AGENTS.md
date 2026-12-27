@@ -46,6 +46,13 @@ Surfaces are cut from each other in order: each `take()` in build-data gets what
 4. Fetch aerial tiles for the new part (below) and compare.
 5. Measure the frame time in the **old** part too. Draw things in tiles and give props a view distance (`src/props.js`).
 
+### The edge of the map
+
+- `src/edge.js` works out, in the browser, what hides the land outside: a strip of grass 15 m wide, two rows of scrub, two of trees, and red and white barriers where a street is cut off (87). It follows `city.area`, so it moves with the map. It leaves out the sea, the river, railway lines and houses. Drawn by `src/props.js`; working it out takes about 80 ms in node.
+- The houses beyond (`city.back`) have windows drawn by a shader (`windows` in `src/ground.js`), and the land has lawns and tufts (`gardens`), for the view from the air.
+- Things outside the map are taken out in build-data (bike stands, crossings, stop lines).
+- On 27 December 2026: 0 to 3 ms more per picture right at the edge, nothing in the old town.
+
 ### The hills (Øgaderne and the university)
 
 - `scripts/extract-model.mjs` takes the feet of the walls out of the 2006 model (`data/model2006/feet.f32`); `scripts/terrain.mjs` makes a smooth 20 m grid of them, `city.hills`. The model's zero lies 3.6 m below ours. The old town and Aarhus Ø stay at 0, and the hill fades in 44 to 144 m from the old area.
@@ -292,7 +299,11 @@ Corrected from the photos on Aarhus Ø so far: car parks and the ferry terminal 
 - Rapier (`@dimforge/rapier3d`, Apache-2.0) runs in a worker, `src/physics-work.js`; `src/physics.js` is the page's side. It is fetched when all houses and people stand (about 1.2 MB gzipped), and only things within about 40 m of the player exist in it. "Things fall over" in the panel (`S.physics`) turns it off. The Tour, flying and the rooms run without it.
 - `MOVABLE` in `src/movable.js` lists everything loose: furniture, benches, bins, small signs, bus stop poles, bollards, low street-name signs, parked bikes and parked cars. They are drawn with the rest of the town until hit; then `physics.js` takes them out and draws them itself. A new kind needs a shape in `src/movable-shapes.js` and `movable(…)` or an item with `own: { pose, back }`. Lamp posts, traffic lights, trees and tubs in the ground stay firm.
 - What nobody has touched is a fixed body and becomes loose only when the player or something moving is about to touch it (`rouse`). Do not make it loose from the start: things overlap in the map and push each other away. `firm` means only a car moves it.
-- Traffic, cyclists and people on foot are handed over by `strike` in `src/life.js` a moment before the blow (`collide`), and taken back by `resume`. Who falls keeps the pose they had (stiff, no joints yet), lies 2.5 s, gets up and walks on. A locked bike's owner beside it counts as a person too. No blood.
+- Traffic, cyclists and people on foot are handed over by `strike` in `src/life.js` a moment before the blow (`collide`), and taken back by `resume`. Who falls goes limp (below), lies 2.4 s, gets up and walks on. A locked bike's owner beside it counts as a person too. No blood.
+- Limp bodies: `src/limp-plan.js` is the body, eleven parts and their joints; `limp()` in the worker hangs them together (knees and elbows bend one way only), `src/limp.js` draws them and lets them get up by way of a crouch. The figures have no bones on the page: the shader bends the baked pose somebody was hit in, so nothing jumps. `bake` in `src/people.js` stores the joints of every pose and, for each point, its two parts (`limb`). At most 24 at once.
+- Once somebody gets up their body leaves the physics (`o.off`), and they can be hit again when they stand. Take waiting messages back with `leave()`: a body added after it was dropped stays in the worker for good and stops it later.
+- People jump aside (`dodge` in `src/life.js`): they see a car on its way to them within 11 m, need 0.1 to 0.45 s, and about one in eight never looks up. By rule.
+- On 27 December 2026, eight people thrown at once: the worker 1 ms, at most 1.6; no measurable difference per picture.
 - A shoved car stands with its warning lights on, then drives on if it is upright and still near its lane; otherwise it stays until nobody sees it.
 - At most 180 loose pieces, 90 on phones; the furthest and unseen are tidied up first. Everything goes back once one is away and it is out of sight.
 - On 27 December 2026, window 1400 × 800: in steady driving the page's side takes about 0.005 ms a picture; in a pile-up of 27 to 31 loose pieces 0.5 to 1.1 ms more per picture than without, and up to 2.3 ms in the worker (4.6 on a busy computer). Turning it off and on again costs far more for a moment, so do not measure that way.
@@ -302,10 +313,10 @@ Corrected from the photos on Aarhus Ø so far: car parks and the ferry terminal 
 
 ### The player's car
 
-- `src/tyres.js`, plain functions without three.js, so it can be tested in node. Two axles with limited grip; braking, pulling and cornering share it. No anti-lock brakes: the pedal goes down in about half a second, and a long hard press locks the wheels. Weight moves forward when braking, so braking hard in a bend brings the tail round. `HOLD` is grip by paving, dry and wet.
+- `src/tyres.js`, plain functions without three.js, so it can be tested in node. Two axles with limited grip; braking, pulling and cornering share it. No anti-lock brakes, but for the first 1.4 to 1.9 s of full pressure the wheels are held just short of locking (`footing`), so that one can brake and steer; whoever stays on the pedal locks them. The user found that braking and steering together did not work without it. Weight moves forward when braking, so braking hard in a bend brings the tail round. `HOLD` is grip by paving, dry and wet.
 - The steering is limited to what the tyres hold, and helps to catch a slide. In a corner they hold about twice what real ones do (`corner`), because the user found a real car's turning too slow (27 December 2026). It fades as the brakes go on.
 - On level ground the car never rolls over, as in reality. It takes a kerb hit sideways (tips from about 7.5 m/s, below that it hops) or a very hard blow from the side. Then it is a body rolling from corner to corner (`tumble`), slides to rest, and is put on its wheels after about 2 s.
-- In node, full brakes from 50 km/h: 13 m on dry asphalt, 19 m on wet. The numbers are those of an ordinary estate car, not of one model.
+- In node, full brakes from 50 km/h: 14 m on dry asphalt, 19 m on wet; braking and steering at once turns the car 52° and 39° in the first second. The numbers are those of an ordinary estate car, not of one model.
 - Skid marks: one draw, 700 strips, oldest first out.
 
 ## Buses
