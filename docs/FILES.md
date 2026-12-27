@@ -133,3 +133,4 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/wet.js` | Spray behind cars, and lamps smeared across wet asphalt |
 | `src/birds.js` | Pigeons and gulls that fly up when somebody comes close |
 | `src/main.js` | light, driving, camera, HUD |
+| `test/game.test.mjs` | `npm test`: checks that need no browser, run before each publication |

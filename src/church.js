@@ -17,7 +17,7 @@ export const cathedral = {
     const team = new Worker(new URL('./domkirke.js', import.meta.url), { type: 'module' }), data = new Promise((ok, no) => { team.onmessage = e => e.data.error ? no(new Error(e.data.error)) : ok(e.data); team.onerror = e => no(new Error('cathedral: ' + e.message)); }).finally(() => team.terminate()); team.postMessage(0);
     const [d, { room }, plan, sound] = await Promise.all([data, import('./domkirke-room.js'), import('./domkirke-plan.js'), import('./church-sound.js')]);
     return () => { const inn = room(d); inn.free = (x, y) => plan.free(...toChurch(x, y)); inn.floor = (x, y) => plan.floorAt(...toChurch(x, y)); inn.doors = [inn.door]; inn.group.position.set(DOOR[0], 0, -DOOR[1]); inn.group.rotation.y = TURN; inn.axis.value.set(c, 0, -s); lit = ''; inn.ready = () => renderer.initTexture(inn.u.uArt.value);
-      inn.dispose = () => { inn.scene.traverse(o => { o.geometry?.dispose(); o.dispose?.(); }); for (const k of ['uDay', 'uLamp', 'uArt']) inn.u[k].value.dispose(); inn.sun.shadow.map?.dispose(); inn.mat.dispose(); };
+      inn.dispose = () => { const mats = new Set([inn.mat]); inn.scene.traverse(o => { o.geometry?.dispose(); o.dispose?.(); for (const m of [o.material || []].flat()) mats.add(m); }); for (const m of mats) m.dispose(); for (const k of ['uDay', 'uLamp', 'uArt']) inn.u[k].value.dispose(); inn.sun.shadow.map?.dispose(); };
       return { inn, sound: { ...sound, tick: (audio, dt, inn, p, z, volume) => { const [a, b] = toChurch(p.x, p.y); sound.tick(audio, dt, { u: a, w: b, h: p.h - TURN, volume }); } } }; };
   },
   // the light follows the hour and the weather of the town

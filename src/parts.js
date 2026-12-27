@@ -1,12 +1,12 @@
 // The Aarhus parts library: windows, doors, gates and shopfronts drawn as flat artwork.
 // Each part is drawn twice: once in colour, once as a mask (red = takes the paint colour, green = glass).
-import { halved } from './lean.js';
+import { lean, painted, sheet } from './lean.js';
 import * as THREE from 'three';
 import { hash } from './textures.js';
 export const SIZE = 4096;
 const PX = 170; // pixels per metre
-export function partsLibrary(renderer) {
-  const mk = () => { const c = document.createElement('canvas'); c.width = c.height = SIZE; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, SIZE, SIZE); return g; };
+export function partsLibrary(renderer, bare) { // bare: only the two canvases, for the graphics card that was lost
+  const mk = () => painted(SIZE, SIZE, g => { g.fillStyle = '#000'; g.fillRect(0, 0, SIZE, SIZE); }, lean.on ? lean.k : 1).getContext('2d');
   const C = mk(), K = mk(), parts = {}; let X = 0, Y = 0, row = 0;
   const G = {
     box(x, y, w, h, col, m = 0) { C.fillStyle = col; C.fillRect(x, y, w, h); K.fillStyle = m === 1 ? '#f00' : m === 2 ? '#0f0' : '#000'; K.fillRect(x, y, w, h); },
@@ -55,7 +55,9 @@ export function partsLibrary(renderer) {
     if (door) { const a = w - d; g.paint(a, 0, d, h, .9); g.glass(a + .13, .13, d - .26, h - .5); G.box(a + .16, 1.35, .035, .5, '#c9c5bb'); }
     g.bar(0, 0, w, f); g.bar(0, 0, f, h); g.bar(w - f, 0, f, h); if (door) g.bar(w - d - .03, 0, .06, h);
   });
-  const tex = (g, srgb) => { const t = new THREE.CanvasTexture(halved(g.canvas)); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return t; };
+  if (bare) return [C.canvas, K.canvas];
+  let pair = null; const again = i => { if (!pair) { pair = partsLibrary(renderer, true); queueMicrotask(() => { pair = null; }); } return pair[i]; }; // drawn together, so once for both
+  const tex = (g, srgb) => { const t = sheet(new THREE.CanvasTexture(g.canvas), () => again(srgb ? 0 : 1)); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return t; };
   return { parts, colour: tex(C, true), mask: tex(K, false) };
 }
 // Shop names go on one sheet of lettering.
@@ -67,7 +69,8 @@ export function lettering(names, renderer, plates = []) {
   for (const n of [...new Set(plates)].sort()) { const street = n[0] === '@', h = street ? 42 : 30; if (street && todo.at(-1)?.h === 30) { x = 0; y += 34; } const s = n.slice(1), font = street ? '600 26px "DIN Alternate","Helvetica Neue",Arial' : '700 21px "Helvetica Neue",Arial'; g.font = font; place(n, s, font, Math.ceil(g.measureText(s).width) + (street ? 28 : 15), h, 4, 1); }
   if (todo.length) { x = 0; y += 46; } const faces = ['700 38px "Avenir Next",Arial', '600 38px Georgia', '500 36px "Helvetica Neue",Arial', '700 36px Futura,"Avenir Next",Arial', 'italic 600 38px Georgia', '700 38px "Gill Sans",Arial'];
   for (const n of new Set(names)) { const r = hash(n.length, n.charCodeAt(0), n.charCodeAt(1)), s = r < .4 ? n.toUpperCase() : n, font = faces[r * faces.length | 0]; g.font = font; place(n, s, font, Math.ceil(g.measureText(s).width) + 16, 56, 0, 0); }
-  const H = Math.min(most, Math.ceil((y + 56) / 256) * 256); c.width = W; c.height = H; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.fillStyle = g.strokeStyle = '#fff'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.lineWidth = 1.5;
-  for (const { n, s, font, w, h, x, y, plate } of todo) { g.font = font; g.fillText(s, x + w / 2, y + h / 2 + (plate ? 1 : 2)); if (plate) g.strokeRect(x + 2.5, y + 2.5, w - 5, h - 5); at.set(n, { u0: x / W, u1: (x + w) / W, v1: 1 - y / H, v0: 1 - (y + h) / H, r: w / h }); }
-  const t = new THREE.CanvasTexture(c); t.format = THREE.RedFormat; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return { tex: t, at };
+  const H = Math.min(most, Math.ceil((y + 56) / 256) * 256); for (const { n, w, h, x, y } of todo) at.set(n, { u0: x / W, u1: (x + w) / W, v1: 1 - y / H, v0: 1 - (y + h) / H, r: w / h });
+  const make = () => painted(W, H, g => { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.fillStyle = g.strokeStyle = '#fff'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.lineWidth = 1.5;
+  for (const { s, font, w, h, x, y, plate } of todo) { g.font = font; g.fillText(s, x + w / 2, y + h / 2 + (plate ? 1 : 2)); if (plate) g.strokeRect(x + 2.5, y + 2.5, w - 5, h - 5); } }, lean.on ? lean.k > 2 ? 2 : 1.4 : 1 /* iPhones and iPads refuse a canvas of more than 16.7 million pixels */);
+  const t = sheet(new THREE.CanvasTexture(make()), make); t.format = THREE.RedFormat; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return { tex: t, at };
 }

@@ -46,6 +46,8 @@ Surfaces are cut from each other in order: each `take()` in build-data gets what
 4. Fetch aerial tiles for the new part (below) and compare.
 5. Measure the frame time in the **old** part too. Draw things in tiles and give props a view distance (`src/props.js`).
 
+Wished for in the next extension (user, 27 December 2026): **Gellerupparken**. It lies west of Åby Ringvej, so an outline that stops at Ringvejen misses it. Before that, finish loading the town by tiles (traffic, bus lines, props, hand-made places and distant houses; the start still reads all 36 tiles), let the build redo only changed tiles, and write rules for villas, terraced houses, large estates and industry.
+
 ### The edge of the map
 
 - `src/edge.js` works out, in the browser, what hides the land outside: a strip of grass 15 m wide, two rows of scrub, two of trees, and red and white barriers where a street is cut off (87). It follows `city.area`, so it moves with the map. It leaves out the sea, the river, railway lines and houses. Drawn by `src/props.js`; working it out takes about 80 ms in node.
@@ -203,6 +205,8 @@ Several workers build the town at once, and the page only puts the pieces togeth
 - Poses, shop windows and the light from lamps have no copy in ordinary memory. When the browser loses the graphics card and gets it back, `again` in `src/crew.js` has a worker make them once more (the paving and brick of `src/textures.js` too), `store.again` brings the shapes back, `maps.fill` the maps, and main.js the reflections. A new large texture that lets go of its data belongs there too. To test: `WEBGL_lose_context`.
 - Shaders and pictures go to the graphics card while the page waits for the workers. Left to the first picture they stop the game for a second or two. Whatever joins later goes through `post.warm()`.
 - `Edges` in `src/mesh.js` finds shared edges by number. Do not go back to text keys in a `Map`: that doubled the time for the ground.
+- Every job given to a worker ends exactly once, with a result or an error (`todo` in `src/crew.js`). A worker that dies is replaced; what it was busy with is tried once more and then given up: a house keeps its plain stand-in (state 3) until one comes back, a person is left out, and only the start itself can fail for good. A new kind of job needs a line in `giveUp`, and in `hear` if it answers in pieces.
+- `nave.cancel()` (`src/inside.js`) belongs in everything that moves the player elsewhere, or a room that finishes loading pulls them back.
 - After a change here, check that the town is the same: hash the buffers of all meshes before and after. Traffic, people, birds and loose leaves differ from run to run.
 - Time it with `performance.getEntriesByName('ready')`, and time the first pictures too. A pane in the background gets one picture a second, which looks like a stutter but is not.
 
@@ -244,6 +248,18 @@ Built 27 December 2026, so that the map can grow and phones can carry it. Distan
 - A tile made by `tilesOf` has its own corners, so it goes to the graphics card only once it has been seen. Nothing is taken off the card again: the whole town's shapes would be about 0.6 GB instead of 0.83.
 - On 27 December 2026, both versions built and measured in turn, twice, at six places: 9.8 to 27.1 ms per picture before, 9.9 to 28.1 after, no difference beyond what two runs of one version show; loading the same.
 - Emulated phone, without packed textures: shapes 0.43 GB before, 0.30 after. Not tried on a real one. What is left there is mostly textures.
+
+### Phones and tablets (27 December 2026)
+
+The user's Android phone (4 GB, Adreno 650) and iPad were stopped by the browser, the phone 25 s after the start. The memory was cut after that. **Whether it is enough is not known: it was only measured with an emulated phone on a Mac.**
+
+- `small()` in `src/touch.js` says what counts as a phone or tablet. An iPad calls itself a Mac, so it is told by its touch points; before that, large iPads got a computer's settings.
+- `LEVELS` in main.js: 0 for those that report 8 GB or more, 1 for all others (iPhones and iPads report nothing), 2 where the game was stopped without a reason. `lighter()` in `src/lean.js` remembers it for two weeks in `aarhus-light`. Levels 1 and 2 have textures at a quarter of the width (`lean.k` 4), one worker fewer and lower resolution; level 2 has no physics. The failure report tells the level (counted from 1).
+- Drawn canvases are given back once the graphics card has them: use `sheet()` or `once()` in `src/lean.js` for a new one, and `free()` for large arrays. `redraw()` and `repaint()` make them again after a lost graphics card. An iPhone refuses a canvas of more than 16.7 million pixels.
+- The last worker (`land` in `src/crew.js`) goes home after 8 idle seconds and is hired anew for the next house.
+- `put()` in `src/props.js` makes things that never move: three.js does not work out their places again. The fleets in `src/life.js` send only the cars that are drawn (559 KB a picture before, 125 after).
+- Page and graphics process together on the emulated phone: about 3.4 GB in steady play before; after a clean-up of memory 2.4 at level 0 and 1.75 at levels 1 and 2. Highest during the start: about 3.7 before, 3.2 at level 0, 2.8 at level 1. These are Chrome on a Mac; a phone's own figures differ.
+- Time per picture, old and new in turn, twice, three places: computer 24.4 to 28.6 ms, then 23.7 to 28.2; phone settings at level 0 12.6 to 13.5, then 11.0 to 11.9.
 
 ## Aerial photos
 
@@ -326,6 +342,7 @@ Corrected from the photos on Aarhus Ø so far: car parks and the ferry terminal 
 - People jump aside (`dodge` in `src/life.js`): they see a car on its way to them within 11 m, need 0.1 to 0.45 s, and about one in eight never looks up. By rule.
 - On 27 December 2026, eight people thrown at once: the worker 1 ms, at most 1.6; no measurable difference per picture.
 - A shoved car stands with its warning lights on, then drives on if it is upright and still near its lane; otherwise it stays until nobody sees it.
+- If a step fails or no answer comes for 5 s, `fault` in `src/physics.js` puts everything back and starts a new worker, three times at most.
 - At most 180 loose pieces, 90 on phones; the furthest and unseen are tidied up first. Everything goes back once one is away and it is out of sight.
 - On 27 December 2026, window 1400 × 800: in steady driving the page's side takes about 0.005 ms a picture; in a pile-up of 27 to 31 loose pieces 0.5 to 1.1 ms more per picture than without, and up to 2.3 ms in the worker (4.6 on a busy computer). Turning it off and on again costs far more for a moment, so do not measure that way.
 - Cars meet railings (`STOP`) and whoever pushes them (`SHOVE`) as shapes too tall to climb, and are never flung upward. What leans on a car that may drive off must not fall asleep (`leans`), or it hangs in the air afterwards. In `world.block` a level of 0 means below the bridge, undefined means not given: `lift` takes 0 for the bridge.
@@ -439,6 +456,7 @@ Start the dev server: `npm run dev`, or `aarhus` (port 5178) from the local `.cl
 - A hidden or small pane gets few animation frames. Stop the loop with `dev.renderer.setAnimationLoop(null)` and call `dev.tick(clock)` yourself, 33 ms at a time.
 - Keep that clock ahead of `performance.now()`; going back gives harmless sound errors ("setTargetAtTime non-finite").
 - `window.PAUSE = 1` stops the world but keeps drawing, for pictures from a camera you place yourself.
+- `npm test` (`test/game.test.mjs`, under a second, no browser) checks workers, rooms, maps after a jump, walking, shared shapes and the published tiles. GitHub runs it before it publishes. Add a case for a fault that is mended.
 - Frame time: render, then `gl.readPixels`, the median of 50. It varies from day to day with what else the computer does (11 or 17 ms for the same street), so always measure the version before the change in the same sitting. On 25 December 2026: 12 to 17 ms in the old town, window 1400 × 800, resolution 1.5×.
 - Graphics memory: open `/scripts/gpu-mem.js`, then `const g = await import('/scripts/gpu-mem.js'); g.open('/')`, wait until the packing is done (about a minute), `g.sum()`. Figures under "Graphics memory" above.
 - Try building without touching `dist`: `npx vite build --outDir <somewhere else>`. Served from the root of a server it needs `BASE=/`, or the page stays empty.
@@ -448,7 +466,7 @@ Start the dev server: `npm run dev`, or `aarhus` (port 5178) from the local `.cl
 - The cathedral's floodlight is a formula, `floodAt` in `src/weather.js`, tuned to a night photo: pools at the foot, dim roofs and spire. The fixtures are `props.floods`. `uFloodNear` skips the sum when the cathedral is out of view. Another building needs its own box, not a second copy of the shader.
 - Møllestien has lanterns on the houses (`props.lanterns`); where they really hang is not known.
 - Place views: walking arrives at a spot with room in front (`outlook` in main.js).
-- Flickering faces (z-fighting): `const z = await import('/scripts/zfight.js'); z.sum(await z.scan())` in the browser console lists visible faces that overlap in one plane. The whole map no longer fits in a tab's memory: use `z.scan({ box: [x0, y0, x1, y1] })` and take it in parts. Run it after adding geometry. What is left is mostly specks, or hidden behind a cornice. To see it in a picture: keep the camera still, change only `camera.near` by a few percent, and compare; every pixel that changes is fighting (113,000 in 49 views before the clean-up of December 2026, 220 after).
+- Flickering faces (z-fighting): `const z = await import('/scripts/zfight.js'); z.sum(await z.scan())` in the browser console lists visible faces that overlap in one plane. The whole map no longer fits in a tab's memory: use `z.scan({ box: [x0, y0, x1, y1] })` and take it in parts; boxes side by side count nothing twice. Run it after adding geometry. What is left is mostly specks, or hidden behind a cornice. To see it in a picture: keep the camera still, change only `camera.near` by a few percent, and compare; every pixel that changes is fighting (113,000 in 49 views before the clean-up of December 2026, 220 after).
 - The depth buffer is reversed and 32 bit (`reversedDepthBuffer` in main.js), so half a millimetre is enough distance. Shaders that write `gl_Position.z` or read depth need `USE_REVERSED_DEPTH_BUFFER` (see look.js, weather.js), and a `Frustum` needs `camera.reversedDepth`.
 - `pen.hair()` makes each box and cornice 0 to 6 mm larger than the last, so that crossing ones do not share planes. Keep about 1 cm between a box and what is laid on it. Paving kinds and road paint have their own small steps in `src/ground.js`.
 - `weatherize` names a shader after its code and its `customProgramCacheKey`. Materials made by one function with different pieces of shader need their own key, or they all get the first one's look.

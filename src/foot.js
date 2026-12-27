@@ -1,6 +1,6 @@
 // Without the car: walking at eye height, and flying. Both look round with the mouse (click first; drag also works) or the left and right arrows.
 // Positions as everywhere: x east, y north, h = heading (0 = east, a quarter turn = north), z = height of the eye.
-import { level } from './levels.js';
+import { both, level } from './levels.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), EYE = 1.68;
 
 // how high the houses reach, so that one can fly over them but not through them. Taken before the landmarks change their heights
@@ -29,11 +29,11 @@ export function foot({ world, hits, solid, frame, car, cars, wrecks, step, canva
 
     walk(dt, on) {
       const x0 = p.x, y0 = p.y, here = p.indoors || world; // indoors: the walls of the room one is in (church.js)
-      p.h += (on('ArrowLeft') - on('ArrowRight')) * 1.9 * dt; const f = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'), s = on('KeyD') - on('KeyA'), l = Math.hypot(f, s) || 1, top = on('ShiftLeft', 'ShiftRight') ? 6 : 2.3, c = Math.cos(p.h), q = Math.sin(p.h), k = 1 - Math.exp(-dt * 10);
+      p.h += (on('ArrowLeft') - on('ArrowRight')) * 1.9 * dt; const f = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'), s = on('KeyD') - on('KeyA'), l = Math.max(1, Math.hypot(f, s)) /* a stick pushed halfway walks at half speed */, top = on('ShiftLeft', 'ShiftRight') ? 6 : 2.3, c = Math.cos(p.h), q = Math.sin(p.h), k = 1 - Math.exp(-dt * 10);
       p.vx += ((c * f + q * s) / l * top - p.vx) * k; p.vy += ((q * f - c * s) / l * top - p.vy) * k; p.x += p.vx * dt; p.y += p.vy * dt; p.up = level(p.x, p.y, p.up);
       const out = (bx, by, r) => { const dx = p.x - bx, dy = p.y - by, d = Math.hypot(dx, dy) || .001; if (d < r) { p.x += dx / d * (r - d); p.y += dy / d * (r - d); } };
       for (let i = 0; i < 2; i++) { const d = here.dist(p.x, p.y, p.up); if (d < .35) { const g = here.grad(p.x, p.y, p.up), m = Math.min(.5, .35 - d); p.x += g[0] * m; p.y += g[1] * m; } }
-      if (!p.indoors) { things(p.x, p.y, .28, out); for (const u of [-1.25, 0, 1.25]) out(car.x + Math.cos(car.h) * u, car.y + Math.sin(car.h) * u, 1.15);
+      if (!p.indoors) { things(p.x, p.y, .28, out); if (!!car.up === !!p.up || !both(car.x, car.y) && !both(p.x, p.y)) /* not when one is on the bridge and the other below */ for (const u of [-1.25, 0, 1.25]) out(car.x + Math.cos(car.h) * u, car.y + Math.sin(car.h) * u, 1.15);
       for (const a of cars.concat(wrecks())) if (a.p && Math.hypot(a.x - p.x, a.y - p.y) < 8 && !!a.up === !!p.up) for (const u of a.type === 'bus' ? [-4.6, -2.3, 0, 2.3, 4.6] : [-1.2, 0, 1.2]) out(a.x + Math.cos(a.h) * u, a.y + Math.sin(a.h) * u, a.type === 'bus' ? 1.6 : 1.2); }
       // Count only ground actually covered, after walls and traffic push us
       // back. Lengthening strides keep the camera and footfalls together.

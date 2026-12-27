@@ -74,7 +74,9 @@ function player(d) {
 const lose = id => { const b = bodies.get(id); if (b) { const p = b.translation(); for (const o of b.all || [b]) world.removeRigidBody(o); /* what lay on it must fall */ for (const [i, o] of bodies) if (i !== id && !waiting.has(i)) { const q = o.translation(); if (Math.abs(q.x - p.x) < 7 && Math.abs(q.z - p.z) < 7) o.wakeUp(); } bodies.delete(id); waiting.delete(id); awake.delete(id); last.delete(id); } };
 const turned = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
-onmessage = async ({ data: d }) => {
+// a step that fails leaves the world half done: the page is told, throws this worker away and starts another
+onmessage = ({ data }) => step(data).catch(e => postMessage({ error: String(e?.message || e) }));
+const step = async d => {
   if (d.start) { for (const k in d.start.cars) { SHAPES[k] = carShape(d.start.cars[k], WEIGHTS[k]); FEET[k] = [d.start.cars[k].L / 2, d.start.cars[k].W / 2]; } setHills(d.start.hills); cell = d.start.cell; return; } await ready; const began = performance.now();
   for (const k of d.gone) { const p = patches.get(k); if (p) { world.removeRigidBody(p.body); patches.delete(k); } } for (const p of d.ground) patch(p);
   for (const id of d.drop) lose(id); for (const t of d.add) { lose(t[0]); thing(t); }

@@ -32,7 +32,7 @@ export const aros = {
       const box = this.panel ||= panel(); inn.leave = () => { box.hidden = true; }; inn.enter = () => { inn.fresh = true; };
       // the way out that is no door of the map: from the round stairhead onto the roof or into the ring
       inn.leaves = (p, z) => { const [s, t] = toHall(p.x, p.y), x = s - TOWER.c[0], y = t - TOWER.c[1]; return z > ROOF - .1 && y > 1.95 && Math.abs(x) < 1.3 && p.vx * Math.cos(turn + PI / 2) + p.vy * Math.sin(turn + PI / 2) > .2 ? Math.abs(z - ROOF) < .2 ? OUT.roof : z > RINGZ - .2 ? OUT.ring : null : null; };
-      inn.dispose = () => { crowd?.dispose(); inn.scene.traverse(o => { o.geometry?.dispose(); o.dispose?.(); }); for (const k of ['uDay', 'uLamp', 'uArt']) inn.u[k].value.dispose(); for (const v of inn.views) v.dispose(); inn.sun.shadow.map?.dispose(); inn.mat.dispose(); };
+      inn.dispose = () => { crowd?.dispose(); const mats = new Set([inn.mat]); inn.scene.traverse(o => { o.geometry?.dispose(); o.dispose?.(); for (const m of [o.material || []].flat()) mats.add(m); }); for (const m of mats) m.dispose(); for (const k of ['uDay', 'uLamp', 'uArt']) inn.u[k].value.dispose(); for (const v of inn.views) v.dispose(); inn.sun.shadow.map?.dispose(); };
       return { inn, sound: { ...sound, tick: (audio, dt, inn, p, z, volume) => { const [s, t] = toHall(p.x, p.y), r = Math.hypot(s - D[0], t - D[1]); sound.tick(audio, { deep: z > 4 ? 0 : t > 6 ? .05 : Math.max(.15, Math.min(1, (34 - r) / 14)), volume }); } } }; };
   },
   light(inn, { time, look, dir }) {

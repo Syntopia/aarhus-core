@@ -2,6 +2,7 @@
 // street goes there. The special places (places.js) are markers on it: those in the open, or with the switch at the top left the rooms one can walk into, which are listed as well. The town itself is drawn by chart.js.
 // Positions as everywhere: x east, y north. s is the scale in pixels per metre.
 import { drawing } from './chart.js';
+import { lean } from './lean.js';
 const CSS = `#hud #map{pointer-events:auto;cursor:pointer}#hud #map:hover{outline:3px solid #fff}body.touring #hud #map{pointer-events:none}body.map-open :is(#map,#speed,#street,#keys,#credit,#fps){visibility:hidden}
 #chart{position:fixed;inset:66px 24px 24px;box-sizing:border-box;border:2px solid #fff;border-radius:10px;overflow:hidden;background:#e6e1d4;z-index:4;outline:0;color:#15262c;font-size:13px;line-height:1.25;touch-action:none;user-select:none;-webkit-user-select:none;transform-origin:0 100%;animation:chart .2s ease-out}@keyframes chart{from{transform:scale(.3);opacity:.3}}
 #chart canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab}#chart.aim canvas{cursor:pointer}#chart.drag canvas{cursor:grabbing}#chart button{font:inherit;color:inherit;cursor:pointer}#chart :focus-visible{outline:3px solid #15262c;outline-offset:2px}
@@ -30,13 +31,13 @@ export function atlas({ city, deck, library, places, canvas, who, mode, goal, go
   document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
   const [fx0, fy0, fx1, fy1] = city.frame, { LAND, around, plan } = drawing({ city, deck, library, places });
   // big: the town, F: open land, sea and plain houses far around it, coarser
-  const M = 1.5, big = document.createElement('canvas'); big.width = (fx1 - fx0) * M; big.height = (fy1 - fy0) * M; plan(big.getContext('2d'), fx0, fy1, M, big.width, big.height);
+  const M = 1.5, m = lean.on ? .75 : M /* what it is really drawn at: 66 MB, or 16 on a phone */, big = document.createElement('canvas'), bw = (fx1 - fx0) * M, bh = (fy1 - fy0) * M; big.width = bw * m / M; big.height = bh * m / M; plan(big.getContext('2d'), fx0, fy1, m, big.width, big.height);
   const F = .2, FAR = 4200, bx = (fx0 + fx1) / 2 - FAR, by = (fy0 + fy1) / 2 + FAR, wide = document.createElement('canvas'); wide.width = wide.height = FAR * 2 * F; { const c = wide.getContext('2d'); c.fillStyle = LAND; c.fillRect(0, 0, wide.width, wide.height); around(c, bx, by, F); }
 
   // ---------- in the corner ----------
   const mg = canvas.getContext('2d'); canvas.title = 'Open the map (P)'; canvas.onclick = () => toggle(true);
   function corner(me) {
-    mg.save(); mg.fillStyle = LAND; mg.fillRect(0, 0, 400, 400); mg.translate(200, 200); mg.scale(.9, .9); mg.drawImage(wide, (bx - me.x) * M, (me.y - by) * M, FAR * 2 * M, FAR * 2 * M); mg.drawImage(big, -(me.x - fx0) * M, -(fy1 - me.y) * M); mg.lineWidth = 3; mg.strokeStyle = '#fff'; mg.fillStyle = '#15262c';
+    mg.save(); mg.fillStyle = LAND; mg.fillRect(0, 0, 400, 400); mg.translate(200, 200); mg.scale(.9, .9); mg.drawImage(wide, (bx - me.x) * M, (me.y - by) * M, FAR * 2 * M, FAR * 2 * M); mg.drawImage(big, -(me.x - fx0) * M, -(fy1 - me.y) * M, bw, bh); mg.lineWidth = 3; mg.strokeStyle = '#fff'; mg.fillStyle = '#15262c';
     for (const p of places) if (p.open) { const x = (p.x - me.x) * M, y = (me.y - p.y) * M; if (Math.abs(x) < 230 && Math.abs(y) < 230) { mg.beginPath(); mg.arc(x, y, p.icon === 'street' ? 7 : 10, 0, 7); mg.fillStyle = ICONS[p.icon][1]; mg.fill(); mg.stroke(); } }
     mg.rotate(-me.h); mg.fillStyle = '#a51f1d'; mg.beginPath(); mg.moveTo(17, 0); mg.lineTo(-11, 10); mg.lineTo(-6, 0); mg.lineTo(-11, -10); mg.closePath(); mg.fill(); mg.stroke(); mg.restore();
     if (!el.hidden) here(me);
@@ -62,7 +63,7 @@ export function atlas({ city, deck, library, places, canvas, who, mode, goal, go
   function moved() { view.s = clamp(view.s, least, MOST); const w = W / 2 / view.s, h = H / 2 / view.s, keep = (v, a, b, r) => b - a < 2 * r ? (a + b) / 2 : clamp(v, a + r * .6, b - r * .6); view.x = keep(view.x, fx0, fx1, w); view.y = keep(view.y, fy0, fy1, h); frame ||= requestAnimationFrame(paint); clearTimeout(rest); rest = setTimeout(sharpen, 130); }
   function paint() {
     frame = 0; if (el.hidden) return; const k = view.s * R, [x, y] = px(fx0, fy1); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = LAND; g.fillRect(0, 0, cv.width, cv.height);
-    if (!at || at.x !== view.x || at.y !== view.y || at.s !== view.s) { const [u, v] = px(bx, by); g.drawImage(wide, u * R, v * R, FAR * 2 * k, FAR * 2 * k); g.drawImage(big, x * R, y * R, big.width * k / M, big.height * k / M); }
+    if (!at || at.x !== view.x || at.y !== view.y || at.s !== view.s) { const [u, v] = px(bx, by); g.drawImage(wide, u * R, v * R, FAR * 2 * k, FAR * 2 * k); g.drawImage(big, x * R, y * R, bw * k / M, bh * k / M); }
     if (at) { const q = view.s / at.s, [X, Y] = px(at.x - W / 2 / at.s, at.y + H / 2 / at.s); g.drawImage(sharp, X * R, Y * R, W * R * q, H * R * q); }
     label(); here(who()); if (target) show(target);
   }

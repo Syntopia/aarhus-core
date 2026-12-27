@@ -15,7 +15,9 @@ export function insides(env, houses, ledges = []) {
   const { renderer, scene, post, walker, audio, S, arrive, note, sky } = env, p = walker.p;
   let home = null, busy = 0, was = [0, 0], z = 0, kept = null, ledge = null, wanted = null;
   const veil = Object.assign(document.createElement('div'), { id: 'veil' }); veil.style.cssText = 'position:fixed;inset:0;background:#0b0806;opacity:0;pointer-events:none;transition:opacity .16s linear;z-index:1'; document.body.append(veil);
-  const through = f => { if (busy) return; busy = 1; veil.style.opacity = 1; setTimeout(() => { f(); setTimeout(() => { veil.style.opacity = 0; busy = 0; }, 90); }, 170); };
+  let fade = 0; const clear = () => { veil.style.opacity = 0; busy = 0; }, through = f => { if (busy) return; busy = 1; veil.style.opacity = 1; fade = setTimeout(() => { f(); fade = setTimeout(clear, 90); }, 170); };
+  // one goes somewhere else: neither a room still on its way nor a door half gone through may pull one back. The room goes on loading
+  const cancel = () => { wanted = null; if (busy) { clearTimeout(fade); clear(); } };
   const grad = dist => (x, y) => { const e = .12, a = dist(x + e, y) - dist(x - e, y), b = dist(x, y + e) - dist(x, y - e), l = Math.hypot(a, b) || 1; return [a / l, b / l]; };
   const place = (x, y, h, tilt) => { Object.assign(p, { x, y, v: 0, vx: 0, vy: 0, up: undefined }); if (h !== undefined) p.h = h; if (tilt !== undefined) p.tilt = tilt; was = [x, y]; };
 
@@ -55,14 +57,14 @@ export function insides(env, houses, ledges = []) {
   return {
     get inside() { return !!home; }, get where() { return home?.house.id; }, get inn() { return home?.inn; }, get ledge() { return ledge?.id; }, get floor() { return z; }, all, ledges, busy: () => busy,
     state: id => all.find(q => q.house.id === id).state, sign: () => home ? home.house.sign(home.inn, p, z) : ledge?.sign || '',
-    out: (move = true) => home ? out(move ? undefined : false) : ledge && (ledge = null, p.indoors = null),
+    cancel, out(move = true) { cancel(); if (home) out(move ? undefined : false); else if (ledge) { ledge = null; p.indoors = null; } },
     // straight to a spot, from the map or a report: a name in the house's spots, or { x, y, z, h, tilt } in the town's metres. false: one has to wait outside for it
-    go(id, spot = 'start') { const q = all.find(q => q.house.id === id); if (!q) { wanted = { q: null, spot: ledges.find(l => l.id === id).spots[spot] }; arrived(); return true; } const s = typeof spot === 'string' ? q.house.spots[spot] : spot; wanted = { q, spot: s }; if (s.ledge || q.state === 'ready') { arrived(); return true; } build(q); return false; },
+    go(id, spot = 'start') { cancel(); const q = all.find(q => q.house.id === id); if (!q) { wanted = { q: null, spot: ledges.find(l => l.id === id).spots[spot] }; arrived(); return true; } const s = typeof spot === 'string' ? q.house.spots[spot] : spot; wanted = { q, spot: s }; if (s.ledge || q.state === 'ready') { arrived(); return true; } build(q); return false; },
     // back on a ramp or roof after a report was opened
     settle: () => settle(p.z - EYE),
     // once per picture in the town
     tick(dt, walking, camera) {
-      if (!walking) { if (ledge) { ledge = null; p.indoors = null; } } else if (ledge && p.indoors !== ledge.world) ledge = null; else if (ledge) { if (ledge.off?.(p.x, p.y, p.vx, p.vy)) { ledge = null; p.indoors = null; } else { const w = ledge.way?.(p.x, p.y, p.vx, p.vy); if (w) through(() => { if (!Array.isArray(w)) { place(w.x, w.y, w.h, w.tilt); p.z = w.z + EYE; p.indoors = ledge = null; post.forget(); return; } const q = all.find(q => q.house.id === w[0]); if (q.state === 'ready') enter(q, q.house.spots[w[1]]); else { build(q); wanted = { q, spot: q.house.spots[w[1]] }; } }); } } else if (!p.indoors) { const l = ledges.find(l => l.on?.(p.x, p.y, p.z - EYE, p.vx, p.vy)); if (l) { ledge = l; p.indoors = l.world; } else for (const { gate: g, spots } of ledges) if (g) { const [a, b] = along(g, p.x, p.y); if (a > -1.3 && a < .5 && Math.abs(b) < g.half && p.vx * Math.cos(g.turn) + p.vy * Math.sin(g.turn) > .4) through(() => stand(spots[g.spot])); } }
+      if (!walking) { cancel(); if (ledge) { ledge = null; p.indoors = null; } } else if (ledge && p.indoors !== ledge.world) ledge = null; else if (ledge) { if (ledge.off?.(p.x, p.y, p.vx, p.vy)) { ledge = null; p.indoors = null; } else { const w = ledge.way?.(p.x, p.y, p.vx, p.vy); if (w) through(() => { if (!Array.isArray(w)) { place(w.x, w.y, w.h, w.tilt); p.z = w.z + EYE; p.indoors = ledge = null; post.forget(); return; } const q = all.find(q => q.house.id === w[0]); if (q.state === 'ready') enter(q, q.house.spots[w[1]]); else { build(q); wanted = { q, spot: q.house.spots[w[1]] }; } }); } } else if (!p.indoors) { const l = ledges.find(l => l.on?.(p.x, p.y, p.z - EYE, p.vx, p.vy)); if (l) { ledge = l; p.indoors = l.world; } else for (const { gate: g, spots } of ledges) if (g) { const [a, b] = along(g, p.x, p.y); if (a > -1.3 && a < .5 && Math.abs(b) < g.half && p.vx * Math.cos(g.turn) + p.vy * Math.sin(g.turn) > .4) through(() => stand(spots[g.spot])); } }
       for (const l of ledges) l.tend?.(ledge === l, dt, camera, env);
       let near = null; for (const q of all) {
         let d = 1e9, door = null; if (walking) for (const e of q.house.doors) { const r = Math.hypot(p.x - e.at[0], p.y - e.at[1]); if (r < d) { d = r; door = e; } } if (ledge?.house === q.house.id) d = Math.min(d, FAR * .9);

@@ -3,7 +3,7 @@
 // The pictures come from public/goods (made by scripts/bake-goods.js). The glass itself mirrors the houses across the street.
 import { asset } from './unpack.js';
 import * as THREE from 'three';
-import { lean, halvedData } from './lean.js';
+import { free, halvedData, lean } from './lean.js';
 import { W, NOISE, WET, CURTAIN } from './weather.js';
 const CELL = 512, COLS = 8, N = 64, FIRST = 48;
 // The people stand on a sheet that windowfolk.js draws for every picture: who walks past, how many sit, and the sheet's measures in metres
@@ -97,7 +97,7 @@ export async function cutGoods() { // runs in a worker (build.js)
   for (let n = 0; n < N; n++) { const x = n % COLS * CELL, y = Math.floor(n / COLS) * CELL, p = a.getImageData(x, y, CELL, CELL).data, q = b.getImageData(x, y, CELL, CELL).data; for (let i = 0; i < q.length; i += 4) p[i + 3] = q[i]; for (let j = 0; j < CELL; j++) out.set(p.subarray(j * row, (j + 1) * row), (n * CELL + CELL - 1 - j) * row); }
   return halvedData(out, CELL);
 }
-export function setGoods(out) { const cell = lean.on ? CELL / 2 : CELL, t = new THREE.DataArrayTexture(out, cell, cell, N); t.onUpdate = () => { t.image.data = null; t.source.dataReady = false; }; /* the copy in ordinary memory is let go */ t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true; R.uGoods.value = t; }
+export function setGoods(out) { const cell = lean.on ? CELL / lean.k : CELL, t = new THREE.DataArrayTexture(out, cell, cell, N); t.onUpdate = () => { free(t.image.data); t.image.data = null; t.source.dataReady = false; }; /* the copy in ordinary memory is let go */ t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true; R.uGoods.value = t; }
 // a mesh of panes for the hand-made houses: [4 corners, normal, seed 0..1 (above .58 = lamp lit at night), size for curtains or 0,0, kind of room; MIRROR = dark glass only]
 export const MIRROR = -1;
 export function paneMesh(glass) {

@@ -1,12 +1,14 @@
 // The town's data comes in tiles of 512 m, besides a core that is needed everywhere (scripts/tiles.mjs makes them). Here they are fetched, opened and put together.
 // The two grids, how far it is to the nearest wall and what kind of ground lies there, stay packed in memory and are unpacked in blocks of 256 m round whoever moves.
+import { free } from './lean.js';
+import { asset } from './unpack.js';
 import { gunzipSync } from 'three/addons/libs/fflate.module.js';
 export const TILE = 512, BLOCK = 256, SIDE = 512; // metres to a tile and to a block, cells to a block
 const unzip = b => new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip')));
 export const openText = b => unzip(b).json();
 
 // one file, tried again once: phones lose a connection easily
-const get = async path => { for (let again = 0; ; again++) try { const { asset } = await import('./unpack.js'), r = await fetch(asset(path)); if (!r.ok) throw new Error(r.status); return await r.arrayBuffer(); } catch (e) { if (again) throw new Error(path + ' ' + e.message); await new Promise(ok => setTimeout(ok, 700)); } };
+const get = async path => { for (let again = 0; ; again++) try { const r = await fetch(asset(path)); if (!r.ok) throw new Error(r.status); return await r.arrayBuffer(); } catch (e) { if (again) throw new Error(path + ' ' + e.message); await new Promise(ok => setTimeout(ok, 700)); } };
 // the core as packed bytes and opened, and each tile as { text, blocks }, still packed
 export async function fetchTown(told = () => {}) {
   const core = await get('/data/core.bin'), c = await openText(core), [nx, ny] = c.tiles; let n = 0;
@@ -32,5 +34,5 @@ export async function cells(tiles, [nx], [GW, GH, CELL]) {
     // the distance at a place between four cells, still as 0 to 255
     smooth(u, v) { const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, x = i & 511, y = j & 511; if (x < 511 && y < 511) { const d = at(i >> 9, j >> 9), k = y * SIDE + x; return (d[k] * (1 - a) + d[k + 1] * a) * (1 - b) + (d[k + SIDE] * (1 - a) + d[k + SIDE + 1] * a) * b; } return (raw(i, j) * (1 - a) + raw(i + 1, j) * a) * (1 - b) + (raw(i, j + 1) * (1 - a) + raw(i + 1, j + 1) * a) * b; },
     // lets go of what lies further than so many metres from (x, y), counted from the corner of the grid, unless somebody asked for it lately
-    trim(x, y, far) { const now = performance.now(); let n = 0; for (let k = 0; k < open.length; k++) { if (!open[k]) continue; const bx = k % NX * BLOCK, by = (k / NX | 0) * BLOCK; if (Math.hypot(Math.max(bx - x, 0, x - bx - BLOCK), Math.max(by - y, 0, y - by - BLOCK)) > far && now - used[k] > 10000) { open[k] = null; if (k === lj * NX + li) li = -1; } else n++; } return n; } };
+    trim(x, y, far) { const now = performance.now(); let n = 0; for (let k = 0; k < open.length; k++) { if (!open[k]) continue; const bx = k % NX * BLOCK, by = (k / NX | 0) * BLOCK; if (Math.hypot(Math.max(bx - x, 0, x - bx - BLOCK), Math.max(by - y, 0, y - by - BLOCK)) > far && now - used[k] > 10000) { if (k === lj * NX + li) li = -1; free(open[k]); open[k] = null; } else n++; } return n; } };
 }

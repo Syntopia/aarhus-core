@@ -7,7 +7,7 @@ import { LIE } from './limp.js';
 const N = 32, REACH = 30, KEEP = 52; // cells to a square of ground; metres within which things are known, and beyond which they are forgotten
 export function physics({ scene, world, city, grid, S, phone, alive, stops }) {
   const { cells: map, GW, GH, CELL, X0, Y0 } = grid, SIDE = N * CELL, MOST = phone ? 90 : 180, out = { on: false, contacts: [], stats: {}, loose: 0, awake: 0 }, pieces = [], pools = new Map();
-  let work = null, busy = false, saved = 0, add = [], drop = [], gone = [], ground = [], dirty = new Set();
+  let work = null, busy = false, asked = 0, falls = 0, saved = 0, add = [], drop = [], gone = [], ground = [], dirty = new Set();
   const cells = new Map(), key = (x, y) => Math.floor(x / 16) + ',' + Math.floor(y / 16), put = (m, k, v) => { m.has(k) ? m.get(k).push(v) : m.set(k, [v]); }; for (const t of MOVABLE) put(cells, key(t.x, t.y), t);
   const shy = new Set(), known = new Set(), loose = new Set(), moving = new Set(), have = new Map(); let mid = null, near = [], posts = null;
 
@@ -45,7 +45,7 @@ export function physics({ scene, world, city, grid, S, phone, alive, stops }) {
     for (const [k, p] of have) if (Math.hypot(p[0] - d.x, p[1] - d.y) > KEEP + 30 && ![...moving].some(o => Math.hypot(o.p[0] - p[0], -o.p[2] - p[1]) < SIDE + 4)) { have.delete(k); gone.push(k); } if (full) mid = null; };
 
   // ---------- what the worker answers ----------
-  const answer = ({ data }) => { if (data.ready) { out.on = true; return; } if (data.error) { console.warn('No physics:', data.error); return; } busy = false; Object.assign(out.stats, { took: data.took, bodies: data.bodies, squares: data.patches }); const l = data.out; for (const [id, b] of data.limbs) if (pieces[id] && known.has(pieces[id].of)) pieces[id].limbs = b; if (data.push) { out.push = data.push; out.hard = data.hard; }
+  const answer = ({ data }) => { if (data.ready) { out.on = true; return; } if (data.error) return fault(data.error); busy = false; Object.assign(out.stats, { took: data.took, bodies: data.bodies, squares: data.patches }); const l = data.out; for (const [id, b] of data.limbs) if (pieces[id] && known.has(pieces[id].of)) pieces[id].limbs = b; if (data.push) { out.push = data.push; out.hard = data.hard; }
     if (data.contacts) for (const [id, impulse] of data.contacts) {
       const o = pieces[id];
       if (!o || o.off || !known.has(o.of)) continue;
@@ -57,7 +57,9 @@ export function physics({ scene, world, city, grid, S, phone, alive, stops }) {
       out.contacts.push([kind, impulse / mass, o.p[0], -o.p[2], o.of.agent || o.of]);
     }
     for (let i = 0; i < l.length; i += 9) { const o = pieces[l[i]]; if (!o || o.off || !known.has(o.of)) continue; const first = !o.of.loose; if (first) { /* woken but not moved: still part of the town */ const now = l.subarray(i + 1, i + 8), w = [...o.p, ...o.q], off = Math.hypot(now[0] - w[0], now[1] - w[1], now[2] - w[2]), turn = Math.abs(now[3] * w[3] + now[4] * w[4] + now[5] * w[5] + now[6] * w[6]); if (off < .02 && turn > .9999) continue; release(o.of); } if (l[i + 8]) o.still ||= performance.now(); else o.still = 0; o.p = [l[i + 1], l[i + 2], l[i + 3]]; o.q = [l[i + 4], l[i + 5], l[i + 6], l[i + 7]]; l[i + 8] ? moving.delete(o) : moving.add(o); { const now = performance.now(), dt = Math.max(.008, Math.min(.1, (now - (o.seen || 0)) / 1000)); o.v = o.was ? [(o.p[0] - o.was[0]) / dt, -(o.p[2] - o.was[2]) / dt] : [0, 0]; o.was = o.p; o.seen = now; } place(o); if (o.of.heavy && !o.of.agent) { const w = o.of.wreck ||= (w => (alive.agents.wrecks.push(w), w))({ p: 1, type: 'parked', up: false }); w.x = o.p[0]; w.y = -o.p[2]; w.h = facing(o.q); } if (o.of.agent?.fall && o.kind.shape !== 'bike') o.of.agent.fall.still = !!l[i + 8]; if (!o.of.own && (first || !o.of.fled)) { const h = home(o.of, o.kind, {}).p; if (Math.hypot(o.p[0] - h[0], o.p[2] - h[2]) > .1) scare(o.of, mid || [o.of.x, o.of.y]); } } };
-  const load = () => { if (work) return; work = new Worker(new URL('./physics-work.js', import.meta.url), { type: 'module' }); work.onmessage = answer; work.onerror = e => { console.warn('No physics:', e.message); out.on = false; reset(); }; work.postMessage({ start: { hills: city.hills, cell: CELL, cars: Object.fromEntries(Object.entries(alive.types).map(([k, c]) => [k, c.t])) } }); };
+  // The worker has failed or does not answer: everything goes back to its place, cars are solid the simple way again, and a new worker starts with nothing. After the third time it stays off
+  const fault = why => { console.warn('Physics stopped:', why); work?.terminate(); work = null; out.on = busy = false; RACK.held = false; reset(); for (const p of dirty) for (const m of p.meshes) m.instanceMatrix.needsUpdate = true; dirty.clear(); add = []; drop = []; gone = []; ground = []; near = []; have.clear(); moving.clear(); mid = null; saved = settling = out.loose = out.awake = 0; out.push = out.hard = null; out.contacts.length = 0; if (++falls < 3) setTimeout(load, 2000 * falls); };
+  const load = () => { if (work) return; const w = work = new Worker(new URL('./physics-work.js', import.meta.url), { type: 'module' }); work.onmessage = e => { if (work === w) answer(e); }; work.onerror = e => { if (work === w) fault(e.message || 'could not start'); }; work.postMessage({ start: { hills: city.hills, cell: CELL, cars: Object.fromEntries(Object.entries(alive.types).map(([k, c]) => [k, c.t])) } }); };
   const ball = new THREE.Sphere(new THREE.Vector3(), 2.2), cone = new THREE.Frustum(), pv = new THREE.Matrix4(); let clean = 0, settling = 0;
   const seen = (x, y, z, e) => { ball.center.set(x, y + 1, z); return cone.intersectsSphere(ball); };
   // Is somebody in the traffic about to be hit? Two rectangles, a moment ahead: [x, y, heading, half length, half width, speed east, speed north]
@@ -81,9 +83,9 @@ export function physics({ scene, world, city, grid, S, phone, alive, stops }) {
     if (type === 'car' && d && Math.abs(d.v) > 1.5) for (const t of near) if (!t.fled && known.has(t) && Math.hypot(t.x - d.x, t.y - d.y) < 6) { const ex = t.x - d.x, ey = t.y - d.y, c = Math.cos(d.h) * Math.sign(d.v), s = Math.sin(d.h) * Math.sign(d.v), u = ex * c + ey * s; if (u > -2.6 && u < 2.8 + Math.abs(d.v) * .45 && Math.abs(ey * c - ex * s) < 2.1) scare(t, [d.x, d.y]); }
     for (const p of dirty) for (const m of p.meshes) m.instanceMatrix.needsUpdate = true; dirty.clear();
     settling = news ? .2 : settling - dt;
-    if (busy || !close && settling < 0) { if (!close) saved = 0; return; }
+    if (busy && (asked += dt) > 5) return fault('no answer'); if (busy || !close && settling < 0) { if (!close) saved = 0; return; }
     const others = []; if (loose.size) for (const a of alive.agents.cars) if (a.p && !a.hit && Math.hypot(a.x - camera.position.x, a.y + camera.position.z) < 60 && [...loose].some(t => t.parts.some(o => Math.hypot(o.p[0] - a.x, -o.p[2] - a.y) < 9))) { const t = alive.types[a.type].t; a.pid ??= ++count; others.push([a.pid, a.x, world.lift(a.x, a.y, a.up), -a.y, a.h, t.L / 2, t.W / 2, a.type === 'bus' ? 3 : 1.5]); }
-    busy = true; work.postMessage({ dt: Math.max(.004, saved), player: d && { kind: type, at: [d.x, world.height(d.x, d.y, d.up), -d.y, d.h] }, movers: others, add, drop, gone, ground }, ground.flatMap(g => [g.sd.buffer, g.kd.buffer])); saved = 0; add = []; drop = []; gone = []; ground = [];
+    busy = true; asked = 0; work.postMessage({ dt: Math.max(.004, saved), player: d && { kind: type, at: [d.x, world.height(d.x, d.y, d.up), -d.y, d.h] }, movers: others, add, drop, gone, ground }, ground.flatMap(g => [g.sd.buffer, g.kd.buffer])); saved = 0; add = []; drop = []; gone = []; ground = [];
   }
   // what the hits took from the pusher's speed since last asked: [east, south]
   const taken = () => { const p = out.push; out.push = null; return p; };

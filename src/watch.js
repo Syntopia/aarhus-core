@@ -24,7 +24,7 @@ export function frame(now, work, info) {
 export const beat = { k: 1, refresh: 16.7 };
 export function steady(draw) {
   let seen = 0, last = 0, wait = 5000, next = 0, trying = true, probe = 11; const gaps = [], took = [], ask = () => { probe = 11; gaps.length = 0; };
-  addEventListener('resize', ask); document.addEventListener('visibilitychange', ask);
+  let calm = 0; addEventListener('resize', () => { clearTimeout(calm); calm = setTimeout(ask, 200); }); /* while a window is being dragged this comes for every picture, and nothing would be drawn */ document.addEventListener('visibilitychange', ask);
   return t => {
     const gap = t - seen; seen = t;
     // the screen's own rhythm only shows while nothing is drawn: under load the browser calls less often. So leave out ten, a tenth of a second

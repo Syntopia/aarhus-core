@@ -29,6 +29,8 @@ body.touch #map{left:10px;top:10px;bottom:auto;width:96px;height:96px}body.touch
 @media(max-width:700px){body.touch #modes{top:60px}body.touch #map{top:114px}body.touch #street{left:118px;top:114px;bottom:auto;transform:none}body.touch #speed{top:152px}body.touch #keys{top:114px;max-height:calc(100vh - 126px)}body.touch #credit{left:12px;right:12px}}`;
 
 export const onPhone = () => matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 900;
+// phones and every tablet, also a large iPad or one with a keyboard (it says it is a Mac with a mouse): little memory, so the game keeps to light settings
+export const small = () => onPhone() || navigator.maxTouchPoints > 1 && (matchMedia('(pointer:coarse)').matches || /Mac/.test(navigator.platform));
 
 export function touch({ canvas, walker, mode, touring, wake, changed }) {
   document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));

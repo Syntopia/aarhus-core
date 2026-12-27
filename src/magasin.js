@@ -1,6 +1,7 @@
 // Magasin at Immervad: curtain wall of dark glass behind aluminium fins, with the clock, signs, poster and flags.
 // Measured from a photo: fins every 0.9 m, ground floor 3.65 m, four storeys of 4.05 m, dark parapet.
 import { flag } from './wind.js';
+import { lean, painted, sheet } from './lean.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { reflect } from './cars.js';
@@ -13,7 +14,7 @@ class Quads { // coloured quads with their own normals
   add(a, b, c, d, n, col = [1, 1, 1], uv = [0, 0, 1, 0, 1, 1, 0, 1]) { const k = this.p.length / 3; this.p.push(...a, ...b, ...c, ...d); for (let q = 0; q < 4; q++) { this.n.push(...n); this.c.push(...col); } this.u.push(...uv); this.i.push(k, k + 1, k + 2, k, k + 2, k + 3); }
   mesh(m, cast = true) { const g = new THREE.BufferGeometry(); for (const [k, a, s] of [['position', this.p, 3], ['normal', this.n, 3], ['uv', this.u, 2], ['color', this.c, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, s)); g.setIndex(this.i); const q = new THREE.Mesh(g, m); q.castShadow = cast; q.receiveShadow = true; return q; }
 }
-const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+const canvas = (w, h, draw) => { const make = () => painted(w, h, draw, lean.on && w >= 1024 ? lean.k : 1), t = sheet(new THREE.CanvasTexture(make()), make); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 const SERIF = '"Baskerville","Libre Baskerville",Georgia,serif';
 function logo(g, x, y, s, col) { // wordmark: upright M, italic rest, a star above the first a
   g.fillStyle = col; g.textBaseline = 'alphabetic'; g.textAlign = 'left'; g.font = `600 ${s * 1.22}px ${SERIF}`; const m = g.measureText('M').width * .94; g.font = `italic 600 ${s}px ${SERIF}`; const w = m + g.measureText('agasin').width; let u = x - w / 2; g.font = `600 ${s * 1.22}px ${SERIF}`; g.fillText('M', u, y); g.font = `italic 600 ${s}px ${SERIF}`; g.fillText('agasin', u + m, y);

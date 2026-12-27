@@ -1,6 +1,6 @@
 // Every surface here is generated in code: no photos, no downloads.
 import * as THREE from 'three';
-import { lean, halvedData } from './lean.js';
+import { free, halvedData, lean } from './lean.js';
 export const TILE = 2.4; // metres covered by one repeat of a surface
 export const LAYER = { brick: 0, plaster: 1, stone: 2, metal: 3, pantile: 4, slate: 5, wood: 6, smooth: 7, asphalt: 8, sett: 9, slab: 10, grass: 11, clinker: 12, granite: 13, cobble: 14, fan: 15 };
 const N = 1024, M = N - 1;
@@ -57,6 +57,6 @@ export function paintSurfaces() {
 }
 // the textures exist from the start and are filled when the numbers arrive
 export function surfaces(renderer) {
-  const count = Object.keys(LAYER).length, n = lean.on ? N / 2 : N, mk = d => { const t = new THREE.DataArrayTexture(d, n, n, count); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.onUpdate = () => { if (t.image.data) { t.image.data = null; t.source.dataReady = false; } }; /* the copy in ordinary memory is let go; `again` in crew.js makes a new one */ return t; }, surf = mk(null), norm = mk(null);
+  const count = Object.keys(LAYER).length, n = lean.on ? N / lean.k : N, mk = d => { const t = new THREE.DataArrayTexture(d, n, n, count); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.onUpdate = () => { if (t.image.data) { free(t.image.data); t.image.data = null; t.source.dataReady = false; } }; /* the copy in ordinary memory is let go; `again` in crew.js makes a new one */ return t; }, surf = mk(null), norm = mk(null);
   return { surf, norm, fill({ data, nor }) { surf.image.data = data; norm.image.data = nor; surf.source.dataReady = norm.source.dataReady = true; surf.needsUpdate = norm.needsUpdate = true; } };
 }

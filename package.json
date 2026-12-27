@@ -9,7 +9,8 @@
     "data": "node scripts/build-data.mjs",
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test test/game.test.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d": "^0.21.0",

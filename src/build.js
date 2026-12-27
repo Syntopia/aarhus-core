@@ -10,7 +10,7 @@ const tile = async k => { let t = opened.get(k); if (!t) { t = await openText(te
 const parts = (v, out = new Set()) => { if (ArrayBuffer.isView(v)) out.add(v.buffer); else if (v instanceof ImageBitmap) out.add(v); else if (v && typeof v === 'object') for (const k in v) if (Array.isArray(v) && typeof v[k] !== 'object') break; else parts(v[k], out); return out; };
 const send = (job, out) => self.postMessage({ job, out }, [...parts(out)]);
 const JOBS = {
-  async lean(on) { const { lean } = await import('./lean.js'); lean.on = on; },
+  async lean(o) { const { lean } = await import('./lean.js'); Object.assign(lean, o); },
   async town(d) { const { setHills } = await import('./levels.js'); core = await openText(d.core); texts = d.texts; if (core.hills) setHills(core.hills); },
   async surfaces() { const { paintSurfaces } = await import('./textures.js'); send('surfaces', paintSurfaces()); },
   async goods() { const { cutGoods } = await import('./rooms.js'); send('goods', await cutGoods()); },
@@ -27,4 +27,5 @@ const JOBS = {
   lamps(d) { spots = d; }, async spill(at) { const { drawSpill } = await import('./spill.js'); send('spill', { ...at, shops: null, d: drawSpill({ ...spots, ...at }) }); },
 };
 let line = Promise.resolve(); // one thing at a time, in the order asked
-self.onmessage = ({ data: { job, data } }) => { line = line.then(() => JOBS[job](data)).catch(e => { console.error(e); self.postMessage({ job, error: String(e?.message || e) }); }); };
+// a house or a piece of light that fails says which one it was, so that the others go on (crew.js)
+self.onmessage = ({ data: { job, data } }) => { line = line.then(() => JOBS[job](data)).catch(e => { console.error(e); const error = String(e?.message || e); if (make) make.city.buildings.length = 0; self.postMessage(job === 'house' ? { job, out: { key: data.key, error } } : job === 'spill' ? { job, out: { i: data.i, j: data.j, error } } : { job, error }); }); };

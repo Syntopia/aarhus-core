@@ -1,6 +1,6 @@
 // Cars. Each body is a smooth solid described by a distance function (flanks, bonnet, nose, tail, cabin blended together)
 // and turned into a mesh; windows, lamps, shut lines and plates are drawn on a sheet and projected from four sides.
-import { smaller } from './lean.js';
+import { once, painted, sheet as kept, smaller } from './lean.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FADE } from './fade.js';
@@ -206,9 +206,9 @@ export function setCarEnv(tex, intensity, fill = intensity) { for (const m of ma
 // what the buses say: one row of lamps for each line and destination, and the number alone at the right for the back
 const SIGNS = { value: null }, ROWS = { value: 1 };
 export function busSigns(lines) {
-  const n = Math.max(1, lines.length), H = 40, c = document.createElement('canvas'); c.width = 640; c.height = n * H; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 640, n * H); g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.font = '600 32px "Avenir Next",Arial,sans-serif';
-  lines.forEach((l, i) => { const y = (i + .54) * H; g.textAlign = 'left'; g.fillText(l.l, 12, y); const w = g.measureText(l.l).width; g.textAlign = 'center'; g.fillText(l.to, (w + 24 + 440) / 2, y, 416 - w); g.fillText(l.l, 544, y); });
-  const t = new THREE.CanvasTexture(c); t.format = THREE.RedFormat; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; SIGNS.value = t; ROWS.value = n;
+  const n = Math.max(1, lines.length), H = 40, make = () => painted(640, n * H, g => { g.fillStyle = '#000'; g.fillRect(0, 0, 640, n * H); g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.font = '600 32px "Avenir Next",Arial,sans-serif';
+  lines.forEach((l, i) => { const y = (i + .54) * H; g.textAlign = 'left'; g.fillText(l.l, 12, y); const w = g.measureText(l.l).width; g.textAlign = 'center'; g.fillText(l.to, (w + 24 + 440) / 2, y, 416 - w); g.fillText(l.l, 544, y); }); });
+  const t = kept(new THREE.CanvasTexture(make()), make); t.format = THREE.RedFormat; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; SIGNS.value = t; ROWS.value = n;
 }
 export function bodyMaterial(t, art, night, { lit = 1 } = {}) {
   const u = { sheetC: { value: art.color }, sheetM: { value: art.mask }, span: { value: art.size }, night, signs: SIGNS, rows: ROWS, lit: { value: lit }, brake: { value: 0 }, axles: { value: new THREE.Vector4(t.f, t.b, t.r, t.r + .062) }, inner: { value: t.W / 2 - (t.bus ? .6 : .42) } };
@@ -270,9 +270,11 @@ export async function makeCars() {
   for (const n of ['small', 'hatch', 'estate', 'saloon', 'suv', 'van', 'ambu', 'poli', 'bus']) { const { art, near, far, dot, wheels, wheel, ...rest } = carModel(n, n === 'bus' ? [.09, .2, .42] : n === 'ambu' ? [.055, .13, .26] : [n === 'hatch' ? .034 : .042, .1, .21], n === 'hatch' ? 280 : n === 'bus' ? 133 : n === 'ambu' ? 170 : 200); out[n] = { ...rest, size: art.size.toArray(), color: await pic(art.color), mask: await pic(art.mask), geo: [near, far, dot, ...wheels, wheel].map(plain) }; }
   return out;
 }
+// new paint sheets for cars that are there already, after a lost graphics card
+export function repaint(cars, all) { for (const n in all) { cars[n].art.color.back(all[n].color); cars[n].art.mask.back(all[n].mask); } }
 export function carsFrom(all) {
   const shape = ({ a, i }) => { const g = new THREE.BufferGeometry(); for (const k in a) g.setAttribute(k, new THREE.BufferAttribute(...a[k])); if (i) g.setIndex(new THREE.BufferAttribute(i, 1)); return g; }, out = {};
-  for (const n in all) { const { size, color, mask, geo, ...rest } = all[n], [near, far, dot, w0, w1, w2, wheel] = geo.map(shape), sheet = (p, srgb) => { const t = dressSheet(new THREE.Texture(p), srgb); t.flipY = false; t.needsUpdate = true; return t; }; out[n] = { ...rest, near, far, dot, wheels: [w0, w1, w2], wheel, art: { color: sheet(color, 1), mask: sheet(mask), size: new THREE.Vector4(...size) } }; }
+  for (const n in all) { const { size, color, mask, geo, ...rest } = all[n], [near, far, dot, w0, w1, w2, wheel] = geo.map(shape), sheet = (p, srgb) => { const t = once(dressSheet(new THREE.Texture(p), srgb)); t.flipY = false; t.needsUpdate = true; return t; }; out[n] = { ...rest, near, far, dot, wheels: [w0, w1, w2], wheel, art: { color: sheet(color, 1), mask: sheet(mask), size: new THREE.Vector4(...size) } }; }
   return out;
 }
 export const wheelMaterial = () => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: .3, color: 0xb0b0b0 }); m.userData.k = .8; made.push(m);

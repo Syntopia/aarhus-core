@@ -11,7 +11,7 @@ const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), CATHEDRAL = [155
 export function paving(city) {
   const [x0, y0, x1, y1] = city.frame, w = Math.ceil(x1 - x0), h = Math.ceil(y1 - y0), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.setTransform(1, 0, 0, 1, -x0, -y0);
   const fill = (polys, v) => { g.fillStyle = `rgb(${v * 40},0,0)`; for (const p of polys) { g.beginPath(); for (const r of p) { r.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); } g.fill('evenodd'); } }; for (const [k, v] of [['gravel', 5], ['sand', 5], ['slab', 1], ['yard', 1], ['green', 4], ['sett', 2], ['fan', 2], ['settRoad', 2], ['fanroad', 2], ['stone', 1], ['pebble', 3], ['bed', 4]]) fill(city.ground[k] || [], v); for (const [, polys] of city.lanes || []) fill(polys, 3);
-  const all = g.getImageData(0, 0, w, h).data, d = new Uint8Array(w * h); for (let i = 0; i < d.length; i++) d[i] = Math.round(all[i * 4] / 40); return (x, y) => { const i = Math.floor(x - x0), j = Math.floor(y - y0); return i < 0 || j < 0 || i >= w || j >= h ? 0 : d[j * w + i]; };
+  const all = g.getImageData(0, 0, w, h).data, d = new Uint8Array(w * h); for (let i = 0; i < d.length; i++) d[i] = Math.round(all[i * 4] / 40); c.width = c.height = 0; return (x, y) => { const i = Math.floor(x - x0), j = Math.floor(y - y0); return i < 0 || j < 0 || i >= w || j >= h ? 0 : d[j * w + i]; };
 }
 export const ROUGH = [.06, .16, .6, 1, .75, .06];
 
@@ -145,7 +145,7 @@ export function sound(S, scene) {
     loop(white, tramN);
     N = { white, sirenLoop, master, outside, glass, echo, eng, pipe, crank, intake, throat, reverse, whine,
       road, tread, rumble, spray, bumps, stones, grit, skid, scrub, rubber, squeal, brake, pads, ring, creak, air, wind, rain, roof, wiper, blade,
-      talkG, talkP, voices, cars, tp, tramG, hum, tramN, glass };
+      talkG, talkP, voices, cars, tp, tramG, hum, tramN };
     N.ambience = ambience(ac, scene, N, { set, gain, filter, panner, loop, clip, strike, burst });
   }
 
