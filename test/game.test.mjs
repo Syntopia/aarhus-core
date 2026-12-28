@@ -449,3 +449,13 @@ test('the football match on the stadium goes on by itself, and nobody leaves the
   for (let i = 0; i < 60 * 600; i++) { g.tick(1 / 60); if (g.owner) owners.add(g.owner); goals = g.score[0] + g.score[1]; for (const p of g.players) assert.ok(Math.abs(p.u) < HALF + 4 && Math.abs(p.v) < SIDE + 4, 'on the pitch'); assert.ok(Math.abs(g.ball.u) < HALF + 6 && g.ball.z < 25); }
   assert.ok(owners.size > 16, 'nearly everybody has had the ball'); assert.ok(goals < 12);
 });
+test('the map of the outer town is drawn a tile at a time, so the game does not stop for it', async () => {
+  const raw = f => fs.readFileSync(new URL(`../public/data/${f}`, import.meta.url)), read = f => JSON.parse(zlib.gunzipSync(raw(f))), first = f => { const b = raw(f); return JSON.parse(zlib.gunzipSync(b.subarray(20, 20 + b.readUInt32LE(0)))); }, core = read('core.bin'), [nx, ny] = core.tiles, city = join(core, Array.from({ length: nx * ny }, (_, k) => first(`tiles/${k % nx}_${k / nx | 0}.bin`)));
+  let made = 0; const had = globalThis.Path2D; globalThis.Path2D = class { constructor() { made++; } moveTo() {} lineTo() {} closePath() {} arc() {} rect() {} addPath() {} };
+  try { const { drawing } = await import('../src/chart.js'), t = () => ({ x: 0, y: 0, far: { g: [], f: [], w: [], h: [], t: [], r: [] } }), all = [t(), t(), t()], { widen } = drawing({ city: { ...city, whole: read('outer.bin') }, deck: [], library: [], places: [] }); made = 0; const make = widen(all); assert.equal(made, 0, 'nothing is drawn at once'); make(all[0]); assert.ok(made > 0 && all[0].p && !all[1].p, 'one tile only'); }
+  finally { globalThis.Path2D = had; }
+  const code = fs.readFileSync(new URL('../src/map.js', import.meta.url), 'utf8'); assert.match(code, /later\(\(\) => make\(t\)\)/);
+});
+test('without rooms behind them the windows are still lit at night', () => {
+  const code = fs.readFileSync(new URL('../src/rooms.js', import.meta.url), 'utf8'), lit = code.slice(code.indexOf('#ifndef NO_ROOMS')); assert.ok(lit.indexOf('#endif') < lit.indexOf('wNight);}}'), 'the plain light stays when the rooms are left out of the shader');
+});

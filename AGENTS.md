@@ -298,6 +298,11 @@ Built 27 December 2026, so that the map can grow and phones can carry it. Distan
 
 - `scripts/gpu-mem.js` adds up what the game asks of the graphics card. On 27 December 2026, window 1024 × 768: 2.30 GB on Standard before this work, 1.42 with packed textures, 1.23 with packed shapes as well (textures 0.48, shapes 0.48, screen buffers and shadows 0.26).
 - `src/lean.js`: "Fine textures" (`S.fine`) is off on Low and on phones. Then surfaces, windows and doors, shop goods, people, cars and large signs are made at half size, a quarter of the memory. It is settled once at the start, so a change needs a reload; the panel says so.
+- Low (`PRESETS` in `src/look.js`), reworked 28 December 2026 for slow Windows cards: no shadows, ambient occlusion, bloom, temporal AA or rooms behind the windows; `lean.on` also gives plainer surfaces (`LIGHT_SURFACES` in `src/mesh.js`), things and haze at a shorter distance, and one lamp at night. `autoScale` changes the resolution between 1 and 0.5 (`resolution`), during the Tour only between clips. `?quality=low` starts there. Phones get the same preset.
+- Without rooms (`NO_ROOMS` in `src/mesh.js`'s material, `uRooms` elsewhere) a pane shows a plain warm light at night (`pane` in `src/rooms.js`), brighter towards the ceiling. Before that shops were black after dark. It is by rule.
+- `prepare` in main.js sends shaders to the driver while the rest of the town is still being built; `finishCompilation` waits for all of them. `src/loading.js` counts them for the start screen.
+- On 28 December 2026, 1400 × 800 on a Mac, before and after that rework, in turn, twice, six places: Standard 19 to 43 ms per picture and 19 to 41, Low 12 to 23 and 8 to 12. Low with the old settings in the new code: 10 to 17, so a good half comes from the shorter view and the plainer surfaces. Start 3.7 and 3.8 s on Standard, 3.9 and 4.2 on Low, less than two runs differ; the longest stop while loading 1.0 and 0.3 s, 0.9 and 0.5. Not measured on Windows here.
+- The map of the outer town was drawn in one go just after the start and stopped the game for 0.3 to 0.4 s; now a tile at a time (`widen` in `src/map.js`). The longest wait between two pictures in the first 10 s on Standard: up to 0.43 s before, 0.1 after.
 - `src/squeeze.js` packs the large textures ("Compressed", `S.packed`) to a quarter on the graphics card itself, a strip of about 2 million pixels for each picture, after the start (`pack` in main.js). `loose()` finds what is still unpacked, so call `pack()` after adding a group with large pictures. Until a texture is done, the plain one is used.
 - A packed texture must not be written to again. `uNorm` and `uMask` keep only red and green: work out the third part of a normal, as `src/mesh.js` does.
 - The formats are those of computers (BC7, BC5). Most phones lack them, and there `pack` does nothing; ETC2 or ASTC would need encoders of their own. The older BC1 and BC3 made dark walls green and plaster blotchy.
@@ -573,7 +578,7 @@ Three modes, `E` walk (or into the car beside one), `X` fly, `C` changes the cam
 
 - `src/touch.js`. The body has the class `touch` on a phone or tablet, and elsewhere from the first touch until a key is pressed; all of the phone's layout hangs on it.
 - The stick and pedals fill `pad`, key code to a number from 0 to 1, and `on()` in main.js reads it like the keys. That is why steering is gradual. Buttons that act once send a key press.
-- The user wants it simple on phones: no graphics panel and no frame rate there, but small buttons for time and weather. A phone starts on the Low preset with small shadows (`remembered` in `src/panel.js`).
+- The user wants it simple on phones: no graphics panel and no frame rate there, but small buttons for time and weather. A phone starts on the Low preset (`remembered` in `src/panel.js`), since 28 December 2026 without shadows and rooms and at 1× at most; how that looks on a real phone has not been tried.
 - Tested with an emulated phone in the browser, upright and on its side, not on a real one.
 
 ## Where people walk

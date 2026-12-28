@@ -55,5 +55,5 @@ export function drawing({ city, deck, library, places }) {
     g.fillStyle = 'rgba(205,198,188,.85)'; g.fill(path([[deck]])); g.fillStyle = FAMOUS[0]; const lib = path([[library]]); g.fill(lib); if (s > .5) line(FAMOUS[1], .35, .7, lib);
     g.restore();
   }
-  return { LAND, around, plan, widen(l) { outer = l; } };
+  return { LAND, around, plan, widen(l) { outer = l; return shapes; } };
 }

@@ -94,9 +94,12 @@ vec2 gr=vec2(texture2D(wField,wUv(q+vec2(1.5,0.))).r-texture2D(wField,wUv(q-vec2
 ${SMASHED}// all light that leaves a pane. l = place in it 0..1, z = size, cu = curtain, on = lamp lit
 vec3 pane(vec3 p,vec3 n,vec2 l,vec2 z,int k,float sd,float on,vec4 cu,float fp){vec3 v=p-cameraPosition;float far=length(v);v/=far;float cs=max(-dot(v,n),.05);vec3 side=normalize(vec3(n.z,0.,-n.x)),d=vec3(dot(v,side),v.y,cs)/cs;bool dark=k<0,home=k==${ROOM.home},shop=!home&&!dark&&k!=${ROOM.office};k=max(k,0);float dim=uRL[k].z;
 vec3 c=vec3(dark?.012:.03);
+if(!dark&&cu.a<.99){
 #ifndef NO_ROOMS
-if(uRooms>.5&&!dark&&cu.a<.99)c=room(l*z,d,z,k,sd,fp,1./(cs*far));
+if(uRooms>.5)c=room(l*z,d,z,k,sd,fp,1./(cs*far));else
 #endif
+// Without rooms (Low): after dark a plain lit wall, brighter towards the ceiling, so that shops and homes do not lie black. By day the pane stays dark and only mirrors.
+{float h=h11(floor(sd)*1.13+.7);c=mix(c,mix(vec3(.95,.70,.42),vec3(.92,.84,.68),h)*(home?.75:1.-.3*dim)*(mix(.32,1.,l.y*l.y)+.7*smoothstep(.8,1.,l.y)),wNight);}}
 vec3 lamp=mix(vec3(1.,.70,.40),vec3(1.,.88,.72),h11(sd*3.7));float day=(home?.13:shop?.50-.25*dim:.24)*mix(1.,.6,1.-min(wLit,1.));c*=mix(vec3(day),lamp*(home?.34:.46-.16*dim)*(home||!shop?mix(.03,1.,on):mix(.25,1.,on)),wNight);
 c=mix(c,cu.rgb*lamp*(.5+.25*l.y)*on*wNight,cu.a);
 // each pane sits a little differently in its frame, and old glass is not quite flat

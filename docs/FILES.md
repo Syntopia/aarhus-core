@@ -56,7 +56,7 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/rides.js` | The types one can drive: weight, engine, grip, size and camera of each |
 | `src/skids.js` | The black marks of the player's sliding tyres |
 | `src/touch.js` | Touch controls: stick, pedals and buttons that act as keys, looking round by dragging, and the layout for phones |
-| `src/watch.js` | Records frame times, events and errors; the frame graph (key F, then click the counter) |
+| `src/watch.js` | Records frame times, events and errors; the frame graph (key F: line, graph, off) |
 | `src/report.js` | The bug report (key B or Report): text, marks on the picture and reference pictures, saved as a zip |
 | `src/signals.js` | Traffic lights: phases, lamps, and the answers cars, bikes, trams and people get |
 | `src/plates.js` | Low street signs on two legs; the plates on the walls are in `src/buildings.js` |
@@ -103,6 +103,8 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/weather.js` | Weather and wear, all generated: grey sky, rain, wet ground that mirrors the houses, puddles, dirt, curtains, fallen leaves. The clear sky with its clouds is here too. **V** switches overcast, rain, clear, and clear with wet roads |
 | `src/look.js` | The finished picture: ambient occlusion, bloom, tone mapping and grading, drawn on top of the scene in high dynamic range |
 | `src/lean.js` | Half-size textures for phones and the Low preset |
+| `src/loading.js` | Counts finished shaders for the start screen and waits for the first picture |
+| `src/gpu-memory.js` | The memory figures in the graphics panel, worked out only while it is open |
 | `src/squeeze.js` | Packs the large textures to a quarter of the memory on the graphics card itself |
 | `src/taa.js` | Temporal anti-aliasing: blends each picture with the ones before it, following the camera and everything that moves |
 | `src/panel.js` | Graphics panel. **G** opens it; settings are remembered in the browser |
@@ -144,6 +146,7 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/gamleby.js`, `src/west.js` | Den Gamle By: a table of its houses and how half timber is drawn; and the greenhouses, mill, pavilion, old cars, flags, hedges and walls |
 | `src/moentmester.js` | Møntmestergården from outside |
 | `src/graves.js` | Nordre Kirkegård: hedges, headstones, flowers, cypresses and spruces |
+| `scripts/tour-performance.js` | Development only: frame times and waits for each clip of the Tour |
 | `scripts/look.js` | Development only: pictures from chosen places, side by side |
 | `scripts/church-look.js`, `scripts/aros-look.js` | Development only: stand anywhere inside the cathedral or ARoS |
 | `scripts/hall-look.js`, `scripts/hall-walk.js` | Development only: stand anywhere in the rooms of `halls.js`; walk through all their doors and Salling's lift |

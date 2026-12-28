@@ -484,7 +484,7 @@ async function start() {
   lightAll(scene); await stage('Compiling shaders', .9); pose(.016); shop.tick?.(.016); alive.tick(.016, me, camera);
   things.tick(0, camera); tombs?.tick(camera); plain.tick(camera.position); scene.updateMatrixWorld(true); store.prime(camera.position);
   // Draw the outer map while the GPU compiles. Building its paths on the first drive can block a whole second.
-  outer = wards({ scene, city, cells, maps, store, team, arrive, mat, wet: land.wet, plain, homes: town1, things, alive, world, hits, solid, falling: () => falling, spans: SPAN, changed() { abroad = outer.here.flatMap(t => t.roads); beyond = null; delete lanes.true; delete lanes.false; }, failed: t => note('load', 'A tile of the outer town could not be fetched: ' + t.k) }); everyHouse.then(() => outer.begin(() => list.widen(outer)));
+  outer = wards({ scene, city, cells, maps, store, team, arrive, mat, wet: land.wet, plain, homes: town1, things, alive, world, hits, solid, falling: () => falling, spans: SPAN, changed() { abroad = outer.here.flatMap(t => t.roads); beyond = null; delete lanes.true; delete lanes.false; }, failed: t => note('load', 'A tile of the outer town could not be fetched: ' + t.k) }); everyHouse.then(() => outer.begin(() => list.widen(outer, arrive)));
   // Include late arrivals and the material variants used by traffic before revealing the street.
   await finishCompilation();
   await stage('Drawing the first frame', .99);
