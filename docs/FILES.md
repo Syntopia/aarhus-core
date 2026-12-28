@@ -35,9 +35,11 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/citytower.js`, `src/dlg.js`, `src/domen.js` | Aarhus City Tower with Comwell; De Fem Søstre; the timber dome on Pier 2 |
 | `src/docks.js` | The harbour in the south: crane, tanks, silos, chimneys, containers |
 | `src/shapes.js` | Shapes the four above share: flat faces, columns, beams, pitched roofs |
-| `src/tour.js` | The flythrough: route, camera, chapters and changing sky |
+| `src/tour.js` | What the Tour is made with: curves, the unrest of the hand, the panel with name and help |
 | `src/headlamps.js` | The two headlights of the player's car |
-| `src/clips.js` | Tour 2: short clips, flown, driven and walked, and stills, with cuts between them |
+| `src/football.js`, `src/match.js` | The football match on the stadium: the game as numbers, and what draws it |
+| `src/clips.js` | The Tour: short clips, flown, driven and walked, and stills, with cuts between them |
+| `src/ending.js`, `src/figure-text.js` | The end of the Tour: the name and the town in figures; and how those figures are written, there and on the start screen |
 | `src/foot.js` | Walking and flying: looking round, collisions with houses, parked and moving cars |
 | `src/movable.js`, `src/movable-shapes.js` | The list of things that can be knocked over; what each weighs and its simple shape in the physics |
 | `src/physics.js`, `src/physics-work.js` | Real physics (Rapier) round the player: the page's side, and the worker that does the sums |
@@ -134,7 +136,7 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/roofs.js` | Skylights, solar panels, vaults, walkways and glazed courts on the large roofs, measured on an aerial photo |
 | `scripts/roofs.json` | Roof type of each house (tile, copper, or a grey tone), read from the aerial photo |
 | `scripts/compare.js` | Development only: shows the game from above beside the aerial photo in `data/orto`. The photo is reference and is never part of the game or its build |
-| `scripts/tour-check.js` | Development only, in the browser console: what the flythrough would touch, and the clearest line along a street |
+| `scripts/tour-check.js` | Development only, in the browser console: what a flown clip of the Tour would touch, and the clearest line along a street |
 | `scripts/fetch-orto.py` | Development only: downloads missing aerial photo tiles; needs a personal Datafordeler key in `.env.local` |
 | `scripts/read-photo.js`, `scripts/crowns.json`, `courts.json`, `shrubs.json` | Development only: reads roof colours, tree crowns, courtyard paving and garden shrubs from the photo; the answers are used by `npm run data` |
 | `scripts/roof-kinds.js` | Development only: first guess at roof kinds from the photo |

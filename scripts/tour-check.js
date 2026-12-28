@@ -1,9 +1,9 @@
-// Development only: does the flythrough hit anything? In the browser console on the dev server:
-//   const c = await import('/scripts/tour-check.js'); await c.check()          the whole flight; check(20, 60) = from second 20 to 60
+// Development only: does a clip of the Tour hit anything? In the browser console on the dev server:
+//   const c = await import('/scripts/tour-check.js'); await c.check(17)          the clip with that number in CLIPS
 // It draws what lies within 2 m of the camera in six directions, without people and traffic, so trees, wires, bridges and hand-made houses count too.
-//   await c.way([[2, -77], [-104, -264]], 4)      the clearest line along a street at 4 m, as points for ROUTE
+//   await c.way([[2, -77], [-104, -264]], 4)      the clearest line along a street at 4 m, as points for a clip
 import * as THREE from 'three';
-import { track, ROUTE } from '/src/tour.js';
+import { CLIPS, shoot } from '/src/clips.js';
 import { settle } from './settle.js';
 // how much is drawn within far metres of each point [x, y, z]
 export async function touch(points, far = 2) {
@@ -16,10 +16,9 @@ function feel(points, far) {
   const out = points.map(([x, y, z]) => { let n = 0; cam.position.set(x, z, -y); for (const [rx, ry] of [[0, 0], [0, 1.5708], [0, 3.1416], [0, -1.5708], [1.5708, 0], [-1.5708, 0]]) { cam.rotation.set(rx, ry, 0, 'YXZ'); cam.updateMatrixWorld(); r.setRenderTarget(target); r.clear(); r.render(scene, cam); r.readRenderTargetPixels(target, 0, 0, N, N, px); for (let i = 3; i < px.length; i += 4) if (px[i]) n++; } return n; });
   r.setRenderTarget(null); r.setClearColor(clear, alpha); scene.overrideMaterial = null; scene.background = bg; r.shadowMap.autoUpdate = auto; for (const o of off) o.visible = true; target.dispose(); return out;
 }
-export async function check(from = 0, to = 1e9, { far = 2, every = .1 } = {}) {
-  const T = track(), K = []; for (let k = Math.round(from / .05); k < Math.min(T.n, to / .05); k += Math.round(every / .05)) K.push(k);
-  const P = K.map(k => [T.x[k], T.y[k], T.z[k]]), hits = (await touch(P, far)).map((n, i) => ({ s: +(K[i] * .05).toFixed(1), at: P[i].map(v => +v.toFixed(1)), n })).filter(h => h.n);
-  return { length: T.length, hits, chapters: ROUTE.flatMap((q, i) => q[5] ? [[q[5], +(T.at[i] * .05).toFixed(0)]] : []) };
+export async function check(i, { far = 2, every = .1 } = {}) {
+  const c = CLIPS[i], o = shoot(c), P = []; if (c.how !== 'fly') return 'only clips that fly'; await settle(o.x[0], o.y[0]); const up = c.on ? dev.world.height(...c.on, true) : 0; for (let k = 0; k < o.n; k += Math.round(every / .02)) P.push([o.x[k], o.y[k], o.z[k] + up]);
+  return { name: c.name, hits: (await touch(P, far)).map((n, k) => ({ s: +(k * every).toFixed(1), at: P[k].map(v => +v.toFixed(1)), n })).filter(h => h.n) };
 }
 // the way along a line that touches least and bends least: up to wide metres to the side
 export async function way(line, z, { wide = 4, step = 3, side = .8, far = 1.8 } = {}) {

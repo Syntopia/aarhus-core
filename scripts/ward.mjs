@@ -1,6 +1,6 @@
 // One tile of 512 m of the outer town, from raw map to finished houses, ground and street things. outer.mjs runs these beside each other and only where something changed.
 // Everything is worked out with a margin round the tile and then cut off or left to the neighbour, so that tiles meet without a seam. Nothing here is modelled by hand: it goes by rule.
-import { OWN, ROWS, BARE, SPLIT, TAGS, HARD, PAVED } from '../src/marks/plan.js';
+import { OWN, ROWS, BARE, SPLIT, TAGS, HARD, PAVED, STEPS } from '../src/marks/plan.js';
 import CL from 'clipper-lib';
 import { model } from './heights.mjs';
 import { P, r2, rnd, same, S, toC, fromC, union, minus, inter, offset, tree, area, orient, inside, centre, rings, roof, split, dividers, stopLines, trafficLights, raiseWalls, stepBack, setApart, cutUp, sound, R, ring } from './shapes.mjs';
@@ -46,7 +46,7 @@ export function ward(i, j, [x0, y0], els, ctx) {
 
   // ---------- houses ----------
   let B = []; for (const e of els) { const t = e.tags || {}; if (e.type === 'node' || !t.building || /^(no|construction|ruins|roof)$/.test(t.building) && t.building !== 'roof' || t.location === 'underground' || +t.layer < 0) continue;
-    for (const p of SPLIT[e.id]?.map(r => [r]) || rings(e)) { const r = p.map((q, i) => orient(q.filter((a, k) => Math.hypot(a[0] - q[(k + 1) % q.length][0], a[1] - q[(k + 1) % q.length][1]) > .05), i === 0)).filter(q => q.length > 2); if (!r.length) continue; const c = centre(r[0]); if (!wide(c) || ctx.seen(e.id, c, r[0])) continue; const a = Math.abs(area(r[0])) - r.slice(1).reduce((s, h) => s + Math.abs(area(h)), 0); if (a < 3) continue; const hint = TAGS.find(([q, k]) => c[0] > q[0] && c[1] > q[1] && c[0] < q[2] && c[1] < q[3] && k.test(t.building)); if (SPLIT[e.id]) B.push({ id: e.id * 100 + SPLIT[e.id].findIndex(q => q === p[0]), whole: e.id, whole0: a, t, r, c, a }); else B.push({ id: e.id, t: hint ? { ...hint[2], ...t } : t, r, c, a }); } }
+    for (const p of SPLIT[e.id]?.map(r => [r]) || rings(e)) { const r = p.map((q, i) => orient(q.filter((a, k) => Math.hypot(a[0] - q[(k + 1) % q.length][0], a[1] - q[(k + 1) % q.length][1]) > .05), i === 0)).filter(q => q.length > 2); if (!r.length) continue; const c = centre(r[0]); if (!wide(c) || ctx.seen(e.id, c, r[0])) continue; const a = Math.abs(area(r[0])) - r.slice(1).reduce((s, h) => s + Math.abs(area(h)), 0); if (a < 3) continue; const hint = TAGS.find(([q, k]) => c[0] > q[0] && c[1] > q[1] && c[0] < q[2] && c[1] < q[3] && k.test(t.building)); if (SPLIT[e.id]) { const j = SPLIT[e.id].findIndex(q => q === p[0]), n = STEPS[e.id]?.[j]; B.push({ id: e.id * 100 + j, whole: e.id, whole0: a, t: n ? { ...t, height: n * 3.33 + .5 + '', 'building:levels': n + '' } : t, r, c, a }); } else B.push({ id: e.id, t: hint ? { ...hint[2], ...t } : t, r, c, a }); } }
   // a house over the outline belongs to the map when its middle does; those outside are drawn as plain blocks
   B = B.filter(b => ctx.within(b.c)); B.sort((p, q) => p.id - q.id || p.c[0] - q.c[0]);
   // a long house steps down a slope: cut across its length

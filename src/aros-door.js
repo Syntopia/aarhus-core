@@ -22,7 +22,7 @@ function panel() {
 
 export const aros = {
   id: 'aros', name: 'ARoS', doors: DOORS, spots: { start: spot(19.6, 9.6, IN, 1.62, .22), dome: spot(...PASSAGE[36], LOW, Math.atan2(PASSAGE[42][1] - PASSAGE[36][1], PASSAGE[42][0] - PASSAGE[36][0]), .05) /* at the end of the tunnel, a few steps before it */, stairhead: spot(TOWER.c[0], TOWER.c[1] + 1.55, ROOF, -PI / 2), ringstair: spot(TOWER.c[0], TOWER.c[1] + 1.55, RINGZ, -PI / 2), roof: { ...OUT.roof, ledge: 'roof' }, ring: { ...OUT.ring, ledge: 'ring' } },
-  tone(i) { clock = i * (HOLD + FADE) + 1; }, // for looking at one of the Dome's colours
+  tone(i) { clock = i * (HOLD + FADE) + 1; }, // for looking at one of the Dome's colours; a half more is where it turns into the next
   sign(inn, p, z) { const [s, t] = toHall(p.x, p.y); return t < 6 && z < 3.6 ? Math.hypot(s - D[0], t - D[1]) < 20.6 ? 'The Dome: As Seen Below' : 'ARoS, the way to the Dome' : z > 3 && z < 9 ? 'ARoS' : z < 3 ? 'ARoS, lower hall' : 'ARoS, ' + (z < 16 ? 'posters' : z < 21.8 ? 'paintings' : z < 24 ? 'new art' : 'to the roof'); },
   async load({ renderer, folk }) {
     const team = new Worker(new URL('./aros-inside.js', import.meta.url), { type: 'module' }), data = new Promise((ok, no) => { team.onmessage = e => e.data.error ? no(new Error(e.data.error)) : ok(e.data); team.onerror = e => no(new Error('ARoS: ' + e.message)); }).finally(() => team.terminate()); team.postMessage(0);
