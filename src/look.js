@@ -13,13 +13,39 @@ export const DEFAULTS = {
   curve: 0, exposure: 1.05, contrast: 1, saturation: 1.04, warmth: 0, vignette: .16, sharpen: .25, grain: 0,
   ao: true, aoStrength: 1.15, aoRadius: 1.8, aoFar: 160, aoSlices: 3, aoSteps: 4, aoFull: false,
   bloom: true, bloomStrength: .06, bloomFrom: 1,
-  taa: true, fine: true, packed: true, physics: true, scale: 1.5, samples: 4, shadows: true, shadowSize: 3072, fov: 58, fog: 1, rooms: true, glass: 1, city: 1, relief: 1, spill: 1, sound: .7, camShake: 1, camSwing: 1, dolly: 0, view: 0, split: false,
+  taa: true, fine: true, packed: true, physics: true, autoScale: false, scale: 1.5, samples: 4, shadows: true, shadowSize: 3072, fov: 58, fog: 1, rooms: true, glass: 1, city: 1, relief: 1, spill: 1, sound: .7, camShake: 1, camSwing: 1, dolly: 0, view: 0, split: false,
 };
+const oldLow = { fine: false, taa: true, scale: 1, samples: 2, ao: true, aoSlices: 2, aoSteps: 3, aoFull: false, bloom: false, shadowSize: 2048 };
 export const PRESETS = {
-  Low: { fine: false, taa: true, scale: 1, samples: 2, ao: true, aoSlices: 2, aoSteps: 3, aoFull: false, bloom: false, shadowSize: 2048 },
-  Standard: { fine: true, taa: true, scale: 1.5, samples: 4, ao: true, aoSlices: 3, aoSteps: 4, aoFull: false, bloom: true, shadowSize: 3072 },
-  High: { fine: true, taa: true, scale: 2, samples: 4, ao: true, aoSlices: 4, aoSteps: 6, aoFull: true, bloom: true, shadowSize: 4096 },
+  Low: { fine: false, autoScale: true, taa: false, scale: 1, samples: 0, ao: false, aoSlices: 2, aoSteps: 3, aoFull: false, bloom: false, shadows: false, shadowSize: 1024, rooms: false },
+  Standard: { fine: true, autoScale: false, taa: true, scale: 1.5, samples: 4, ao: true, aoSlices: 3, aoSteps: 4, aoFull: false, bloom: true, shadows: true, shadowSize: 3072, rooms: true },
+  High: { fine: true, autoScale: false, taa: true, scale: 2, samples: 4, ao: true, aoSlices: 4, aoSteps: 6, aoFull: true, bloom: true, shadows: true, shadowSize: 4096, rooms: true },
 };
+export const matchesPreset = (settings, preset) => Object.entries(preset).every(([key, value]) => settings[key] === value);
+// Preset buttons also reset adjustments such as exposure and sharpen. Driving,
+// camera motion and audio preferences are independent of picture quality.
+const pictureKeys = Object.keys(DEFAULTS).filter(k => !['physics', 'camShake', 'camSwing', 'dolly', 'sound'].includes(k));
+export const picture = settings => Object.fromEntries(pictureKeys.map(k => [k, settings[k] ?? DEFAULTS[k]]));
+export const quality = settings => Object.keys(PRESETS).find(n => matchesPreset(settings, picture(PRESETS[n]))) || 'Custom';
+// Upgrade only an exact match saved by the old panel. Keep unrelated choices (camera, sound, etc.).
+export function upgradeLow(o) {
+  if (!o.presetVersion && matchesPreset(o, oldLow)) Object.assign(o, PRESETS.Low);
+  if (o.presetVersion === 2 && matchesPreset(o, { ...PRESETS.Low, scale: .75 })) o.scale = PRESETS.Low.scale;
+  return o;
+}
+// Check a second at a time. Leave some headroom before going up, as resizing
+// recreates the screen buffers. A single slow second should not change the picture.
+export function resolution() {
+  let slow = 0, fast = 0;
+  return (fps, scale, limit) => {
+    slow = fps > 0 && fps < (scale <= .75 ? 20 : 28) ? slow + 1 : 0;
+    fast = fps > 45 ? fast + 1 : 0;
+    if (slow < 2 && fast < 4) return scale;
+    const next = slow ? Math.max(.5, scale - .125) : scale + .125;
+    slow = fast = 0;
+    return Math.min(limit, next);
+  };
+}
 // the picture as it was before any of this
 export const PLAIN = { curve: 0, exposure: 1, contrast: 1, saturation: 1, warmth: 0, vignette: 0, sharpen: 0, grain: 0, ao: false, bloom: false, taa: false };
 
@@ -36,7 +62,34 @@ vec3 posAt(vec2 u){u=(floor(u*uFull)+.5)/uFull;float z=zAt(u);return vec3((u*2.-
 vec3 normalAt(vec2 u,vec3 p){vec2 e=1./uFull;vec3 l=p-posAt(u-vec2(e.x,0.)),r=posAt(u+vec2(e.x,0.))-p,d=p-posAt(u-vec2(0.,e.y)),t=posAt(u+vec2(0.,e.y))-p;return normalize(cross(abs(l.z)<abs(r.z)?l:r,abs(d.z)<abs(t.z)?d:t));}`;
 const pass = (fragmentShader, uniforms, more = {}) => new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: 'varying vec2 vUv;\n' + fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false, ...more }));
 
+// The driver may still be compiling a pipeline or uploading textures after the
+// CPU has submitted a new scene. Test completion without blocking the browser.
+export function firstPicture(gl) {
+  let requested = false, fence;
+  function reset() {
+    if (fence) gl.deleteSync(fence);
+    requested = false; fence = undefined;
+  }
+  return {
+    reset,
+    // Do not queue more copies of the same view behind an expensive upload.
+    get pending() { return !!fence; },
+    ready() {
+      if (!requested) { requested = true; return false; }
+      if (fence === undefined) return false;
+      // A failed sync allocation should not prevent the clip from playing.
+      if (fence && gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED) return false;
+      reset();
+      return true;
+    },
+    drawn() {
+      if (requested && fence === undefined) fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    }
+  };
+}
+
 export function look(renderer, saved = {}, night = { value: 0 }) {
+  const first = firstPicture(renderer.getContext());
   const paint = new THREE.Color(), s = { ...DEFAULTS, ...saved }, size = new THREE.Vector2(), V = v => ({ value: v }), half = (w, h, o = {}) => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, ...o });
   renderer.toneMapping = THREE.NoToneMapping; renderer.info.autoReset = false; // tone mapping happens at the end, on the whole picture
   let main, lit, over, aoA, aoB, chain = [], built = ''; const out = { rain: null, things: null }; // set by main.js: what is laid on top afterwards, and what moves
@@ -125,7 +178,13 @@ gl_FragColor.rgb+=(rnd(gl_FragCoord.xy+uT)-.5)*(1./255.+uGrain*.12);if(uSplit>0.
     const a = s.aoFull ? 1 : 2, aw = Math.ceil(w / a), ah = Math.ceil(h / a), near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }; aoA = half(aw, ah, near); aoB = half(aw, ah, near); chain = []; for (let i = 0, x = w, y = h; i < 6; i++) chain.push(half(x = Math.max(2, x >> 1), y = Math.max(2, y >> 1)));
   }
   const draw = (q, to, clear = true) => { renderer.setRenderTarget(to); renderer.autoClear = clear; q.render(renderer); };
-  function render(scene, camera, plain) { // plain: the unchanged picture, used for the views from above
+  function setAO(o) {
+    const d = ao.material.defines;
+    if (d.SLICES !== o.aoSlices || d.STEPS !== o.aoSteps) { d.SLICES = o.aoSlices; d.STEPS = o.aoSteps; ao.material.needsUpdate = true; }
+  }
+  function render(scene, camera, plain) {
+    if (!plain && first.pending) return;
+    // plain: the unchanged picture, used for the views from above
     const o = plain ? { ...s, ...PLAIN, view: 0, split: false } : s; renderer.info.reset(); renderer.getDrawingBufferSize(size); build(size.x, size.y);
     const smooth = o.taa && camera.isPerspectiveCamera && (o.view === 0 || o.view === 4), rain = out.rain, falls = smooth && rain?.visible; if (!smooth && time.made) { time.drop(); lit?.dispose(); over?.dispose(); lit = over = null; }
     // rain falls too fast to be found again in the next picture and would be smoothed away, so it is laid on top afterwards
@@ -133,7 +192,7 @@ gl_FragColor.rgb+=(rnd(gl_FragCoord.xy+uT)-.5)*(1./255.+uGrain*.12);if(uSplit>0.
     const p = camera.projectionMatrix.elements; shared.tDepth.value = main.depthTexture; shared.uP.value.set(p[0], p[5], p[10], p[14]); shared.uFull.value.copy(size);
     const wantAo = (o.ao || o.view === 1) && camera.isPerspectiveCamera, wantBloom = o.bloom || o.view === 4;
     if (wantAo) {
-      const d = ao.material.defines; if (d.SLICES !== o.aoSlices || d.STEPS !== o.aoSteps) { d.SLICES = o.aoSlices; d.STEPS = o.aoSteps; ao.material.needsUpdate = true; }
+      setAO(o);
       aoU.uR.value = o.aoRadius; aoU.uFar.value = o.aoFar; aoU.uH.value = aoA.height; draw(ao, aoA); blurU.tAO.value = aoA.texture; blurU.uPx.value.set(1 / aoA.width, 1 / aoA.height); draw(blur, aoB);
     }
     aoOn.tAO.value = aoB.texture; aoOn.uAoPx.value.set(1 / aoB.width, 1 / aoB.height); aoOn.toneMappingExposure.value = renderer.toneMappingExposure; let scenery = main, shadedYet = false;
@@ -148,11 +207,44 @@ gl_FragColor.rgb+=(rnd(gl_FragCoord.xy+uT)-.5)*(1./255.+uGrain*.12);if(uSplit>0.
     }
     const E = endU; E.tScene.value = scenery.texture; E.tRaw.value = main.texture; E.uOver.value = falls ? 1 : 0; E.tOver.value = falls ? over.texture : null; E.tBloom.value = chain[0].texture; E.uAo.value = o.ao && wantAo && !shadedYet ? o.aoStrength : 0; E.uBloom.value = o.bloom ? o.bloomStrength * (1 + .8 * night.value) : 0;
     E.uCurve.value = o.curve; E.uGain.value = o.exposure * LEVEL[o.curve]; E.uGrade.value.set(o.contrast, o.saturation, o.warmth, 0); E.uVig.value = o.vignette; E.uSharp.value = o.sharpen + (smooth && o.sharpen ? .2 : 0); /* blending over time softens a little */ E.uGrain.value = o.grain; E.uT.value = o.grain ? Math.random() * 500 : 0; E.uView.value = o.view; E.uSplit.value = o.split ? .5 : 0;
-    draw(end, null); renderer.autoClear = true;
+    draw(end, null); renderer.autoClear = true; first.drawn();
   }
   // prepare all materials for drawing into the high dynamic range image
-  async function compile(scene, camera) { renderer.getDrawingBufferSize(size); build(size.x, size.y); renderer.setRenderTarget(main); const done = renderer.compileAsync(scene, camera); renderer.setRenderTarget(null); await done; }
+  async function compile(scene, camera, batch = scene) {
+    renderer.getDrawingBufferSize(size); build(size.x, size.y);
+    // A large instanced group can pass the frustum test even when the group's
+    // centre is kilometres away. Include its shaders, without drawing its geometry.
+    return warm(batch, scene, camera);
+  }
   // get something that joins later ready before it is seen, so the picture does not stop for it
-  async function warm(o, scene, camera) { renderer.setRenderTarget(main); const done = renderer.compileAsync(o, camera, scene); renderer.setRenderTarget(null); await done; }
-  return { s, render, compile, warm, out, forget: time.forget, screen: { drops: endU.uDrops, time: endU.uWipe } };
+  async function warm(o, scene, camera) { if (!main) return; // the first compile covers objects added before startup
+    const previous = renderer.getRenderTarget();
+    try { renderer.setRenderTarget(main); return renderer.compileAsync(o, camera, scene); }
+    finally { renderer.setRenderTarget(previous); }
+  }
+  // Post-processing uses unlit fullscreen passes, without the city's lights or
+  // fog. Prepare their actual materials before first use at the new quality.
+  function compileEffects(camera) {
+    renderer.getDrawingBufferSize(size); build(size.x, size.y);
+    const effects = new THREE.Scene(), passes = [];
+    const smooth = s.taa && (s.view === 0 || s.view === 4);
+    if (s.ao || s.view === 1) {
+      setAO(s); passes.push(ao, blur);
+      if (smooth && s.ao && !s.split) passes.push(shade);
+    }
+    if (smooth) { effects.add(new THREE.Mesh(time.boxes.geometry, time.boxes.material)); passes.push(time.blend); }
+    if (s.bloom || s.view === 4) passes.push(down, up);
+    if (!passes.length) return;
+    effects.add(new THREE.Mesh(undefined, passes.map(q => q.material)));
+    return warm(effects, effects, camera);
+  }
+  // Three waits for linking in compileAsync but reads uniforms and the shader log
+  // on first use. Finish those synchronous driver queries before a Low clip opens.
+  function prepared() {
+    const programs = renderer.info.programs;
+    if (programs.some(p => !p.isReady())) return false;
+    for (const p of programs) p.getUniforms();
+    return true;
+  }
+  return { s, render, compile, compileEffects, warm, prepared, first, out, targets: () => [main, aoA, aoB, lit, over, ...chain, ...time.targets()], forget: time.forget, screen: { drops: endU.uDrops, time: endU.uWipe } };
 }

@@ -10,9 +10,9 @@ import { terrace, SOFFIT } from './dokk-plan.js';
 import { BLOCK, SIDE } from './tiles.js';
 
 // K: blocks to a side. walls: colour of each house. spill(block): asks a worker to draw the light on the ground there
-export function townMaps({ renderer, city, cells, walls, K }) {
+export function townMaps({ renderer, city, cells, walls, K, daylight = DAY }) {
   const [X0, Y0] = city.frame, { NX, NY } = cells, size = K * BLOCK, target = (n, o = {}) => { const t = new THREE.WebGLRenderTarget(n, n, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, ...o }); return t; };
-  const field = target(K * SIDE, { format: THREE.RGFormat }), town = target(size), spill = target(size), day = new THREE.WebGLArrayRenderTarget(K * DAY, K * DAY, 8, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
+  const field = target(K * SIDE, { format: THREE.RGFormat }), town = target(size), spill = target(size), day = new THREE.WebGLArrayRenderTarget(K * daylight, K * daylight, 8, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
   W.wField.value = field.texture; W.wTown.value = town.texture; W.uSpill.value = spill.texture; T.uLight.value = day.texture; W.wFrame.value.set(X0, -Y0, size, size); const mid = W.wMid.value;
   // which houses, and which roofs one can stand under, touch a block
   const lists = new Map(), low = [[terrace, SOFFIT], [deck, DECK - BEAM], ...city.under.map(u => [u.r, u.h])], span = r => { let a = 1 / 0, b = 1 / 0, c = -1 / 0, d = -1 / 0; for (const [x, y] of r) { if (x < a) a = x; if (x > c) c = x; if (y < b) b = y; if (y > d) d = y; } return [a, b, c, d].map((v, i) => Math.floor((v - (i & 1 ? Y0 : X0) + (i < 2 ? -1 : 1)) / BLOCK)); };
@@ -29,7 +29,7 @@ export function townMaps({ renderer, city, cells, walls, K }) {
   const walk = (i, j) => { const inside = cells.has(i, j); dist.image.data.set(cells.at(i, j).subarray(0, SIDE * SIDE)); dist.needsUpdate = true; const c = layer(i, j, l => l.b.forEach(b => fill(b.r, `rgb(${(b.tone || walls.get(b) || [150, 140, 130]).map(v => v | 0).join()})`))), h = layer(i, j, l => l.b.forEach(b => fill(b.r, `rgb(${Math.min(255, b.H * 4) | 0},0,0)`)));
     for (let k = 0; k < c.length; k += 4) c[k + 3] = inside ? h[k] : 0; plain.image.data.set(c); plain.needsUpdate = true; roof.image.data.set(layer(i, j, l => l.r.forEach(([r, h]) => fill([r], `rgb(${h * 16 | 0},0,0)`)))); roof.needsUpdate = true;
     two.uniforms.a.value = dist; two.uniforms.b.value = roof; into(field, SIDE, i, j, two); one.uniforms.a.value = plain; into(town, BLOCK, i, j, one); into(spill, BLOCK, i, j, none); /* the lamps of the place that lay here before */ };
-  const light = (i, j, k) => { bake.at(X0 + i * BLOCK, -Y0 - j * BLOCK, k); into(day, DAY, i, j, bake.mat, k); };
+  const light = (i, j, k) => { bake.at(X0 + i * BLOCK, -Y0 - j * BLOCK, k); into(day, daylight, i, j, bake.mat, k); };
   const glow = (i, j, d) => { plain.image.data.set(d); plain.needsUpdate = true; one.uniforms.a.value = plain; into(spill, BLOCK, i, j, one); };
 
   // the square: a and b are the numbers of its first block. now: what holds true, in metres east and north from the corner of the grid

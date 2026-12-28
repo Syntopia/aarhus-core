@@ -73,5 +73,5 @@ vec3 o=hard(fromY(mix(k,c,g)));gl_FragColor=any(isnan(o))||any(isinf(o))?now:vec
     U.tNow.value = from.texture; U.tPast.value = past.texture; U.tMove.value = move.texture; U.uFresh.value = fresh ? 1 : 0; draw(blend, now); const out = now; now = past; past = out;
     pastPv.copy(pv); pastEye.copy(eye); last = camera; fresh = false; return out;
   }
-  return { shift, resolve, drop, forget() { fresh = true; }, get made() { return !!now; } };
+  return { shift, resolve, drop, boxes, blend, targets: () => [past, now, move], forget() { fresh = true; }, get made() { return !!now; } };
 }

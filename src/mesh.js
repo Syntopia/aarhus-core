@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { W, NOISE, WET, CURTAIN, HILL, WIND } from './weather.js';
+import { lean } from './lean.js';
 import { R, ROOMS } from './rooms.js';
 export const relief = { uRelief: { value: 1 } };
 // Growing vertex buffers for large merged meshes. Everything is quads and triangles with
@@ -124,21 +125,39 @@ vec2 g=min(e,vec2(.6,1.75)-e);float w=max(.006,px*.7),j=max(smoothstep(w*2.2,w*.
 // One material draws the whole city. World-space tangents come from the uv derivatives.
 export function cityMaterial({ surf, norm, sheet, mask, letters, night }) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
+  if (lean.on) m.defines.LIGHT_SURFACES = 1;
+  // vD is a material id and a per-face seed. Perspective interpolation changes
+  // the last bits of even a constant seed, which the pane hashes amplify into glitter.
   const u = { uSurf: { value: surf }, uNorm: { value: norm }, uSheet: { value: sheet }, uMask: { value: mask }, uLetters: { value: letters }, uNight: night, ...W, ...R, ...relief };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = 'attribute vec4 aT;attribute float aL;attribute vec2 aS;varying vec4 vT,vG;varying vec2 vD,vUvw;varying vec3 vWp,vWn;varying float vUp;uniform float wTime;\n' + HILL + WIND + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + UNPACK + 'vWp=(modelMatrix*vec4(position,1.)).xyz;if(aD.x>0.&&aD.x-floor(aD.x)>.2){float f=wTime*5.+dot(vWp,vec3(2.1,0.,2.1));transformed+=gust(vWp.xz)*.10*vec3(wWind.x*(.5+sin(f)),.5+.7*sin(f*1.27+1.),wWind.y*(.5+sin(f)));}vT=vec4(aT.rgb,sc<.5?0.:sc<1.5?.588:sc<2.5?.698:1.);vG=aG;vD=aD;vUvw=uvw;vUp=vWp.y-wG(vWp.xz);vWn=normal;');
+    s.vertexShader = 'attribute vec4 aT;attribute float aL;attribute vec2 aS;varying vec4 vT,vG;flat varying vec2 vD;varying vec2 vUvw;varying vec3 vWp,vWn;varying float vUp;uniform float wTime;\n' + HILL + WIND + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + UNPACK + 'vWp=(modelMatrix*vec4(position,1.)).xyz;if(aD.x>0.&&aD.x-floor(aD.x)>.2){float f=wTime*5.+dot(vWp,vec3(2.1,0.,2.1));transformed+=gust(vWp.xz)*.10*vec3(wWind.x*(.5+sin(f)),.5+.7*sin(f*1.27+1.),wWind.y*(.5+sin(f)));}vT=vec4(aT.rgb,sc<.5?0.:sc<1.5?.588:sc<2.5?.698:1.);vG=aG;vD=aD;vUvw=uvw;vUp=vWp.y-wG(vWp.xz);vWn=normal;');
     s.fragmentShader = `precision highp sampler2DArray;uniform sampler2DArray uSurf,uNorm;uniform sampler2D uSheet,uMask,uLetters;uniform float uNight;
-varying vec4 vT,vG;varying vec2 vD,vUvw;varying vec3 vWp,vWn;varying float vUp;float gRough,gNear,gFilm,gPud,gPane,gSun;uniform float uRelief;vec3 gGlow,gNor;
+varying vec4 vT,vG;flat varying vec2 vD;varying vec2 vUvw;varying vec3 vWp,vWn;varying float vUp;float gRough,gNear,gFilm,gPud,gPane,gSun;uniform float uRelief;vec3 gGlow,gNor;
 ${NOISE}${WET}${CURTAIN}${ROOMS}${COPPER}
 ` + s.fragmentShader
       .replace('#include <lights_pars_begin>', '#include <lights_pars_begin>\n' + RELIEF)
       .replace('#include <color_fragment>', `
 vec2 gStep=vec2(length(dFdx(vWp)),length(dFdy(vWp)));gPane=0.;gFilm=0.;gPud=0.;gGlow=vec3(0.);gNor=vec3(0.,0.,1.);vec3 tint=pow(vT.rgb,vec3(2.2));float lay=floor(vD.x+.5);vec3 col;
 gSun=1.;
-if(lay>-.5){vec2 q=vUvw/2.4,gx=dFdx(q),gy=dFdy(q);vec4 s;if(sink(q,lay)){s=textureGrad(uSurf,vec3(q,lay),gx,gy);gNor.xy=textureGrad(uNorm,vec3(q,lay),gx,gy).xy*2.-1.;}else{s=texture(uSurf,vec3(q,lay));gNor.xy=texture(uNorm,vec3(q,lay)).xy*2.-1.;}gNor.z=sqrt(max(0.,1.-dot(gNor.xy,gNor.xy))); /* packed textures hold only two of the three */ s.r*=1.275;
+if(lay>-.5){
+#ifdef LIGHT_SURFACES
+  // One colour lookup and one normal lookup. Keep the same paving, wet roads and roof colours.
+  vec3 uvw=vec3(vUvw/2.4,lay);vec4 s=texture(uSurf,uvw);s.r*=1.275;
+  gNor.xy=texture(uNorm,uvw).xy*2.-1.;gNor.z=sqrt(max(0.,1.-dot(gNor.xy,gNor.xy)));
+#else
+  vec2 q=vUvw/2.4,gx=dFdx(q),gy=dFdy(q);vec4 s;if(sink(q,lay)){s=textureGrad(uSurf,vec3(q,lay),gx,gy);gNor.xy=textureGrad(uNorm,vec3(q,lay),gx,gy).xy*2.-1.;}else{s=texture(uSurf,vec3(q,lay));gNor.xy=texture(uNorm,vec3(q,lay)).xy*2.-1.;}gNor.z=sqrt(max(0.,1.-dot(gNor.xy,gNor.xy))); /* packed textures hold only two of the three */ s.r*=1.275;
+#endif
   vec3 second=lay<.5?mix(vec3(.42,.39,.34),vec3(.16,.14,.12),vT.a):lay>7.5&&lay<8.5?vec3(.42):tint*(lay>9.5&&lay<10.5?.35:.5);
-  col=mix(tint*s.r*s.r,second,s.g);gRough=s.b;if(lay>2.5&&lay<3.5&&tint.g>tint.r*1.35&&tint.g>tint.b*1.05)col=copper(vUvw,max(gStep.x,gStep.y),gRough)*(.55+1.1*tint.g);
+  col=mix(tint*s.r*s.r,second,s.g);gRough=s.b;
+#ifdef LIGHT_SURFACES
+  float wet=wWet*wOpen(vWp);
+  if(vWn.y>.3 && abs(lay-11.)>.5){
+    col*=mix(1.,.4,wet); gRough=mix(gRough,.42,wet);
+    gFilm=wet*(.34+.36*smoothstep(.62,.2,s.a)); if(abs(lay-8.)<.5)gNor.xy*=.45;
+  }else col*=1.-.18*wet;
+#else
+  if(lay>2.5&&lay<3.5&&tint.g>tint.r*1.35&&tint.g>tint.b*1.05)col=copper(vUvw,max(gStep.x,gStep.y),gRough)*(.55+1.1*tint.g);
   float open=wOpen(vWp),wet=wWet*open;
   if(abs(vWn.y)<.5){float d=vn(vec2((vWp.x+vWp.z)*.35,vUp*.16+vD.y*9.))*.7+vn(vec2((vWp.x-vWp.z)*2.2,vUp*.3))*.3;col*=.8+.34*d;col*=mix(.62,1.,smoothstep(-.1,1.5,vUp+d*.7));
     // rain streaks, soot under sills, pale salts on brick, green at the foot
@@ -164,6 +183,7 @@ if(lay>-.5){vec2 q=vUvw/2.4,gx=dFdx(q),gy=dFdy(q);vec4 s;if(sink(q,lay)){s=textu
       else if(ty<3.5)col*=1.-.55*tn*smoothstep(1.,.45,abs(c.y))*smoothstep(-1.,-.3,c.x)*smoothstep(1.,.5,c.x)*(.55+.45*vn(vWp.xz*23.)); // rubber
       else{float k=smoothstep(.05,.2,r);col=mix(col,vec3(.115,.105,.092)*(.5+.9*vn(vWp.xz*38.)),k);col*=1.-.5*smoothstep(.12,.02,abs(r-.1));more=smoothstep(.2,.4,r);} // hole
       more*=wet;col=mix(col,col*.5,more);gRough=mix(gRough,.3,more);gNor=normalize(mix(gNor,vec3(0.,0.,1.),more));gPud=max(gPud,more);gFilm=max(gFilm,more);}}
+#endif
 }else if(lay>-1.5){vec4 s=texture2D(uSheet,vUvw),k=texture2D(uMask,vUvw);col=s.rgb*mix(vec3(1.),tint,k.r);gRough=mix(.6,.06,k.g);
   float on=step(vT.a>.5?.12:.56,h11(vD.y*7.31+.13));vec4 cu=vec4(0.);if(vG.z>.01&&vT.a<.5){cu=curtain(vG.xy,vG.zw*6.375,vD.y);cu.a*=k.g;}col=mix(col,cu.rgb*.42,cu.a);col+=k.g*(1.-cu.a)*.022*smoothstep(.35,.8,vn(vWp.xz*1.3+vUp*1.7));gRough+=k.g*.1*vn(vec2(vWp.x+vWp.z,vUp*.6)*3.);vec3 warm=mix(vec3(1.,.62,.28),vec3(1.,.84,.62),h11(vD.y*3.7));gGlow=mix(s.rgb*1.6+.10,cu.rgb*(.62+.25*vG.y),cu.a)*(vT.a>.5?1.:.28+.72*h11(vD.y*2.9+.6))*warm*k.g*on*uNight*(vT.a>.5?1.15:.95);
   if(vG.z>.01&&k.g>.02){gPane=k.g;gGlow=pane(vWp,normalize(vWn),vG.xy,vG.zw*6.375,int((vD.x+1.)/.025+.5),vD.y,vT.a>.5?1.:on,cu,sqrt(gStep.x*gStep.y))*k.g;col=mix(col,cu.rgb*.42*cu.a,k.g);}

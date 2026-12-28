@@ -21,6 +21,14 @@ npm install
 npm run dev
 ```
 
+For slower graphics cards, append `?quality=low` to the game URL to start directly on Low. Or press **G**, select **Low** and reload when prompted. Low uses simpler surfaces and a shorter view at street level. It starts at up to 1× resolution and can drop to 0.5× to keep up. During the tour, Low applies automatic resolution changes between clips. Turn off **Auto resolution** to use a fixed resolution.
+
+On desktop, click **FPS** or press **F** to cycle between a single line, the full frame rate graph and off. Click the line to toggle the graph. The purple **Shaders** dots mark WebGL compilation requests. Hover over a dot to see how many requests were made. Their timing shows when the game submitted the work. The graphics driver may finish later.
+
+Click the gear or press **G** to open Graphics. Switching presets shows the current step and elapsed time until the first frame is ready. On supported browsers the shader counter includes only new programs. Use **Reload to apply detail changes** when prompted to finish changing texture detail.
+
+Changing picture settings selects **Custom**. Pick **Low**, **Standard** or **High** to restore that preset, or **Custom** to return to the last edited picture. The graphics panel shows the active card, estimated GPU memory, JavaScript heap (when available) and geometry memory. These figures can overlap. Memory sampling runs only while the panel is visible.
+
 Everything the game needs is in the repository. Raw sources are not: [data/README.md](data/README.md) says where they came from and how to rebuild the map. [docs/FILES.md](docs/FILES.md) explains the code, [AGENTS.md](AGENTS.md) how it is made. Every push to `main` publishes the site.
 
 ## Licence and credits

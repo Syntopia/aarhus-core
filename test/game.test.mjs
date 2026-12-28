@@ -16,6 +16,105 @@ let workers = []; globalThis.Worker = class { constructor() { this.got = []; wor
 const { insides } = await import('../src/inside.js'), { storehouse } = await import('../src/store.js'), { crew, again } = await import('../src/crew.js'), { homes } = await import('../src/homes.js'), { townMaps } = await import('../src/townmaps.js'), { foot } = await import('../src/foot.js'), { steady } = await import('../src/watch.js'), { scan } = await import('../scripts/zfight.js'), { join, cells } = await import('../src/tiles.js'), { lean } = await import('../src/lean.js');
 lean.on = true; lean.k = 2; // three workers: [0] land, [1] paint, [2] walls
 
+test('loading reports ready shaders from the submitted batch and stops polling after success or failure', async t => {
+  const { showCompilation } = await import('../src/loading.js');
+  const timers = new Set(), reported = [], progress = (n, of) => reported.push([n, of]);
+  t.mock.method(globalThis, 'setInterval', fn => { timers.add(fn); return fn; });
+  t.mock.method(globalThis, 'clearInterval', fn => timers.delete(fn));
+  let ready = 1;
+  const renderer = { extensions: { has: () => true }, info: { programs: [0, 1, 2].map(i => ({ isReady: () => i < ready })) } };
+  let finish;
+  const loading = showCompilation(renderer, new Promise(resolve => { finish = resolve; }), progress);
+  renderer.info.programs.push({ isReady: () => false });
+  ready = 2; for (const tick of timers) { tick(); tick(); }
+  ready = 3; finish(); await loading;
+  assert.deepEqual(reported, [[1, 3], [2, 3], [3, 3]]);
+  assert.equal(timers.size, 0);
+  await assert.rejects(showCompilation(renderer, Promise.reject(Error('context lost')), progress), /context lost/);
+  assert.equal(timers.size, 0);
+  renderer.extensions.has = () => false;
+  await showCompilation(renderer, Promise.resolve(), () => assert.fail('no driver progress available'));
+  assert.equal(timers.size, 0);
+});
+
+test('preset progress counts only new programs and never polls a cached shader', async () => {
+  const { showCompilation } = await import('../src/loading.js');
+  const cached = { isReady: () => assert.fail('cached program') };
+  const renderer = { extensions: { has: () => true }, info: { programs: [cached] } };
+  const before = new Set(renderer.info.programs), seen = [];
+  const count = (n, of) => seen.push([n, of]);
+  await showCompilation(renderer, Promise.resolve(), count, before);
+  assert.deepEqual(seen, []);
+  let ready = false;
+  renderer.info.programs.push({ isReady: () => true }, { isReady: () => ready });
+  await showCompilation(renderer, Promise.resolve().then(() => { ready = true; }), count, before);
+  assert.deepEqual(seen, [[1, 2], [2, 2]]);
+});
+
+test('a preset waits for the GPU without blocking and releases its fence', async t => {
+  const { waitForPicture } = await import('../src/loading.js');
+  const fence = {}, calls = [];
+  const gl = {
+    TIMEOUT_EXPIRED: 1, fenceSync: () => fence, flush: () => calls.push('flush'),
+    clientWaitSync(f, flags, timeout) {
+      assert.equal(f, fence); assert.equal(flags, 0); assert.equal(timeout, 0);
+      calls.push('poll'); return calls.length === 2 ? this.TIMEOUT_EXPIRED : 2;
+    },
+    deleteSync(f) { assert.equal(f, fence); calls.push('free'); },
+  };
+  const original = globalThis.requestAnimationFrame;
+  t.after(() => { if (original) globalThis.requestAnimationFrame = original; else delete globalThis.requestAnimationFrame; });
+  globalThis.requestAnimationFrame = resolve => { calls.push('paint'); resolve(); };
+  await waitForPicture(gl);
+  assert.deepEqual(calls, ['flush', 'poll', 'paint', 'poll', 'free']);
+  gl.clientWaitSync = () => { throw Error('lost'); };
+  await assert.rejects(waitForPicture(gl), /lost/);
+  assert.deepEqual(calls.slice(-2), ['flush', 'free']);
+  gl.fenceSync = () => null;
+  await waitForPicture(gl);
+});
+
+function materialShader(m) {
+  const { vertexShader, fragmentShader } = THREE.ShaderLib.physical;
+  const s = { uniforms: {}, vertexShader, fragmentShader };
+  m.onBeforeCompile(s);
+  return { key: m.customProgramCacheKey(), source: [s.vertexShader, s.fragmentShader], u: s.uniforms };
+}
+
+test('vehicles and shelter panes share programs while retaining their individual settings', async () => {
+  const { bodyMaterial } = await import('../src/cars.js'), { clearGlass } = await import('../src/shatter.js');
+  const body = flags => materialShader(bodyMaterial({ f: 1, b: -1, r: .3, W: 2, belt: .8, ...flags }, { size: new THREE.Vector4() }, { value: 0 }));
+  const base = body({});
+  for (const flags of [{}, { pol: true }, { amb: true }, { bus: true }]) {
+    const s = body(flags);
+    assert.equal(s.key, base.key); assert.deepEqual(s.source, base.source);
+    assert.equal(s.u.emergency.value, !!(flags.pol || flags.amb)); assert.equal(s.u.isBus.value, !!flags.bus);
+  }
+  const a = materialShader(clearGlass(.25, 2)), b = materialShader(clearGlass(.5, 3));
+  assert.equal(a.key, b.key); assert.deepEqual(a.source, b.source);
+  assert.deepEqual(a.u.uPaneSize.value.toArray(), [.25, 1.75]); assert.deepEqual(b.u.uPaneSize.value.toArray(), [.5, 2.5]);
+});
+
+test('Low shares environment lighting without changing the default fill or merging ground and wall shaders', async () => {
+  const { cityLit, soften } = await import('../src/light.js'), { weatherize } = await import('../src/weather.js');
+  const a = new THREE.MeshStandardMaterial(), b = new THREE.MeshStandardMaterial();
+  soften(b); b.userData.fill.value = .42;
+  cityLit(a); cityLit(b);
+  const x = materialShader(a), y = materialShader(b);
+  assert.equal(x.key, y.key); assert.deepEqual(x.source, y.source);
+  assert.equal(x.u.uFill.value, -1); assert.equal(y.u.uFill.value, .42);
+  const wet = ground => { const m = new THREE.MeshStandardMaterial(); weatherize(m, ground); cityLit(m); return materialShader(m); };
+  assert.notEqual(wet(true).key, wet(false).key);
+});
+
+test('window seeds are constant over each pane while texture coordinates interpolate', async () => {
+  const { cityMaterial } = await import('../src/mesh.js'), { paneMesh } = await import('../src/rooms.js');
+  for (const s of materialShader(cityMaterial({})).source) {
+    assert.match(s, /flat varying vec2 vD;/); assert.match(s, /;varying vec2 vUvw;/);
+  }
+  for (const s of materialShader(paneMesh([]).material).source) assert.match(s, /flat varying float vLit;/);
+});
+
 const start = () => { workers = []; const team = crew({ core: null, tiles: [] }); team.surfaces.catch(noop); team.goods.catch(noop); team.cars.catch(noop); return team; };
 const quarter = team => { const h = homes({ scene: new THREE.Scene(), city: { frame: [0, 0], buildings: [{ c: [10, 10] }, { c: [585, 585] }] }, count: [2, 2], team, store: { keep: noop, forget: noop }, plain: { real: noop }, arrive: f => f(), crowns: noop, reach: 900, near: 250, home: { x: 0, y: 0 } }); h.begin({}); return h; };
 const answer = (key, more = { shops: [] }) => workers.find(w => !w.dead && w.jobs('house').some(d => d.data.key === key)).say('house', { key, ...more });
@@ -61,7 +160,143 @@ test('a car on the bridge does not push who walks below', () => {
   const push = up => { const w = walker({ x: 36, y: -14.8, h: 0, up: true }); Object.assign(w.p, { x: 36, y: -15, h: 0, vx: 0, vy: 0, up }); w.walk(1 / 60, () => 0); return Math.hypot(w.p.x - 36, w.p.y + 15); }; assert.equal(push(false), 0); assert.ok(push(true) > .5);
 });
 
+test('shader dots track actual requests even if the program count stays the same', async () => {
+  const { events, frame, watchShaders } = await import('../src/watch.js');
+  const sent = [], gl = { compileShader(shader) { assert.equal(this, gl); sent.push(shader); } };
+  const info = { programs: [{}], memory: { geometries: 0, textures: 0 } };
+  const start = events.length;
+  watchShaders(gl);
+  frame(1, 0, info);
+  assert.equal(events.slice(start).filter(e => e.kind === 'shader').length, 0);
+  gl.compileShader('vertex'); gl.compileShader('fragment');
+  frame(17, 0, info);
+  assert.deepEqual(sent, ['vertex', 'fragment']);
+  assert.equal(events.slice(start).filter(e => e.kind === 'shader').reduce((n, e) => n + e.n, 0), 2);
+  assert.equal(events.slice(start).some(e => e.kind === 'card'), false);
+});
+
 test('dragging the window does not stop the drawing', async () => { const at = [], tick = steady(t => at.push(Math.round(t * .06))); for (let i = 0; i < 130; i++) { if (i >= 25 && i <= 85) listeners.resize(); tick(i / .06); } assert.ok(Math.max(...at.slice(1).map((v, i) => v - at[i]).slice(1)) <= 2); });
+
+test('the first frame skips distant shapes and a jump can show them before packing', async () => {
+  const store = storehouse(), eye = new THREE.Vector3();
+  const shape = x => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(18000), 3));
+    const m = new THREE.Mesh(g); m.position.x = x; m.updateMatrixWorld(); store.keep(m, 100); return m;
+  };
+  const here = shape(0), there = shape(500);
+  store.prime(eye);
+  assert.equal(here.layers.mask, 1); assert.equal(there.layers.mask, 0);
+  store.tick(eye); store.tick(eye.set(500, 0, 0)); await sleep(0);
+  assert.equal(there.layers.mask, 1); assert.equal(there.geometry.attributes.position.array.length, 18000);
+});
+
+test('saved Low settings upgrade without overwriting custom settings', async () => {
+  const { PRESETS, upgradeLow } = await import('../src/look.js');
+  const old = { fine: false, taa: true, scale: 1, samples: 2, ao: true, aoSlices: 2, aoSteps: 3, aoFull: false, bloom: false, shadowSize: 2048, sound: .25 };
+  assert.deepEqual(upgradeLow({ ...old }), { ...PRESETS.Low, sound: .25 });
+  for (const change of [{ scale: 1.25 }, { presetVersion: 2 }, PRESETS.Standard, PRESETS.High]) {
+    const custom = { ...old, ...change }; assert.deepEqual(upgradeLow({ ...custom }), custom);
+  }
+});
+
+test('Low retry uses the same preset match as the graphics panel', async () => {
+  const { PRESETS, DEFAULTS, matchesPreset } = await import('../src/look.js');
+  const low = { ...DEFAULTS, ...PRESETS.Low, sound: .25 };
+  assert.equal(matchesPreset(low, PRESETS.Low), true);
+  assert.equal(matchesPreset({ ...low, shadows: true }, PRESETS.Low), false);
+  assert.equal(matchesPreset(PRESETS.Standard, PRESETS.Low), false);
+  assert.equal(matchesPreset({}, PRESETS.Low), false);
+});
+
+test('editing graphics selects Custom and restoring a preset leaves controls and sound alone', async () => {
+  const { PRESETS, DEFAULTS, picture, quality, upgradeLow } = await import('../src/look.js');
+  const s = { ...DEFAULTS, sound: .1, physics: false, camShake: 0 };
+  assert.equal(quality(s), 'Standard');
+  for (const name of Object.keys(PRESETS)) {
+    Object.assign(s, picture(PRESETS[name]));
+    assert.equal(quality(s), name);
+    s.exposure += .1;
+    assert.equal(quality(s), 'Custom');
+    assert.deepEqual([s.sound, s.physics, s.camShake], [.1, false, 0]);
+  }
+  const old = { ...PRESETS.Low, scale: .75, presetVersion: 2 };
+  assert.equal(upgradeLow({ ...old }).scale, 1);
+  assert.equal(upgradeLow({ ...old, shadows: true }).scale, .75);
+});
+
+test('Low waits for a drawn frame at a cut, polls without blocking and frees skipped fences', async () => {
+  const { firstPicture } = await import('../src/look.js');
+  let done = false, made = 0, freed = 0;
+  const gate = firstPicture({
+    TIMEOUT_EXPIRED: 1, fenceSync: () => ++made,
+    clientWaitSync(fence, flags, timeout) { assert.equal(timeout, 0); return done ? 2 : 1; },
+    deleteSync() { freed++; }
+  });
+  gate.drawn(); assert.equal(made, 0);
+  assert.equal(gate.ready(), false); assert.equal(gate.ready(), false);
+  gate.drawn(); gate.drawn(); assert.equal(made, 1); assert.equal(gate.pending, true);
+  assert.equal(gate.ready(), false); done = true;
+  assert.equal(gate.ready(), true); assert.equal(freed, 1); assert.equal(gate.pending, false);
+  assert.equal(gate.ready(), false); gate.drawn(); gate.reset(); assert.equal(freed, 2);
+  assert.equal(gate.ready(), false);
+});
+
+test('texture compression queues encoders and yields while a program is still linking', async () => {
+  const { squeezer } = await import('../src/squeeze.js');
+  let linked = 0, checks = 0;
+  const gl = {
+    getExtension: () => ({ COMPLETION_STATUS_KHR: 10 }), createProgram: () => ({}), createShader: () => ({}),
+    shaderSource: noop, compileShader: noop, attachShader: noop, deleteShader: noop, linkProgram: () => linked++,
+    getProgramParameter(p, key) { assert.equal(key, 10); checks++; return false; }, isContextLost: () => false
+  };
+  const properties = new WeakMap(), t = { image: { width: 256, height: 256 } };
+  properties.set(t, { __webglTexture: {} });
+  const pack = squeezer({ getContext: () => gl, domElement: new EventTarget(), properties });
+  assert.equal(linked, 4); assert.equal(checks, 0);
+  const work = pack(t, 'seven');
+  assert.equal(work.next().done, false); assert.equal(checks, 1);
+  properties.set(t, { __webglTexture: {} });
+  assert.deepEqual(work.next(), { done: true, value: false });
+});
+
+test('memory snapshots count shared buffers and compressed textures once, and skip released textures', async () => {
+  const { memorySnapshot } = await import('../src/gpu-memory.js');
+  const scene = new THREE.Scene(), properties = new WeakMap(), store = { all: new Map(), sums: () => ({ cardMB: 2, plainMB: 3 }) };
+  const geometry = new THREE.BufferGeometry(), map = new THREE.DataTexture(null, 8, 8);
+  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+  scene.add(new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map })), new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map })));
+  const rt = new THREE.WebGLRenderTarget(4, 4, { samples: 2, type: THREE.HalfFloatType });
+  properties.set(rt, { __webglFramebuffer: {} }); properties.set(rt.texture, { __webglTexture: {} });
+  const read = () => memorySnapshot({ scene, renderer: { properties }, store, targets: () => [rt, null] });
+  const base = 2e6 + 36 + 16 * (8 + 4) * 3;
+  assert.equal(read().geometry, 3e6 + 36);
+  assert.equal(read().gpu, base);
+  const handle = {};
+  properties.set(map, { __webglTexture: handle });
+  assert.equal(read().gpu, base + 256);
+  properties.get(map).squeezed = handle;
+  assert.equal(read().gpu, base + 64);
+  properties.delete(map);
+  assert.equal(read().gpu, base);
+});
+
+test('automatic resolution ignores short dips, steps down and recovers within the cap', async () => {
+  const { resolution } = await import('../src/look.js');
+  const adjust = resolution();
+  let ratio = .75;
+  const sample = fps => ratio = adjust(fps, ratio, .75);
+  assert.equal(sample(15), .75);
+  assert.equal(sample(30), .75);
+  for (const fps of [23, 23, 23]) assert.equal(sample(fps), .75);
+  for (const fps of [16, 16, 16, 16, 16, 16]) sample(fps);
+  assert.equal(ratio, .5);
+  for (let i = 0; i < 3; i++) sample(60);
+  assert.equal(ratio, .5);
+  assert.equal(sample(60), .625);
+  for (let i = 0; i < 10; i++) sample(60);
+  assert.equal(ratio, .75);
+});
 
 test('two can borrow the same shape', async () => {
   const s = storehouse(), g = new THREE.BufferGeometry(), a = new THREE.BufferAttribute(new Float32Array(18000), 3); g.setAttribute('position', a); const m = new THREE.Mesh(g); s.keep(m, 50); a.onUploadCallback(); s.begin(); while (!s.all.get(m).blob) await sleep(4); assert.equal(a.array.length, 0);

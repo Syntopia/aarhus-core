@@ -26,12 +26,15 @@ export function storehouse() {
   // from now on, when the start is over
   out.begin = () => { on = true; work(); };
   const gap = (e, p) => { const s = e.m.geometry.boundingSphere; return v.copy(s.center).applyMatrix4(e.m.matrixWorld).distanceTo(p) - s.radius; };
+  // Hide distant shapes before the first upload. They still have their original arrays
+  // until packing finishes, so they can be shown again immediately, even after a jump.
+  out.prime = p => { for (const e of all.values()) if (e.here && gap(e, p) > e.far + MARGIN) leave(e); };
   // some of them for each picture. Those that are not packed yet stay. True when one has jumped
   // Whoever has jumped to another part of the town gets the nearest at once, all the others in order of distance
-  const was = new THREE.Vector3(1 / 0), leap = p => { const l = []; for (const e of all.values()) if (!e.here && !e.busy && e.blob) { const d = gap(e, p); if (d < e.far) l.push([d, e]); } l.sort((a, b) => a[0] - b[0]); for (const [d, e] of l) if (d < 160) come(e); rush = l.map(x => x[1]); };
+  const was = new THREE.Vector3(1 / 0), leap = p => { const l = []; for (const e of all.values()) if (!e.here && !e.busy && (e.plain || e.blob)) { const d = gap(e, p); if (d < e.far) l.push([d, e]); } l.sort((a, b) => a[0] - b[0]); for (const [d, e] of l) if (d < 160) come(e); rush = l.map(x => x[1]); };
   let rush = [];
   // to: where one is about to go
-  out.tick = (p, to) => { const jumped = was.distanceToSquared(p) > 150 * 150; if (jumped) leap(p); was.copy(p); while (rush.length && coming < 6) { const e = rush.shift(); if (!e.here && all.has(e.m) && gap(e, p) < e.far) come(e); } const l = out.list ||= []; if (turn >= l.length) { l.length = 0; for (const e of all.values()) l.push(e); turn = 0; } for (const end = Math.min(l.length, turn + 60); turn < end; turn++) { const e = l[turn]; if (e.far === Infinity || !all.has(e.m) || !e.blob) continue; const d = to ? Math.min(gap(e, p), gap(e, to)) : gap(e, p); if (e.here) { if (d > e.far + MARGIN) leave(e); } else if (d < e.far && coming < 6) come(e); } return jumped; };
+  out.tick = (p, to) => { const jumped = was.distanceToSquared(p) > 150 * 150; if (jumped) leap(p); was.copy(p); while (rush.length && coming < 6) { const e = rush.shift(); if (!e.here && all.has(e.m) && gap(e, p) < e.far) come(e); } const l = out.list ||= []; if (turn >= l.length) { l.length = 0; for (const e of all.values()) l.push(e); turn = 0; } for (const end = Math.min(l.length, turn + 60); turn < end; turn++) { const e = l[turn]; if (e.far === Infinity || !all.has(e.m) || (e.here && !e.blob)) continue; const d = to ? Math.min(gap(e, p), gap(e, to)) : gap(e, p); if (e.here) { if (d > e.far + MARGIN) leave(e); } else if (d < e.far && coming < 6) come(e); } return jumped; };
   // is something large within r metres still on its way?
   out.lacks = (p, r) => { for (const e of all.values()) if (!e.here && gap(e, p) < r) return true; return false; };
   // all numbers of these meshes for a moment, to look through them (the bug report, scripts/zfight.js)

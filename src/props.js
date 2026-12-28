@@ -1,5 +1,5 @@
 import { flutter } from './wind.js';
-import { far as further, painted, sheet } from './lean.js';
+import { far as further, painted, sheet, lean } from './lean.js';
 import { FADE } from './fade.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -47,6 +47,7 @@ export function props(city, night) {
   // they stand where they are: three.js need not work out ten thousand places again for every picture
   let made = null; const kit = {}, /* what a tile of the outer town uses again: by name, [geometry, material, how] */ stay = () => {}, seen = []; const put = (geo, mat, list, { cell = 130, shadow = true, y = KERB, far, lite, distant, track, near = [60, 190] /* beyond which lite and distant are used */ } = {}) => { // list: [x, y, angle, scale, colour]; split in blocks so off-screen ones are skipped
     geo.computeBoundingSphere(); far ??= Math.min(620, Math.max(lite ? 260 : 45, (geo.boundingSphere.radius + geo.boundingSphere.center.length() * .5) * 95)); // too small to see beyond this
+    if (lean.on) { far = Math.min(far * .7, 240); near = near.map(d => d * .55); }
     const by = new Map(); for (const l of list) { const k = Math.floor(l[0] / cell) + ',' + Math.floor(l[1] / cell); by.has(k) || by.set(k, []); by.get(k).push(l); }
     const where = new Map(); for (const l of by.values()) { const m = new THREE.InstancedMesh(geo, mat, l.length); if (track) l.forEach((p, i) => where.set(p, [m, i])); l.forEach(([x, z, a = 0, s = 1, c], i) => { m.setMatrixAt(i, m4.compose(v.set(x, y + lift(x, z), -z), q.setFromAxisAngle(Y, a), sc.setScalar(s))); if (c) m.setColorAt(i, tint.set(c)); }); m.castShadow = shadow; m.receiveShadow = true; m.computeBoundingSphere(); seen.push([m, m.boundingSphere, far, geo, lite, distant, near]); m.matrixAutoUpdate = false; m.updateMatrixWorld = stay; group.add(m); made?.push(m); }
     return track && list.map(p => where.get(p));

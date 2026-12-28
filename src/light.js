@@ -2,6 +2,7 @@
 // left between the houses, on which side it is, and which colour the walls around throw back. A second map holds the light that shops
 // and street lamps spill on the ground at night, and the shade under the trees. It costs a few lookups per pixel.
 import * as THREE from 'three';
+import { lean } from './lean.js';
 import { W, FLOOD, HILL } from './weather.js';
 const HEIGHTS = [.7, 4, 9, 17]; // metres
 export const T = { uLight: { value: null }, uSpill: W.uSpill, uLF: W.wFrame, uLM: W.wMid, uCity: { value: 1 }, uGlowK: { value: 1 }, wNight: W.wNight, wFlood: W.wFlood, wFloodA: W.wFloodA, uFloodNear: W.uFloodNear, wHill: W.wHill, wHillF: W.wHillF };
@@ -37,9 +38,23 @@ vec3 cityLight(vec3 p,vec3 n){vec2 u=lUv(p.xz+n.xz*1.15);float known=lIn(p.xz);v
 float roof=smoothstep(.3,.6,n.y)*smoothstep(3.2,4.5,p.y);up=mix(up,1.,roof);b*=1.-.8*roof;float wall=sqrt(max(0.,1.-n.y*n.y));
 float sky=n.y>0.?mix(up,.55*side+.45*up*.55,wall*wall):mix(.30*up,.55*side+.25*up,wall*wall);return vec3(sky)*1.22+b*1.5;}
 `;
+// The strength of what the paint mirrors and the soft daylight that falls on it are set apart: three.js has one number for both, and turning the shine down
+// in clear weather left everything in the shade black.
+const softened = new WeakSet();
+export function soften(m) {
+  if (softened.has(m)) return; softened.add(m); const prev = m.onBeforeCompile, key = m.customProgramCacheKey.call(m), f = m.userData.fill = { value: -1 };
+  m.onBeforeCompile = (s, r) => { prev?.call(m, s, r); s.uniforms.uFill = f; s.fragmentShader = s.fragmentShader.replace('#include <envmap_physical_pars_fragment>', 'uniform float uFill;\n' + THREE.ShaderChunk.envmap_physical_pars_fragment.replace('return PI * envMapColor.rgb * envMapIntensity;', 'return PI * envMapColor.rgb * (uFill < 0.0 ? envMapIntensity : uFill);')); };
+  m.customProgramCacheKey = () => key + 'fill'; m.needsUpdate = true;
+}
+
 const seen = new WeakSet();
 export function cityLit(m) {
-  if (seen.has(m)) return; seen.add(m); const prev = m.onBeforeCompile, key = m.customProgramCacheKey.call(m);
+  if (seen.has(m)) return;
+  seen.add(m);
+  // Share one lighting program on Low. A negative fill keeps the usual
+  // environment intensity on objects without a separate street reflection.
+  if (lean.on) soften(m);
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey.call(m);
   m.onBeforeCompile = function (s, r) { prev?.call(m, s, r); Object.assign(s.uniforms, T);
     s.vertexShader = 'varying vec3 vLp;\n' + (/float wG\(/.test(s.vertexShader) ? '' : HILL) + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
 {vec4 lq=vec4(transformed,1.);

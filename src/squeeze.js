@@ -2,7 +2,8 @@
 // works out every block of 4 × 4 pixels, and the blocks go from buffer to buffer without passing through ordinary memory.
 // seven (BC7): four channels in fine steps, for nearly everything. five (BC5): two channels that have nothing to do with each other, red and green. three (BC3): where a card lacks BC7;
 // its colours have so few steps that dark walls turn green and smooth plaster gets blotches. All take 8 bits a pixel instead of 32.
-import { Color, RGBAFormat, UnsignedByteType } from 'three';
+import { Color, RGBAFormat, UnsignedByteType, RepeatWrapping, ClampToEdgeWrapping, MirroredRepeatWrapping,
+  NearestFilter, LinearFilter, NearestMipmapNearestFilter, NearestMipmapLinearFilter, LinearMipmapNearestFilter, LinearMipmapLinearFilter } from 'three';
 const KINDS = { three: [0x83F3, 0x8C4F], five: [0x8DBD, 0x8DBD], seven: [0x8E8C, 0x8E8D] };
 const VERT = '#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(p,0.,1.);}';
 const FRAG = (kind, deep) => `#version 300 es
@@ -39,10 +40,32 @@ export function loose(renderer, scene, also = []) {
   const seen = new Set(); scene.traverse(o => { for (const m of [o.material].flat()) if (m && !seen.has(m)) { seen.add(m); for (const k in m) take(m[k], k); const u = renderer.properties.get(m).uniforms; if (u) for (const k in u) if (k !== 'uGoods') take(u[k]?.value, k); } }); for (const t of also) take(t, ''); const big = ([t]) => t.image.width * t.image.height * (t.image.depth || 1); return [...out].sort((a, b) => big(a) - big(b)); /* the largest last: they are taken from the end */
 }
 export function squeezer(renderer) {
-  const gl = renderer.getContext(); let can, fine, aniso, made;
-  const enable = () => { can = ['WEBGL_compressed_texture_s3tc', 'WEBGL_compressed_texture_s3tc_srgb', 'EXT_texture_compression_rgtc'].every(e => gl.getExtension(e)); aniso = gl.getExtension('EXT_texture_filter_anisotropic')?.TEXTURE_MAX_ANISOTROPY_EXT; fine = !!gl.getExtension('EXT_texture_compression_bptc'); made = {}; };
-  enable(); renderer.domElement.addEventListener('webglcontextrestored', enable); // formats and shaders are lost with the graphics card
-  const program = (kind, deep) => made[kind + deep] ??= (() => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG(kind, deep)]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); gl.attachShader(p, h); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('squeeze: ' + gl.getAttachedShaders(p).map(h => gl.getShaderInfoLog(h)).join()); return { p, u: Object.fromEntries(['src', 'layer', 'level', 'srgb', 'size'].map(n => [n, gl.getUniformLocation(p, n)])) }; })();
+  const gl = renderer.getContext();
+  const wrap = { [RepeatWrapping]: gl.REPEAT, [ClampToEdgeWrapping]: gl.CLAMP_TO_EDGE, [MirroredRepeatWrapping]: gl.MIRRORED_REPEAT };
+  const filter = { [NearestFilter]: gl.NEAREST, [LinearFilter]: gl.LINEAR,
+    [NearestMipmapNearestFilter]: gl.NEAREST_MIPMAP_NEAREST, [NearestMipmapLinearFilter]: gl.NEAREST_MIPMAP_LINEAR,
+    [LinearMipmapNearestFilter]: gl.LINEAR_MIPMAP_NEAREST, [LinearMipmapLinearFilter]: gl.LINEAR_MIPMAP_LINEAR };
+  let can, aniso, fine, parallel, made;
+  // Queue all four encoders during loading. Asking for LINK_STATUS just after linkProgram
+  // can hold the first picture of each kind for hundreds of milliseconds.
+  function enable() {
+    can = ['WEBGL_compressed_texture_s3tc', 'WEBGL_compressed_texture_s3tc_srgb', 'EXT_texture_compression_rgtc'].every(e => gl.getExtension(e));
+    aniso = gl.getExtension('EXT_texture_filter_anisotropic')?.TEXTURE_MAX_ANISOTROPY_EXT;
+    fine = !!gl.getExtension('EXT_texture_compression_bptc');
+    parallel = gl.getExtension('KHR_parallel_shader_compile');
+    made = {};
+    if (!can) return;
+    for (const kind of [fine ? 'seven' : 'three', 'five']) for (const deep of [false, true]) {
+      const p = gl.createProgram();
+      for (const [type, source] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG(kind, deep)]]) {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, source); gl.compileShader(shader); gl.attachShader(p, shader); gl.deleteShader(shader);
+      }
+      gl.linkProgram(p);
+      made[kind + deep] = { p };
+    }
+  }
+  enable(); renderer.domElement.addEventListener('webglcontextrestored', enable);
   // Work in small steps, one for each picture drawn: call next() until it is done. The value at the end is true if the texture was packed. It stays the same
   // object for three.js; only what lies behind it changes, so it must not be written to afterwards
   return Object.assign(function* squeeze(t, kind, most = 2e6) {
@@ -50,11 +73,32 @@ export function squeezer(renderer) {
     const deep = !!t.isDataArrayTexture, T = deep ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D, layers = deep ? t.image.depth : 1, W = t.image.width + 3 & ~3, H = t.image.height + 3 & ~3, srgb = t.colorSpace === 'srgb', [plain, tinted] = KINDS[kind], bytes = 16, f = srgb ? tinted : plain, bw = W / 4, form = gl.RGBA_INTEGER;
     let back, clear, alpha, rev; const enter = () => { back = renderer.getRenderTarget(); clear = renderer.getClearColor(new Color()); alpha = renderer.getClearAlpha(); rev = renderer.state.buffers.depth.getReversed(); renderer.resetState(); };
     const leave = () => { gl.bindVertexArray(null); gl.disable(gl.SCISSOR_TEST); renderer.resetState(); renderer.state.buffers.depth.setReversed(rev); renderer.state.buffers.depth.setClear(1); /* resetState forgets it, and then nothing is drawn */ renderer.setClearColor(clear, alpha); renderer.setRenderTarget(back); };
-    enter(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(T, old); const keep = [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER, gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, ...aniso ? [aniso] : []].map(k => [k, gl.getTexParameter(T, k)]), mips = keep[0][1] === gl.LINEAR || keep[0][1] === gl.NEAREST ? 1 : Math.floor(Math.log2(Math.max(W, H))) + 1;
+    const encoder = made[kind + deep];
+    if (!encoder) return false;
+    const { p } = encoder;
+    if (!encoder.u) {
+      while (parallel && !gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR)) {
+        yield;
+        if (gl.isContextLost() || made[kind + deep] !== encoder || renderer.properties.get(t).__webglTexture !== old) return false;
+      }
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+        console.warn('Texture compression unavailable:', gl.getProgramInfoLog(p));
+        delete made[kind + deep]; return false;
+      }
+      encoder.u = Object.fromEntries(['src', 'layer', 'level', 'srgb', 'size'].map(n => [n, gl.getUniformLocation(p, n)]));
+    }
+    const { u } = encoder;
+    // The source is an ordinary RGBA8 texture. Use the same sampler settings as
+    // three.js without draining the GPU command queue with getTexParameter.
+    const keep = [[gl.TEXTURE_MIN_FILTER, filter[t.minFilter]], [gl.TEXTURE_MAG_FILTER, filter[t.magFilter]],
+      [gl.TEXTURE_WRAP_S, wrap[t.wrapS]], [gl.TEXTURE_WRAP_T, wrap[t.wrapT]]];
+    const mips = t.minFilter === LinearFilter || t.minFilter === NearestFilter ? 1 : Math.floor(Math.log2(Math.max(W, H))) + 1;
+    enter(); gl.activeTexture(gl.TEXTURE0);
     const next = gl.createTexture(), fb = gl.createFramebuffer(), rt = gl.createTexture(), buf = gl.createBuffer(), vao = gl.createVertexArray(), tidy = () => { gl.deleteTexture(rt); gl.deleteFramebuffer(fb); gl.deleteBuffer(buf); gl.deleteVertexArray(vao); };
     gl.bindTexture(gl.TEXTURE_2D, rt); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32UI, bw, H / 4); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, rt, 0);
     gl.bindTexture(T, next); if (deep) gl.texStorage3D(T, mips, f, W, H, layers); else gl.texStorage2D(T, mips, f, W, H); for (const [k, v] of keep) gl.texParameteri(T, k, v);
-    const strip = Math.max(1, Math.floor(most / (W * 4))), { p, u } = program(kind, deep); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.bufferData(gl.PIXEL_PACK_BUFFER, bw * Math.min(strip, H / 4) * bytes, gl.STREAM_COPY);
+    if (aniso && has.__currentAnisotropy > 1) gl.texParameterf(T, aniso, Math.min(has.__currentAnisotropy, renderer.capabilities.getMaxAnisotropy()));
+    const strip = Math.max(1, Math.floor(most / (W * 4))); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.bufferData(gl.PIXEL_PACK_BUFFER, bw * Math.min(strip, H / 4) * bytes, gl.STREAM_COPY);
     const ready = () => { gl.activeTexture(gl.TEXTURE0); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.useProgram(p); gl.bindVertexArray(vao); gl.uniform1i(u.src, 0); gl.uniform1f(u.srgb, srgb ? 1 : 0); gl.enable(gl.SCISSOR_TEST); }; ready(); let done = 0;
     for (let l = 0; l < layers; l++) for (let m = 0; m < mips; m++) { const w = Math.max(1, W >> m), h = Math.max(1, H >> m), x = Math.ceil(w / 4), y = Math.ceil(h / 4);
       for (let from = 0; from < y; from += strip) { const rows = Math.min(strip, y - from), n = x * rows * bytes, high = Math.min(rows * 4, h - from * 4);

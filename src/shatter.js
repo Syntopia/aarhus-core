@@ -44,12 +44,12 @@ if(!open)line=max(line,.85*smoothstep(.09,.01,r));else{vec2 b=vec2(A.z-abs(u),mi
 return vec2(gone,line);}return vec2(0.);}
 `;
 // Clear glass of shelters, drawn as flat boxes in a crowd; low and high: from where to where above the foot of the box's own shape
-export const clearGlass = (low, high, opacity = .26) => { const m = new THREE.MeshStandardMaterial({ color: 0xa9c0c6, transparent: true, opacity, roughness: .05, depthWrite: false }); m.onBeforeCompile = s => { Object.assign(s.uniforms, broken);
-  s.vertexShader = 'varying vec3 vGp,vGn;varying vec2 vGo;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+export const clearGlass = (low, high, opacity = .26) => { const m = new THREE.MeshStandardMaterial({ color: 0xa9c0c6, transparent: true, opacity, roughness: .05, depthWrite: false }); m.onBeforeCompile = s => { Object.assign(s.uniforms, broken, { uPaneSize: { value: new THREE.Vector2(low, high - low) } });
+  s.vertexShader = 'uniform vec2 uPaneSize;varying vec3 vGp,vGn;varying vec2 vGo;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
 {mat4 g=modelMatrix;
 #ifdef USE_INSTANCING
 g=g*instanceMatrix;
 #endif
-bool x=abs(normal.x)>.5;vGp=(g*vec4(position,1.)).xyz;vGn=normalize(mat3(g)*(x?vec3(1.,0.,0.):vec3(0.,0.,1.)));vGo=vec2((x?position.z:position.x)+3.,position.y-${low.toFixed(3)});}`);
-  s.fragmentShader = 'varying vec3 vGp,vGn;varying vec2 vGo;float h11(float p){return fract(sin(p*127.1)*43758.5453);}\n' + SMASHED + s.fragmentShader.replace('#include <opaque_fragment>', `if(uBrokeN>0){vec3 n=normalize(vGn);vec2 k=smashed(vGp,n,vec3(n.z,0.,-n.x),vGo,vec2(6.,${(high - low).toFixed(3)}),length(fwidth(vGp)));if(k.x>.99)discard;outgoingLight=mix(outgoingLight,outgoingLight*2.+.25*ambientLightColor,k.y);diffuseColor.a=mix(diffuseColor.a,.85,k.y)*(1.-k.x);}
-#include <opaque_fragment>`); }; m.customProgramCacheKey = () => 'shelter' + low + '_' + high; return m; };
+bool x=abs(normal.x)>.5;vGp=(g*vec4(position,1.)).xyz;vGn=normalize(mat3(g)*(x?vec3(1.,0.,0.):vec3(0.,0.,1.)));vGo=vec2((x?position.z:position.x)+3.,position.y-uPaneSize.x);}`);
+  s.fragmentShader = 'uniform vec2 uPaneSize;varying vec3 vGp,vGn;varying vec2 vGo;float h11(float p){return fract(sin(p*127.1)*43758.5453);}\n' + SMASHED + s.fragmentShader.replace('#include <opaque_fragment>', `if(uBrokeN>0){vec3 n=normalize(vGn);vec2 k=smashed(vGp,n,vec3(n.z,0.,-n.x),vGo,vec2(6.,uPaneSize.y),length(fwidth(vGp)));if(k.x>.99)discard;outgoingLight=mix(outgoingLight,outgoingLight*2.+.25*ambientLightColor,k.y);diffuseColor.a=mix(diffuseColor.a,.85,k.y)*(1.-k.x);}
+#include <opaque_fragment>`); }; m.customProgramCacheKey = () => 'shelter'; return m; };
