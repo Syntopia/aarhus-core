@@ -188,15 +188,14 @@ async function start() {
       mat.needsUpdate = true;
     } }; glass();
 
-  // Low can link the first materials while the remaining districts and cars are built.
+  // Link the first materials while the remaining districts and cars are built.
   // Use the real lights, fog, reflections, shader patches and HDR target from the start.
   sun.castShadow = S.shadows;
-  if (lean.on) setTime(0);
+  setTime(0);
   const compiling = [];
   let compileError;
   function prepare(...parts) {
     for (const g of parts) weatherizeAll(g.group, mat);
-    if (!lean.on) return;
     mirrorCars();
     const batch = new THREE.Group();
     // Three counts lights in both the batch and the target scene. Borrow only
@@ -204,6 +203,12 @@ async function start() {
     for (const g of parts) g.group.traverse(o => { if (o.material) batch.children.push(o); });
     lightAll(batch);
     compiling.push(post.compile(scene, camera, batch).catch(e => { compileError ??= e; }));
+  }
+  // Join the early batches before the first draw. Low defers that draw until traffic is ready.
+  async function finishCompilation() {
+    await showCompilation(renderer, Promise.all([...compiling, post.compile(scene, camera)]), loadCount);
+    compiling.length = 0;
+    if (compileError) throw compileError;
   }
   await stage('Building the old town', .2, 1, 5); const asMapped = city.buildings.map(trace); const bridge = clemens(city, mat, night); scene.add(bridge.group); world.block.push(...bridge.block);
   const sights = landmarks(city, mat, night); scene.add(sights.group); world.block.push(...sights.block);
@@ -236,7 +241,6 @@ async function start() {
   prepare(things, shop, crowns);
   await stage('Working out the light', .6); floodBox(city); maps.fill(home.x, home.y);
   const mess = litter(city, world); scene.add(mess.group, drift());
-  if (!lean.on) setTime(0);
 
   // While the workers are still building, the graphics card gets the pictures and shaders of what stands already. Left to the first picture this would stop the game for a second or two
   const toCard = o => o.traverse(o => { for (const m of [o.material].flat()) if (m) for (const k in m) if (m[k]?.isTexture && m[k].image && !m[k].isRenderTargetTexture) renderer.initTexture(m[k]); });
@@ -247,7 +251,7 @@ async function start() {
   await stage('Uploading textures', .67, 3, 3);
   for (const t of [tex.surf, tex.norm, lib.colour, lib.mask, letters.tex, rooms.uGoods.value]) renderer.initTexture(t);
   // Low draws just once, after the camera, traffic and distance limits are in place.
-  if (!lean.on) { await stage('Compiling city shaders', .69); toCard(scene); const p = START; camera.position.set(p.x, 3 + lift(p.x, p.y), -p.y); camera.lookAt(p.x + Math.cos(p.h) * 9, 1 + lift(p.x, p.y), -p.y - Math.sin(p.h) * 9); lightAll(scene); things.tick(0, camera); plain.tick(camera.position); await showCompilation(renderer, post.compile(scene, camera), loadCount); await stage('Drawing the city', .74); post.render(scene, camera); }
+  if (!lean.on) { await stage('Compiling city shaders', .69); toCard(scene); const p = START; camera.position.set(p.x, 3 + lift(p.x, p.y), -p.y); camera.lookAt(p.x + Math.cos(p.h) * 9, 1 + lift(p.x, p.y), -p.y - Math.sin(p.h) * 9); lightAll(scene); things.tick(0, camera); plain.tick(camera.position); await finishCompilation(); await stage('Drawing the city', .74); post.render(scene, camera); }
 
   await stage('Preparing vehicles', .76, 1, 3);
   const garage = carsFrom(await team.take('cars'));
@@ -482,9 +486,7 @@ async function start() {
   // Draw the outer map while the GPU compiles. Building its paths on the first drive can block a whole second.
   outer = wards({ scene, city, cells, maps, store, team, arrive, mat, wet: land.wet, plain, homes: town1, things, alive, world, hits, solid, falling: () => falling, spans: SPAN, changed() { abroad = outer.here.flatMap(t => t.roads); beyond = null; delete lanes.true; delete lanes.false; }, failed: t => note('load', 'A tile of the outer town could not be fetched: ' + t.k) }); everyHouse.then(() => outer.begin(() => list.widen(outer)));
   // Include late arrivals and the material variants used by traffic before revealing the street.
-  await showCompilation(renderer, Promise.all([...compiling, post.compile(scene, camera)]), loadCount);
-  if (compileError) throw compileError;
-  compiling.length = 0;
+  await finishCompilation();
   await stage('Drawing the first frame', .99);
   if (lean.on) post.prepared(); else toCard(alive.group);
   post.render(scene, camera);

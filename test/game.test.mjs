@@ -107,6 +107,17 @@ test('Low shares environment lighting without changing the default fill or mergi
   assert.notEqual(wet(true).key, wet(false).key);
 });
 
+test('city and glass shaders keep a single furniture call in a three-layer room loop', async () => {
+  const { cityMaterial } = await import('../src/mesh.js'), { paneMesh } = await import('../src/rooms.js');
+  for (const m of [cityMaterial({}), paneMesh([]).material]) {
+    const { u, source: [, fragment] } = materialShader(m);
+    assert.equal(u.uRoomLayers.value, 3);
+    const room = fragment.slice(fragment.indexOf('vec3 room('));
+    assert.match(room, /for\s*\([^;]+;\s*\w+\s*<\s*uRoomLayers\s*;/);
+    assert.equal(room.match(/\brow\s*\(/g)?.length, 1);
+  }
+});
+
 test('window seeds are constant over each pane while texture coordinates interpolate', async () => {
   const { cityMaterial } = await import('../src/mesh.js'), { paneMesh } = await import('../src/rooms.js');
   for (const s of materialShader(cityMaterial({})).source) {

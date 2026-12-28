@@ -44,10 +44,11 @@ export function shopRoom(t, r = 0) {
   return ROOM[m ? m[0] : ['clothes', 'gifts', 'furniture', 'office'][r * 4 | 0]];
 }
 const V4 = f => ({ value: K.map(k => new THREE.Vector4(...f(k))) }), blank = new THREE.DataArrayTexture(new Uint8Array(4 * N), 1, 1, N); blank.needsUpdate = true;
-export const R = { uGoods: { value: blank }, uGS: { value: SIZES }, uRF: V4(k => k[1]), uRM: V4(k => k[2]), uRW: V4(k => [k[3], k[4], k[5], k[6]]), uRL: V4(k => k.slice(7)), uPeople: { value: null }, uWalk: { value: FOLK.who.map(() => new THREE.Vector2(1.4, 1)) }, uFolk: { value: 0 }, uGlass: { value: 1 }, uRooms: { value: 1 }, ...broken };
+export const R = { uRoomLayers: { value: 3 }, uGoods: { value: blank }, uGS: { value: SIZES }, uRF: V4(k => k[1]), uRM: V4(k => k[2]), uRW: V4(k => [k[3], k[4], k[5], k[6]]), uRL: V4(k => k.slice(7)), uPeople: { value: null }, uWalk: { value: FOLK.who.map(() => new THREE.Vector2(1.4, 1)) }, uFolk: { value: 0 }, uGlass: { value: 1 }, uRooms: { value: 1 }, ...broken };
 
 // needs NOISE and WET (weather.js) before it
 export const ROOMS = `
+uniform int uRoomLayers;
 uniform mediump sampler2DArray uGoods;uniform float uGS[${N}],uFolk,uGlass,uRooms;uniform sampler2D uPeople;uniform vec2 uWalk[5];uniform vec4 uRF[${K.length}],uRM[${K.length}],uRW[${K.length}],uRL[${K.length}];
 vec4 good(float L,vec2 q,float turn,float fp){float s=uGS[int(L+.5)];vec2 u=vec2(q.x*turn/s+.5,q.y/s);if(u.x<=0.||u.x>=1.||u.y<=0.||u.y>=1.)return vec4(0.);return textureLod(uGoods,vec3(u,L),clamp(log2(fp*float(textureSize(uGoods,0).x)/s)-.25,0.,7.));}
 // a person from the sheet: at = the middle of their place on it, in metres, row = 0 walking, 1 standing, 2 sitting, wide = half the place. q = metres from between the feet
@@ -72,10 +73,17 @@ if(onDeck)c=mix(vec3(.62,.59,.54),boards(q.xz,s0+4.),step(.5,h));
 else if(t==ty){if(d.y>0.){c=vec3(home?.62:.5);vec2 f=fract(q.xz*vec2(.9,.8))-.5;if(!home)c+=vec3(5.)*smoothstep(.09,.06,length(f))*(1.-L4.z);}else c=boards(q.xz,s0)*(1.-.4*exp(-abs(q.z-2.)*4.));}
 else{float side=t==tx?1.:0.,u=(side>.5?q.z+.3:q.x)/2.6+h11(s0*5.3),v=(q.y-lo)/2.6,L=h11(s0*3.9+side*2.)<.5?W4.x:W4.y,m=h11(s0*6.1+.3);if(L==${I.wCafe}.)L=m<.143?L:${FIRST + 10}.+floor((m-.143)*7.);else if(k==${ROOM.restaurant}&&L==${I.wPanel}.&&m>.3)L=m<.55?${FIRST + 12}.:m<.8?${FIRST + 13}.:${FIRST + 15}.;c=wall;bool art=v<1.&&(!home||side<.5&&h11(s0*9.7)<.75);if(art)c=textureLod(uGoods,vec3(fract(u),v,L),clamp(log2(g*float(textureSize(uGoods,0).x)/2.6)-.25,0.,7.)).rgb*(home?mix(vec3(1.),wall*1.6,.45):vec3(1.));c*=side>.5?.78:1.;c*=.72+.28*smoothstep(0.,.5,min(min(q.x+E,z.x+E-q.x),q.y-lo));}
 c*=mix(1.,home?.62:.72,t/D);
-// things from the back to the front
-for(int i=0;i<3;i++){if(i==1){float g2=home?1.9:2.45;if(g2<t){vec2 p=o+d.xy*g2;vec4 b=passer(p,z,lo,s0+3.7,fp*(1.+g2*reach),home);c=mix(c,b.rgb*.95,b.a);}}float a=home?(i==0?2.3:i==1?1.5:.22):(i==0?3.1:i==1?1.9:.55);if(a>=t)continue;vec2 p=o+d.xy*a;float e=fp*(1.+a*reach);vec4 b;
-if(home)b=i==2?row(uRF[k],1.05,p,0.,sd+3.,e*2.1,.5):i==0?row(uRM[k],2.2,p,lo,s0+7.,e,.8):vec4(0.);
-else b=i==2?row(uRF[k],W4.z,p,deck,s0+3.,e,.94):row(uRM[k],L4.w,p,lo,s0+7.+float(i)*5.,e,i==0?.8:.55);
+// Keep all three layers, back to front. A uniform bound discourages the
+// driver from unrolling the whole furniture and people loop at compile time.
+for(int i=0;i<uRoomLayers;i++){if(i==1){float g2=home?1.9:2.45;if(g2<t){vec2 p=o+d.xy*g2;vec4 b=passer(p,z,lo,s0+3.7,fp*(1.+g2*reach),home);c=mix(c,b.rgb*.95,b.a);}}float a=home?(i==0?2.3:i==1?1.5:.22):(i==0?3.1:i==1?1.9:.55);if(a>=t)continue;vec2 p=o+d.xy*a;float e=fp*(1.+a*reach);vec4 b;
+// Select each layer's inputs before calling row. Four call sites in this loop
+// made the city and glass shaders expensive for the Direct3D compiler to optimise.
+if(home&&i==1)continue; // only the passer above occupies this layer at home
+bool front=i==2;
+float width=front?(home?1.05:W4.z):(home?2.2:L4.w);
+float seed=front?(home?sd:s0)+3.:s0+7.+float(i)*5.;
+float full=front?(home?.5:.94):(i==0?.8:.55);
+b=row(front?uRF[k]:uRM[k],width,p,front?(home?0.:deck):lo,seed,home&&front?e*2.1:e,full);
 c=mix(c,b.rgb*mix(1.06,.8,a/D),b.a);}
 if(L4.y>.5){float a=home?1.7:1.35;if(a<t){vec2 p=o+d.xy*a;float w=home?2.6:1.25,x=p.x/w+h;vec4 b=good(27.,vec2((fract(x)-.5)*w,p.y-(home?hi-.85:max(z.y-.75,1.95))),1.,fp*(1.+a*reach));c=mix(c,b.rgb*(1.+3.*smoothstep(.75,.95,b.r)),b.a);vec2 y=vec2((fract(x)-.5)*w,p.y-(home?hi-.62:max(z.y-.52,2.18)));c+=vec3(1.,.72,.4)*.10*exp(-dot(y,y)*7.);}}
 return c*mix(vec3(1.),vec3(1.12,.95,.72),L4.x*.7);}
