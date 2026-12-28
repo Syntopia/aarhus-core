@@ -8,6 +8,7 @@ import { canvas, text } from './art.js';
 import { V, flat, column, beam, pitched, rnd } from './shapes.js';
 import { visitors } from './guests.js';
 import { toTown, TURN, ROOF, DECK, HIGH, LOOK, OUTLINE, LIFT, GATE, CAFE, TABLES, PINES, BRIDGE, UP, TIER, TIERS, RAMP, VIEW, STAGE, SEATS, BOXES, BENCH, level } from './rooftop-plan.js';
+import { far as further } from './lean.js';
 
 const { PI, cos, sin, hypot, max } = Math, STEEL = hex('#33383a'), PALE = hex('#a9b4b3'), PLANKS = ['#8d6f50', '#9a7b5a', '#84664a', '#a08262'].map(hex), WOOD = hex('#a58163'), WARM = hex('#96603c'), RUDDY = ['#bb7a4b', '#af6d42', '#c78a58', '#a3643d', '#c08252'].map(hex), GROOVE = hex('#3a2417'), SLATE = hex('#b4b5b2'), ZINC = hex('#4a5054'), LEGS = hex('#23423a'), SEA = hex('#35b3a4'), CORTEN = hex('#8a4a2c'), OAK = hex('#b08d63'), SOIL = hex('#4b4033'), SEDUM = [hex('#a3a766'), hex('#bd9a68'), hex('#c0b06c')];
 export function* build(city, mat, night) {
@@ -107,7 +108,7 @@ export function* build(city, mat, night) {
   const G = { P: [], N: [], I: [] }; for (const [a, b, c, d, level] of panes) { const i = G.P.length / 3, q = [a, b, c, d].map(p => V(toTown(p[0], p[1]), p[2])), l = hypot(b[0] - a[0], b[1] - a[1]) || 1, n = level ? [0, 1, 0] : (([x, y], [u, v]) => [-(v - y) / l, 0, -(u - x) / l])(toTown(a[0], a[1]), toTown(b[0], b[1])); for (const p of q) { G.P.push(...p); G.N.push(...n); } G.I.push(i, i + 1, i + 2, i, i + 2, i + 3); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(G.P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(G.N, 3)); g.setIndex(G.I); const clear = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x9fb8b4, transparent: true, opacity: .17, roughness: .06, side: THREE.DoubleSide, depthWrite: false })); clear.name = 'rooftop glass';
   const a = top.finish(mat), b = out.finish(mat); group.add(a.group, b.group, clear); group.name = 'Salling Rooftop'; const [mx, my] = toTown(40, 20); let last = -1;
-  return { group, tick(cam) { const { x, y, z } = cam.position, d = hypot(x - mx, z + my); a.group.visible = y > 15 && d < 900; b.group.visible = clear.visible = d < 420; if (d < 900 && night.value !== last) { last = night.value; lamp.emissiveIntensity = 5 * last; a.tick(); b.tick(); } } };
+  return { group, tick(cam) { const { x, y, z } = cam.position, d = hypot(x - mx, z + my); a.group.visible = y > 15 && d < 900 * further; b.group.visible = clear.visible = d < 420 * further; if (d < 900 * further && night.value !== last) { last = night.value; lamp.emissiveIntensity = 5 * last; a.tick(); b.tick(); } } };
 }
 
 // ---------- the guests: only there while somebody is near enough to see them ----------

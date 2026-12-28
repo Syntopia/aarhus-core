@@ -28,7 +28,7 @@ export const CLIPS = [
   // from the user's picture over Store Torv, down to the west door, up the nave to the left, the right and the left of the chandeliers, and over the choir screen towards the altar
   { name: 'Domkirken', how: 'fly', secs: 8, sky: [0, 3], bank: [.16, .16], ease: 28, into: 'cathedral', keys: [[70.9, 149.45, 27, [-.405, -.478], .9], nave(-47, 6.6, 14, nave(4, 0, 3), 1.25), nave(-20, .3, 3.7, nave(12, 0, 2.6), 1.05), nave(-6, 0, 1.75, [inward, .02], .9), nave(3, 0, 1.6, [inward, .06], .75), nave(10, 1.2, 2.5, [inward + .02, .1], .65), nave(20, 2.4, 4.4, nave(40, -.6, 6), .62), nave(31, -2.4, 5, nave(52, .6, 6.2), .62), nave(43, .4, 5.6, nave(62, 1.4, 6.4), .62), nave(55, 2.8, 6.1, nave(80, .6, 6.2), .55), nave(66.5, 1.9, 5.5, nave(84, 0, 6), .3)] },
   // from the user's picture above Sydhavnsgade: down past Mindet, close over the five gables, and hard round to the left just before the tower, leaning into it
-  { name: 'Mindet og De Fem Søstre', how: 'fly', secs: 8.4, sky: [0, 2], bank: [.55, .2], keys: [[412.2, -732.2, 93, [1.014, -.176], 75], [504, -606, 56, [...DLG.at(60, 8), 22], 85], [...DLG.at(14, 7), 26, [...DLG.at(90, 9), 32], 50], [...DLG.at(44, 7.5), 24.2, [...DLG.at(92, 14), 33], 34], [...DLG.at(63, 21), 27, [...DLG.at(84, 62), 31], 30], [...DLG.at(69, 48), 31, [...DLG.at(62, 130), 30], 34], [...DLG.at(63, 84), 35, [425, -268, 20], 44], [542, -366, 35.5, [425, -268, 16], 40], [507, -298, 34, [425, -268, 14], 34]] },
+  { name: 'Mindet and De Fem Søstre', how: 'fly', secs: 8.4, sky: [0, 2], bank: [.55, .2], keys: [[412.2, -732.2, 93, [1.014, -.176], 75], [504, -606, 56, [...DLG.at(60, 8), 22], 85], [...DLG.at(14, 7), 26, [...DLG.at(90, 9), 32], 50], [...DLG.at(44, 7.5), 24.2, [...DLG.at(92, 14), 33], 34], [...DLG.at(63, 21), 27, [...DLG.at(84, 62), 31], 30], [...DLG.at(69, 48), 31, [...DLG.at(62, 130), 30], 34], [...DLG.at(63, 84), 35, [425, -268, 20], 44], [542, -366, 35.5, [425, -268, 16], 40], [507, -298, 34, [425, -268, 14], 34]] },
   // low over the lake in the park, up the slope between the trees and over the grass theatre to the glass gable of the Aula
   { name: 'Aarhus Universitet', how: 'fly', secs: 7, sky: [0, 2], keys: [[-312, 1500, 43, [-393, 1610, 57], 1], [-334, 1526, 45.5, [-394, 1614, 59], 1], [-356, 1550, 47.6, [-395, 1616, 60.5], .9], [-373, 1571, 51.5, [-397, 1622, 62], .6]] },
   // from the user's picture by the canal: a look to the right, and over to the street of the 1970s
@@ -42,10 +42,10 @@ export const CLIPS = [
   { name: 'Dokk1', how: 'fly', secs: 6.4, sky: [0, 2], keys: [[478, -381, 24, [2.25, -.05], 1], [530, -290, 22, [428, -262, 15], 1.1], [490, -178, 19, [425, -262, 15], 1.1], [400, -160, 20, [420, -262, 16], 1.1], [335, -225, 25, [430, -270, 15], .9]] },
   // from the user's picture: past the museum by night, in the rain; then its rooms, and the Dome
   { name: 'ARoS', how: 'drive', secs: 5, sky: [2, 1], path: [[-300, -307], [-325, -296], [-352, -281], [-393.8, -258.5], [-420, -243], [-445, -219], [-463, -194], [-479, -167], [-485, -152], [-487, -120], [-493, -91]], lane: 2, from: 5, v: [11, 30], view: 0 },
-  indoors('ARoS, indenfor', 'aros', inAros, [19, 9, 6.5], [14, 26, 14], [0, 2], 3),
-  indoors('ARoS, indenfor', 'aros', inAros, [18.6, 24.5, 5.6], [14.6, 24.8, 24], [0, 2], 3),
+  indoors('Inside ARoS', 'aros', inAros, [19, 9, 6.5], [14, 26, 14], [0, 2], 3),
+  indoors('Inside ARoS', 'aros', inAros, [18.6, 24.5, 5.6], [14.6, 24.8, 24], [0, 2], 3),
   // half round below the opening while the one colour glides into the other
-  { name: 'The Dome', how: 'fly', secs: 6, sky: [0, 2], into: 'aros', room: true, tone: 2.53, keys: [[-12, -9, 7, 5], [-3, -14.2, 2, 7.5], [8, -12, -5, 7]].map(([a, b, c, d]) => [...inAros(DOMEN.c[0] + a, DOMEN.c[1] + b, -2.8), inAros(DOMEN.c[0] + c, DOMEN.c[1] + d, 6.5), 1]) },
+  { name: 'The Dome at ARoS', how: 'fly', secs: 6, sky: [0, 2], into: 'aros', room: true, tone: 2.53, keys: [[-12, -9, 7, 5], [-3, -14.2, 2, 7.5], [8, -12, -5, 7]].map(([a, b, c, d]) => [...inAros(DOMEN.c[0] + a, DOMEN.c[1] + b, -2.8), inAros(DOMEN.c[0] + c, DOMEN.c[1] + d, 6.5), 1]) },
   { name: 'Lighthouse and Isbjerget', how: 'fly', secs: 6.6, sky: [1, 2], keys: [[1413.4, 891.8, 19.6, [1.514, .169], 1], [1440, 944, 20, [1.12, .2], 1], [1474, 996, 38, [1512, 1066, 66], 1], [1500, 1024, 64, [1514, 1068, 92], 1.1], [1556, 1050, 105, [1500, 1068, 118], 1.1], [1545, 1115, 148, [1380, 1010, 30], .9]] },
   // from the user's pictures: an ambulance on call over the canal, seen from high behind, then a bus out of the bus station by Sønder Allé at night
   { name: 'You can drive all cars', how: 'drive', secs: 5.6, sky: [0, 3], ride: { type: 'ambu', colour: '#e8ee12', call: true }, view: 3, path: [[739.04, 686.51], [711.06, 715.12], [679.55, 748.04], [660.95, 767.55], [626.54, 803.08], [608.46, 821.04], [589.73, 840.19], [576.73, 850.47], [562.31, 858.12]], from: 92, lane: -1.4, v: [14, 20], empty: 9, cars: [{ type: 'bus', path: [[552.33, 853.08], [578.16, 839.46], [591.52, 828.09], [612.78, 804.67], [646.56, 769.61], [673.02, 741.68], [698.65, 715.4]], lane: 1.5, from: 12, v: 9 }] },
@@ -55,16 +55,16 @@ export const CLIPS = [
   { name: 'Kulbroen and TRÆ', how: 'walk', secs: 8.4, sky: [0, 2], floor: DECK, ledge: 'kulbro', path: [onBridge(88, -2.2), onBridge(80, -2.3)], v: .8, look: [[0, -2.2, .04], [1.6, -2, .03], [3.1, -1.8, 1.05], [4.1, -1.8, 1.05], [5.6, -1.9, -.42], [5.9, -1.9, -.42], [7.5, -.3, -.07], [8.4, -.3, -.07]] },
   still('Aarhus Teater', [230, -30], 2.07, 75, 5, 13, [1, 2]),
   still('Rådhuset', [-281, -383], 2.35, 92, 15, 30, [0, 2]),
-  still('Vor Frue Kirke i Ryesgade', [-177, -500], -.16, 58, 22, 26, [3, 2]),
+  still('Vor Frue Kirke, Ryesgade', [-177, -500], -.16, 58, 22, 26, [3, 2]),
   still('Musikhuset', [-530, -345], -.75, 120, 12, 9, [1, 2]),
-  still('ARoS og Domen', [-470, -265], -.9, 150, 55, 22, [1, 2]),
+  still('ARoS and the Dome', [-470, -265], -.9, 150, 55, 22, [1, 2]),
   still('Navitas', [494, 285], -.38, 150, 12, 14, [3, 2]),
   still('AARhus', [1292, 775], -2.3, 190, 22, 30, [0, 2]),
   still('Salling Tårnet', [996, 902], -2.3, 36, 4, 8, [1, 2]),
-  still('Væksthusene', [-880, 442], -2.36, 64, 11, 7, [0, 2]),
-  still('Stubmøllen', [-864, 384], -1.9, 21, 3, 7, [0, 2]),
+  still('The greenhouses', [-880, 442], -2.36, 64, 11, 7, [0, 2]),
+  still('The post mill', [-864, 384], -1.9, 21, 3, 7, [0, 2]),
   still('Møntmestergården', [-915, 375], -2.6, 30, 3, 8, [0, 3]),
-  still('Vandtårnet på Randersvej', [-712, 3050], -1.0, 86, 5, 26, [0, 2]),
+  still('The water tower on Randersvej', [-712, 3050], -1.0, 86, 5, 26, [0, 2]),
   { name: 'Aarhus Stadion', how: 'fly', secs: 6.7, sky: [0, 2], on: [-680, -2688], keys: [[-744, -2724, 21, [-676, -2690, 5], 1], [-716, -2723, 12.5, [-664, -2688, 5.5], 1], [-683, -2716, 10.4, [-666, -2687, 7.6], .8]] },
   still('Marselisborg Slot', [-287, -3136], 2.15, 46, 5, 8, [0, 2]),
   still('Mindeparken', [63.1, -2916.8], -1.11, 46, 5, 3, [0, 2]),
@@ -76,9 +76,9 @@ export const CLIPS = [
   still('City Vest', [-4494, -172], -2.98, 95, 12, 7, [0, 2]),
   still('Bazar Vest', [-4580.3, 772.2], -1.4, 56, 5, 7, [0, 2]),
   still('Brabrand Sø', [-4720, -1170], .6, 130, 8, 1, [1, 2]),
-  still('Domen', [...DOME.at], -1.93, 35, 2.3, 4.5, [2, 2]),
-  indoors('Rådhuset, indenfor', 'raadhus', spotIn('raadhus'), [15.5, 0, 2.6], [18, -44, 6], [0, 2]),
-  indoors('Musikhuset, indenfor', 'foyer', spotIn('foyer'), [6, 6, 2.2], [8, -30, 5], [0, 2]),
+  still('Domen on Pier 2', [...DOME.at], -1.93, 35, 2.3, 4.5, [2, 2]),
+  indoors('Inside Rådhuset', 'raadhus', spotIn('raadhus'), [15.5, 0, 2.6], [18, -44, 6], [0, 2]),
+  indoors('Inside Musikhuset', 'foyer', spotIn('foyer'), [6, 6, 2.2], [8, -30, 5], [0, 2]),
   // the end: slowly past Magasin, as in the middle of the first clip, with the name and the town in figures over it (ending.js)
   { name: 'Aarhus Core', how: 'fly', secs: 8.5, sky: [0, 3], card: true, keys: [[-29, 75.7, 13.2, [1.86, -.09], 1], [-33.5, 76.2, 13.1, [1.77, -.1], 1], [-38, 76.5, 13, [1.67, -.11], 1]] },
 ];
@@ -100,11 +100,12 @@ export function shoot(c) {
   o.way = way; o.turn = smooth(way.map((_, k) => (on(way, k + 1) - on(way, k - 1)) / STEP / 2), 8); return o;
 }
 // where a camera stands that follows the car: [x, y, height above the ground, or true height with a fifth value], and what it looks at
-const lens = (c, o, T, me, hit, floor) => {
-  if (hit >= 0 && c.round) { const { r, high, from, turn } = c.round, a = from + turn * (T - hit); return { eye: [me.x + r * Math.cos(a), me.y + r * Math.sin(a), floor(me.x, me.y) + high], see: [me.x, me.y, floor(me.x, me.y) + .7] }; }
+// others: the cars near by, for the one that goes round it
+const lens = (c, o, T, me, hit, floor, others) => {
+  if (hit >= 0 && c.round) { const { r, high, from, turn } = c.round, a = from + turn * (T - hit), ex = Math.cos(a) * r, ey = Math.sin(a) * r; /* a car that was hit may roll in front of the camera or into it: then the camera goes up and looks over it */ let up = 0; for (const b of others()) { const k = clamp(((b.x - me.x) * ex + (b.y - me.y) * ey) / r / r, .55, 1), d = Math.hypot(b.x - me.x - ex * k, b.y - me.y - ey * k); up = Math.max(up, 2.9 * soft(clamp((6.2 - d) / 3.4, 0, 1))); } return { eye: [me.x + ex, me.y + ey, floor(me.x, me.y) + high + up], see: [me.x, me.y, floor(me.x, me.y) + .7] }; }
   if (c.film) { const [x, y, z, sure] = c.film; return { eye: [x, y, sure ? z : floor(x, y) + z], see: [me.x, me.y, me.z + .8] }; }
   return null; };
-// env: mode(name, view, car), sky(a), ready(x, y), clear(shot), stir(), build(id), state(id), enter(id, spot), leave(), floor(x, y), tread(dt), cars(list), hit(); card(on): the name and the figures at the end; begin and end(where it was left, or nothing): what is lent and given back
+// env: mode(name, view, car), sky(a), ready(x, y), clear(shot), stir(), build(id), state(id), enter(id, spot), leave(), floor(x, y), tread(dt), cars(list), others(), hit(); card(on): the name and the figures at the end; begin and end(where it was left, or nothing): what is lent and given back
 export function reel({ p, me, S, env, begin, end }) {
   const { box, name, help, dark, say } = panel(), calm = matchMedia('(prefers-reduced-motion: reduce)'), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), film = CLIPS.map(() => null), shot = i => film[i] ??= shoot(CLIPS[i]);
   let on = false, i = 0, want = -1, hit = -1, T = 0, black = -1, tick = 0, paused = false, inside = false; addEventListener('mousemove', () => { if (on) tick = Math.min(tick, 5); });
@@ -120,7 +121,7 @@ export function reel({ p, me, S, env, begin, end }) {
   let gone = 0; const within = () => { if (!c().into) return false; if (c().room) return true; const o = shot(i), k = clamp(Math.round((T + (paused || black >= 0 ? 0 : gone)) / STEP), 0, o.n - 1); return toChurch(o.x[k], o.y[k])[0] > .4; };
   const finish = where => { if (!on) return; if (inside) { env.leave(); where = null; } env.cars([]); env.card(false); on = inside = false; want = -1; box.hidden = true; dark.style.transition = ''; dark.style.opacity = 0; document.body.classList.remove('touring', 'tourhelp'); p.roll = 0; p.rush = false; end(where, c().how); };
   return {
-    clips: CLIPS, shot, get on() { return on; }, get paused() { return paused; }, get time() { return T; }, set time(t) { T = t; }, get clip() { return i; }, get black() { return black >= 0; }, get sky() { return c().sky; }, get next() { if (!on || i + 1 >= CLIPS.length) return null; return { ...first(i + 1), then: i + 2 < CLIPS.length ? first(i + 2) : null }; }, get film() { return lens(c(), shot(i), T, me, hit, floor); }, get wild() { return !!c().real; }, get real() { return black < 0 && !paused ? c().real : null; }, press: keys => c().real && (hit < 0 ? c().real.keys : c().real.after).some(k => keys.includes(k)) ? 1 : 0, get pace() { return hit < 0 || paused ? 1 : T - hit < .1 ? 1 : T - hit < c().real.slow[1] ? c().real.slow[0] : 1; }, get ledge() { return c().ledge || CLIPS[i + 1]?.ledge; }, get inward() { return !!c().into && !c().room && black < 0; },
+    clips: CLIPS, shot, get on() { return on; }, get paused() { return paused; }, get time() { return T; }, set time(t) { T = t; }, get clip() { return i; }, get black() { return black >= 0; }, get sky() { return c().sky; }, get next() { if (!on || i + 1 >= CLIPS.length) return null; return { ...first(i + 1), then: i + 2 < CLIPS.length ? first(i + 2) : null }; }, get film() { return lens(c(), shot(i), T, me, hit, floor, env.others); }, get wild() { return !!c().real; }, get real() { return black < 0 && !paused ? c().real : null; }, press: keys => c().real && (hit < 0 ? c().real.keys : c().real.after).some(k => keys.includes(k)) ? 1 : 0, get pace() { return hit < 0 || paused ? 1 : T - hit < .1 ? 1 : T - hit < c().real.slow[1] ? c().real.slow[0] : 1; }, get ledge() { return c().ledge || CLIPS[i + 1]?.ledge; }, get inward() { return !!c().into && !c().room && black < 0; },
     start(k = 0) { paused = false; tick = 0; if (!on) { on = true; begin(); } box.hidden = false; document.body.classList.add('touring'); say(false, 'clips'); dark.style.transition = 'none'; dark.style.opacity = 1; seat(k); },
     pause() { paused = !paused; say(paused, 'clips'); help.style.opacity = 1; tick = 0; },
     jump(d) { let k = d < 0 && T > 1.5 && !c().cut ? i : i + d; while (CLIPS[k]?.cut) k += d; want = clamp(k, 0, CLIPS.length - 1); dark.style.transition = 'none'; dark.style.opacity = 1; },

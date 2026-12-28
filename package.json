@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "film": "node scripts/film.mjs",
     "fetch": "sh scripts/fetch-osm.sh",
     "heights": "sh scripts/fetch-heights.sh && node --max-old-space-size=8000 scripts/extract-model.mjs",
     "terrain": "node scripts/fetch-terrain.mjs",

@@ -2,6 +2,8 @@
 // Settled once, before anything is painted: main.js sets it for the page, crew.js passes it on to every worker.
 // k: how many times smaller, 2 or 4. level: see lighter()
 export const lean = { on: false, packed: true, k: 1, level: 0 };
+// Set only while the Tour is filmed (scripts/film.mjs): then nothing has to be quick, and everything may be seen from `far` times as far away.
+export const film = globalThis.FILM || null, far = film?.far || 1;
 // A phone or tablet where the game was stopped without a reason, as when memory runs out, gets less of everything next time, in two steps (LEVELS in main.js). `least` is where it starts. After two weeks it starts there again.
 export function lighter(last, least = 0) { const KEY = 'aarhus-light'; let o = null; try { o = JSON.parse(localStorage.getItem(KEY)); if (Date.now() - o?.when > 14 * 864e5) o = null; } catch { /* nothing kept */ }
   let n = Math.max(least, o?.n || 0); if (last && !last.end && last.phase !== 'failed' && !(last.errors || []).some(e => !/graphics card|worker stopped/.test(e[1]))) { n = Math.min(2, n + 1); try { localStorage.setItem(KEY, JSON.stringify({ n, when: Date.now() })); } catch { /* private window */ } } return n; }

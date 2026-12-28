@@ -11,6 +11,7 @@ import { reflect } from './cars.js';
 import { C, box, cyl, rod, merge } from './props.js';
 import { flag } from './wind.js';
 import * as A from './art.js';
+import { far as further } from './lean.js';
 const rnd = i => { const s = Math.sin(i * 127.1) * 43758.5; return s - Math.floor(s); }, dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 // Cushions of foil or panes of glass between pale ribs. aC = which cell, counted along and across, and how much a cell bulges
@@ -122,7 +123,7 @@ export function west(city, mat, night, world) {
       else { const c = hex('#6f6354'); for (const o of [.25, .8]) sweep(g, [[.03, h * o], [.03, h * o + .09], [-.03, h * o + .09], [-.03, h * o]], c, L.wood, 0, 3); for (let i = 1; i < g.length; i++) { const n = Math.max(1, Math.round(dist(g[i], g[i - 1]) / 1.8)); for (let q = 0; q < n; q++) { const x = g[i - 1][0] + (g[i][0] - g[i - 1][0]) * q / n, y = g[i - 1][1] + (g[i][1] - g[i - 1][1]) * q / n; pen.box([x, rise(x, y) - .1, -y], [1, 0], [0, 1], .09, h + .2, .09, c, L.wood, 0); } } } }
     yield; const done = shop.finish(mat, 130); group.traverse(o => { if (o.isInstancedMesh) o.computeBoundingSphere(); });
     // everything here is hidden from afar, unless one is high up
-    return { group, tick(cam) { done.tick(); const d = Math.hypot(cam.position.x + 900, cam.position.z + 400); group.visible = d < 620 || cam.position.y - rise(cam.position.x, -cam.position.z) > 22 && d < 1500; } };
+    return { group, tick(cam) { done.tick(); const d = Math.hypot(cam.position.x + 900, cam.position.z + 400); group.visible = d < 620 * further || cam.position.y - rise(cam.position.x, -cam.position.z) > 22 && d < 1500 * further; } };
   }
   return { block, build };
 }

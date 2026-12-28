@@ -1,5 +1,5 @@
 import { flutter } from './wind.js';
-import { painted, sheet } from './lean.js';
+import { far as further, painted, sheet } from './lean.js';
 import { FADE } from './fade.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -119,7 +119,7 @@ export function props(city, night) {
   const lid = canvas(128, 128, g => { g.fillStyle = '#4a4b4b'; g.beginPath(); g.arc(64, 64, 63, 0, 7); g.fill(); g.strokeStyle = '#2d2e2f'; g.lineWidth = 3; for (const r of [58, 44, 28, 12]) { g.beginPath(); g.arc(64, 64, r, 0, 7); g.stroke(); } for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; g.beginPath(); g.moveTo(64 + Math.cos(a) * 14, 64 + Math.sin(a) * 14); g.lineTo(64 + Math.cos(a) * 57, 64 + Math.sin(a) * 57); g.stroke(); } }); for (const k of [0, 1]) keep('cover', new THREE.PlaneGeometry(.72, .72).rotateX(-Math.PI / 2), pic(lid, { roughness: .6, polygonOffset: true, polygonOffsetFactor: -2 }), P.covers.filter(c => c[2] === k).map((c, i) => [c[0], c[1], i]), { y: k ? KERB + .012 : .014, shadow: false });
   const lightPosts = (S, M, [cars, men], block) => { give(S, GIVE.light, [cars.placed], () => [[cars.geo, solid]], block); give(M, GIVE.man, [men.placed], () => [[men.geo, solid]], block); }; // traffic lights: signals.js puts them there
   // which of them are near enough, a quarter of the list for each picture, and all of it after a jump
-  let turn = 0, many = 0; const was = new THREE.Vector3(1e9, 0, 0), look = p => { const all = was.distanceToSquared(p) > 100 || many !== seen.length; if (!all) turn = (turn + 1) % 4; for (let i = all ? 0 : turn; i < seen.length; i += all ? 1 : 4) { const e = seen[i], m = e[0], c = e[1].center, x = c.x - p.x, z = c.z - p.z, d = Math.sqrt(x * x + z * z) - e[1].radius; m.visible = d < e[2]; if (e[4]) m.geometry = d > e[6][1] && e[5] ? e[5] : d > e[6][0] ? e[4] : e[3]; } if (all || !turn) was.copy(p); many = seen.length; };
+  let turn = 0, many = 0; const was = new THREE.Vector3(1e9, 0, 0), look = p => { const all = was.distanceToSquared(p) > 100 || many !== seen.length; if (!all) turn = (turn + 1) % 4; for (let i = all ? 0 : turn; i < seen.length; i += all ? 1 : 4) { const e = seen[i], m = e[0], c = e[1].center, x = c.x - p.x, z = c.z - p.z, d = Math.sqrt(x * x + z * z) - e[1].radius; m.visible = d < e[2] * further; if (e[4]) m.geometry = d > e[6][1] * further && e[5] ? e[5] : d > e[6][0] * further ? e[4] : e[3]; } if (all || !turn) was.copy(p); many = seen.length; };
   // ---------- the street things of one tile of the outer town (wards.js), made of the same shapes ----------
   // steps to be done one at a time, and take(), which brings what they made: { block, lights, items, gone() }
   const dress = (P, strip, posts) => { const mine = Object.assign([], { block: [], lights: [], items: [] }), all = (name, list, how) => kit[name].map(([g, m, o]) => put(g, m, list, { ...o, ...how })), own = [], step = f => () => { const n = MOVABLE.length; made = mine; try { f(mine.block); } finally { made = null; mine.items.push(...MOVABLE.splice(n)); } };

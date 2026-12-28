@@ -12,3 +12,6 @@ dist
 
 # comparisons with the aerial photo, which is reference only
 sammenligning
+
+# the Tour as a video (npm run film)
+/film

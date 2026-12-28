@@ -6,6 +6,7 @@ import { hash } from './textures.js';
 import { KERB } from './ground.js';
 import { rise } from './levels.js';
 import { C, box, merge } from './props.js';
+import { far as further } from './lean.js';
 const DEEP = 2.3, CELL = 74, white = '#fff';
 
 // noise in the place itself, so that neighbouring pieces of hedge run into each other
@@ -54,7 +55,7 @@ export function graves(city) {
     { const mat = granite(); STONES().forEach((g, k) => put(g, mat, stones[k], 230)); } const bloom = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, side: THREE.DoubleSide });
     [['#b3242c', '#d8485a', '#c63a3a'], ['#ecd04c', '#f0ece0', '#e8b93c'], ['#a55a9c', '#e4a3bf', '#f0ece4']].forEach((c, k) => put(flowers(c), bloom, beauty[k], 70, { shadow: false })); put(column(9, 8), leaf, dwarfs, 140); put(ball(), leaf, balls, 140); put(column(13, 14), leaf, tall, 700);
     put(spruce(), needles(), firs.map(([x, y, h], i) => [x, y, hash(i, 50) * 6, [h * (.85 + .4 * hash(i, 51)), h, h * (.85 + .4 * hash(i, 51))], pick(['#3a5a3c', '#456448', '#4c6d62', '#37543a'], i, 52), 0, -.05]), 900);
-    return { group, tick(cam) { const { x, y, z } = cam.position, high = y - rise(x, -z) > 22 ? 1.6 : 1; for (const m of seen) { const b = m.boundingSphere; m.visible = Math.hypot(b.center.x - x, b.center.z - z) - b.radius < m.userData.far * high; } } };
+    return { group, tick(cam) { const { x, y, z } = cam.position, high = y - rise(x, -z) > 22 ? 1.6 * further : further; for (const m of seen) { const b = m.boundingSphere; m.visible = Math.hypot(b.center.x - x, b.center.z - z) - b.radius < m.userData.far * high; } } };
   }
   return { block, build };
 }

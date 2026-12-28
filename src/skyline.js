@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { C, box, cyl, rod, merge } from './props.js';
 import { W, WIND } from './weather.js';
+import { far as further } from './lean.js';
 
 // each thing is [x, height, z, angle, tone]; hatches carry a whole matrix instead
 const ZINC = '#8b9296', DARK = '#33383a', ALU = '#a9afb1';
@@ -34,6 +35,6 @@ void main(){float d=length(vQ),c=n(vQ*1.6+vS*3.7+wTime*.12)*.65+n(vQ*3.7-vS)*.35
 }` })); smoke.frustumCulled = false; smoke.renderOrder = 4; group.add(smoke);
   // what add gave back, when its tile goes for good
   const remove = fresh => { for (const m of fresh) { group.remove(m); m.dispose(); const i = seen.findIndex(e => e[0] === m); if (i >= 0) seen.splice(i, 1); } for (const b of fresh.smoke) { const i = smokes.indexOf(b); if (i >= 0) smokes.splice(i, 1); } };
-  return { group, add, remove, tick(cam) { if (wait-- > 0) return; wait = 15; const { x, z } = cam.position; for (const [m, b, far] of seen) m.visible = Math.hypot(b.center.x - x, b.center.z - z) - b.radius < far;
+  return { group, add, remove, tick(cam) { if (wait-- > 0) return; wait = 15; const { x, z } = cam.position; for (const [m, b, far] of seen) m.visible = Math.hypot(b.center.x - x, b.center.z - z) - b.radius < far * further;
     const l = smokes.map(b => [Math.hypot(b[0] - x, b[2] - z), b]).filter(b => b[0] < 320).sort((a, b) => a[0] - b[0]).slice(0, N); l.forEach(([, b], i) => { for (let k = 0; k < PUFFS; k++) at.setXYZW(i * PUFFS + k, b[0], b[1], b[2], b[3]); }); at.needsUpdate = true; g.instanceCount = l.length * PUFFS; smoke.visible = l.length > 0; } };
 }

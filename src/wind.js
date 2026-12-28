@@ -2,6 +2,7 @@
 // It comes in from the harbour. Gusts are waves of stronger wind that travel over the town, so a tree by the quay bows before one further in.
 import * as THREE from 'three';
 import { W, WIND, HILL } from './weather.js';
+import { far as further } from './lean.js';
 
 const FROM = Math.atan2(.32, -.95), BASE = [.5, .85, .34, .42]; // blows towards this heading; strength for each weather (overcast, rain, clear, clear after rain)
 // how hard it blows at a point (three.js x, z), about 0 to 1.3; the same sum stands in WIND (weather.js) for the shaders
@@ -16,7 +17,7 @@ export function flag(at, w, h, mat, group) {
 let T = 0, turn = 0;
 export function blow(dt, wx, cam) {
   T += dt; const w = W.wWind.value, want = BASE[wx] * (1 + .28 * Math.sin(T * .071) + .2 * Math.sin(T * .19 + 1)); w.z += (want - w.z) * Math.min(1, dt * .8); turn = FROM + .22 * Math.sin(T * .043) + .1 * Math.sin(T * .127); w.x = Math.cos(turn); w.y = Math.sin(turn); const s = speed(); W.wBlow.value.x += w.x * s * dt; W.wBlow.value.y += w.y * s * dt;
-  for (const m of flags) { const d = m.userData, far = Math.hypot(m.position.x - cam.position.x, m.position.z - cam.position.z); if (!(m.visible = far < 420)) continue; const q = Math.min(1.15, gustAt(m.position.x, m.position.z) * 1.7), P = m.geometry.attributes.position; d.p += dt * (3 + 6 * q);
+  for (const m of flags) { const d = m.userData, far = Math.hypot(m.position.x - cam.position.x, m.position.z - cam.position.z); if (!(m.visible = far < 420 * further)) continue; const q = Math.min(1.15, gustAt(m.position.x, m.position.z) * 1.7), P = m.geometry.attributes.position; d.p += dt * (3 + 6 * q);
     // in a light wind the cloth hangs down along the pole, in a strong one it stands straight out
     const sag = 1.25 * Math.exp(-q * 2.6), c = Math.cos(sag), n = Math.sin(sag); for (let i = 0; i < P.count; i++) { const u = d.rest[i * 2], v = 1 - d.rest[i * 2 + 1], x = u * d.w, wave = Math.sin(x * 3.1 - d.p + d.k + v * .8) * .5 + Math.sin(x * 5.3 - d.p * 1.6 + v * 2.1) * .22, a = u * (.12 + .10 * d.w) * (.35 + q); P.setXYZ(i, x * c * (1 - .05 * q), -v * d.h - x * n + wave * a * .25, wave * a); } P.needsUpdate = true; m.geometry.computeVertexNormals(); m.rotation.y = -turn + .12 * Math.sin(d.p * .11 + d.k); }
 }

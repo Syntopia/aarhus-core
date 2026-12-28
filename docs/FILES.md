@@ -136,6 +136,7 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/roofs.js` | Skylights, solar panels, vaults, walkways and glazed courts on the large roofs, measured on an aerial photo |
 | `scripts/roofs.json` | Roof type of each house (tile, copper, or a grey tone), read from the aerial photo |
 | `scripts/compare.js` | Development only: shows the game from above beside the aerial photo in `data/orto`. The photo is reference and is never part of the game or its build |
+| `scripts/film.mjs`, `scripts/film/` | Films the Tour as an MP4 (`npm run film`, macOS): `page.js` runs in the game, `encode.swift` is the encoder |
 | `scripts/tour-check.js` | Development only, in the browser console: what a flown clip of the Tour would touch, and the clearest line along a street |
 | `scripts/fetch-orto.py` | Development only: downloads missing aerial photo tiles; needs a personal Datafordeler key in `.env.local` |
 | `scripts/read-photo.js`, `scripts/crowns.json`, `courts.json`, `shrubs.json` | Development only: reads roof colours, tree crowns, courtyard paving and garden shrubs from the photo; the answers are used by `npm run data` |
