@@ -60,12 +60,14 @@ export function insides(env, houses, ledges = []) {
     cancel, out(move = true) { cancel(); if (home) out(move ? undefined : false); else if (ledge) { ledge = null; p.indoors = null; } },
     // straight to a spot, from the map or a report: a name in the house's spots, or { x, y, z, h, tilt } in the town's metres. false: one has to wait outside for it
     go(id, spot = 'start') { cancel(); const q = all.find(q => q.house.id === id); if (!q) { wanted = { q: null, spot: ledges.find(l => l.id === id).spots[spot] }; arrived(); return true; } const s = typeof spot === 'string' ? q.house.spots[spot] : spot; wanted = { q, spot: s }; if (s.ledge || q.state === 'ready') { arrived(); return true; } build(q); return false; },
+    // a room that will be needed soon, and straight into one that is ready
+    build(id) { const q = all.find(q => q.house.id === id); if (q.state === 'none') build(q); else q.gone = 0; }, enter(id, spot) { enter(all.find(q => q.house.id === id), spot); },
     // back on a ramp or roof after a report was opened
     settle: () => settle(p.z - EYE),
     // once per picture in the town
     tick(dt, walking, camera) {
       if (!walking) { cancel(); if (ledge) { ledge = null; p.indoors = null; } } else if (ledge && p.indoors !== ledge.world) ledge = null; else if (ledge) { if (ledge.off?.(p.x, p.y, p.vx, p.vy)) { ledge = null; p.indoors = null; } else { const w = ledge.way?.(p.x, p.y, p.vx, p.vy); if (w) through(() => { if (!Array.isArray(w)) { place(w.x, w.y, w.h, w.tilt); p.z = w.z + EYE; p.indoors = ledge = null; post.forget(); return; } const q = all.find(q => q.house.id === w[0]); if (q.state === 'ready') enter(q, q.house.spots[w[1]]); else { build(q); wanted = { q, spot: q.house.spots[w[1]] }; } }); } } else if (!p.indoors) { const l = ledges.find(l => l.on?.(p.x, p.y, p.z - EYE, p.vx, p.vy)); if (l) { ledge = l; p.indoors = l.world; } else for (const { gate: g, spots } of ledges) if (g) { const [a, b] = along(g, p.x, p.y); if (a > -1.3 && a < .5 && Math.abs(b) < g.half && p.vx * Math.cos(g.turn) + p.vy * Math.sin(g.turn) > .4) through(() => stand(spots[g.spot])); } }
-      for (const l of ledges) l.tend?.(ledge === l, dt, camera, env);
+      for (const l of ledges) l.tend?.(ledge === l || l.id === env.crowd(), dt, camera, env);
       let near = null; for (const q of all) {
         let d = 1e9, door = null; if (walking) for (const e of q.house.doors) { const r = Math.hypot(p.x - e.at[0], p.y - e.at[1]); if (r < d) { d = r; door = e; } } if (ledge?.house === q.house.id) d = Math.min(d, FAR * .9);
         if (q.state === 'none') { if (d < NEAR && performance.now() - q.gone > 4000) build(q); continue; } if (q.state !== 'ready') continue;
@@ -75,8 +77,9 @@ export function insides(env, houses, ledges = []) {
       if (Math.abs(b) < door.half && a > door.deep - (door.reach || 1.25) && a < door.deep + 1.5 && Math.abs(p.z - EYE - door.sill) < 1 && p.vx * Math.cos(door.turn) + p.vy * Math.sin(door.turn) > .25 && u.uOn.value > .4) through(() => step(q, door));
     },
     // once per picture inside, instead of the town's
-    step(dt, on) { const q = home, [x0, y0] = was; if (p.indoors !== world || Math.hypot(p.x - x0, p.y - y0) > 2.5) { out(false); return false; } if (!busy) walker.walk(dt, on); was = [p.x, p.y]; z = q.inn.floor(p.x, p.y, z); q.house.tick?.(q.inn, dt, p, z, through, s => enter(q, s)); q.sound.tick(audio(), dt, q.inn, p, z, S.sound);
-      if (!busy) { const door = q.house.doors.find(d => { const [a, b] = along(d, p.x, p.y); return a < d.deep - .05 && a > d.deep - 3 && Math.abs(b) < d.half + .3 && Math.abs(z - d.sill) < 1; }), to = door || q.inn.leaves?.(p, z); if (to) through(() => out(to)); } return true; },
+    // led: somebody else moves one (clips.js)
+    step(dt, on, led) { const q = home, [x0, y0] = was; if (p.indoors !== world || !led && Math.hypot(p.x - x0, p.y - y0) > 2.5) { out(false); return false; } if (!busy && !led) walker.walk(dt, on); was = [p.x, p.y]; z = q.inn.floor(p.x, p.y, z); q.house.tick?.(q.inn, dt, p, z, through, s => enter(q, s)); q.sound.tick(audio(), dt, q.inn, p, z, S.sound);
+      if (!busy && !led) { const door = q.house.doors.find(d => { const [a, b] = along(d, p.x, p.y); return a < d.deep - .05 && a > d.deep - 3 && Math.abs(b) < d.half + .3 && Math.abs(z - d.sill) < 1; }), to = door || q.inn.leaves?.(p, z); if (to) through(() => out(to)); } return true; },
     show(camera) { home.house.light(home.inn, sky()); home.house.look?.(home.inn, env); home.inn.see?.(camera); renderer.toneMappingExposure = home.house.eye?.(home.inn) ?? 1; post.render(home.inn.scene, camera); },
   };
 }

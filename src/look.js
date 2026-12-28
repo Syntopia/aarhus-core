@@ -89,18 +89,29 @@ ${SHADE}
 float rnd(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 // rain on the windscreen, seen from the driver's seat: each drop is a small lens that shows the street upside down, until the next wipe
 float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-const float WT=1.45,LO=.10,HI=2.55,RA=1.02;
-vec2 pivot(int i,float a){return vec2(i==0?a*.34:a*.80,-.10);}
-float wiped(vec2 p,float a){float s=9.;for(int i=0;i<2;i++){vec2 d=p-pivot(i,a);float f=(atan(d.y,d.x)-LO)/(HI-LO),r=length(d);if(f>0.&&f<1.&&r<RA&&r>.24){float h=acos(1.-2.*f)/6.28319*WT;s=min(s,min(mod(uWipe-h,WT),mod(uWipe+h,WT)));}}return s;}
+const float WT=1.45,LO=.05,HI=1.86,RA=1.04,RI=.33; // one sweep there and back in seconds, its two ends, and the blade's reach
+vec2 pivot(int i,float a){return vec2(i==0?a*.13:a*.60,-.12);}
+float wiped(vec2 p,float a){float s=9.;for(int i=0;i<2;i++){vec2 d=p-pivot(i,a);float f=(atan(d.y,d.x)-LO)/(HI-LO),r=length(d);if(f>0.&&f<1.&&r<RA&&r>RI){float h=acos(1.-2.*f)/6.28319*WT;s=min(s,min(mod(uWipe-h,WT),mod(uWipe+h,WT)));}}return s;}
 vec3 drops(vec2 u,float a){vec2 p=vec2(u.x*a,u.y),o=vec2(0.);float dark=0.;for(int k=0;k<3;k++){float n=k==0?11.:k==1?23.:41.;vec2 q=p*n+float(k)*3.7,i=floor(q);float h=hs(i+float(k)*17.);if(h>.35+.5*uDrops)continue;float P=2.2+4.*hs(i+3.),age=fract(uWipe/P+hs(i+9.))*P;vec2 c=vec2(.5)+(vec2(hs(i+5.),hs(i+7.))-.5)*.45;if(wiped((i+c-float(k)*3.7)/n,a)<age)continue;
 float r=(.14+.24*hs(i+13.))*smoothstep(0.,.07,age)*smoothstep(P,P-.4,age);vec2 d=(q-i-c)/max(r,.001);d.x*=1.+.12*sin(d.y*3.+h*20.);float l=length(d);if(l<1.){o=-d*r/n*(1.6+l);dark=.34*smoothstep(.62,1.,l)-.10*smoothstep(.5,0.,length(d-vec2(-.3,.4)));}}return vec3(o.x/a,o.y,dark);}
-float blade(vec2 p,float a,float px){float th=mix(LO,HI,.5-.5*cos(uWipe/WT*6.28319)),k=0.;for(int i=0;i<2;i++){vec2 d=p-pivot(i,a),w=vec2(cos(th),sin(th));float t=dot(d,w),n=abs(d.x*w.y-d.y*w.x);k=max(k,smoothstep(px,-px,n-(t>.24?.0036:.0026))*step(0.,t)*step(t,RA));k=max(k,smoothstep(px,-px,abs(n-.0)-.0065)*step(.57,t)*step(t,.66));}return k;}
-void main(){vec2 e=1./uFull;float asp=uFull.x/uFull.y,wd=0.,wb=0.;vec2 at=vUv;if(uDrops>.01){vec3 w=drops(vUv,asp);at+=w.xy;wd=w.z;wb=blade(vec2(vUv.x*asp,vUv.y),asp,e.y);}vec3 c=textureLod(tScene,at,0.).rgb;bool plain=vUv.x<uSplit;vec4 ov=uOver>.5?textureLod(tOver,at,0.):vec4(0.);
+// what the rubber leaves behind for a moment: fine arcs of water, thinner with every tenth of a second, and a small wave that it pushes ahead
+vec2 film(vec2 p,float a){float s=wiped(p,a);if(s>.5)return vec2(0.);for(int i=0;i<2;i++){vec2 d=p-pivot(i,a);float r=length(d);if(r>RI&&r<RA){float n=hs(vec2(floor(r*150.),float(i)))-.5,m=hs(vec2(floor(r*37.),float(i)+4.))-.5;return d/r*(n*.0045+m*.006)*exp(-s*7.);}}return vec2(0.);}
+// arm and blade, a hand's breadth from the eye: soft at the edges, softer the faster they go. rgb: what they mirror, a: how much they cover
+vec4 blade(vec2 p,float a,float px){float ph=uWipe/WT*6.28319,th=mix(LO,HI,.5-.5*cos(ph)),sp=(HI-LO)*.5*6.28319/WT*sin(ph);vec4 o=vec4(0.);
+for(int i=0;i<2;i++){vec2 d=p-pivot(i,a),w=vec2(cos(th),sin(th)),v=vec2(-w.y,w.x);float t=dot(d,w),n=dot(d,v);if(t<-.05||t>RA+.05)continue;float soft=px*1.3+abs(sp)*max(t,.1)*.0045,m=(t-RI)/(RA-RI);
+// the blade: a flat bow of rubber with a spoiler, slim at both ends
+float bow=.012*(4.*(m-.5)*(m-.5)-.4),half_=.0105*smoothstep(0.,.10,m)*smoothstep(1.,.86,m)+.0032,y=n-bow,in_=smoothstep(-.012,.004,m)*smoothstep(1.012,.996,m);
+float k=smoothstep(half_+soft,half_-soft,abs(y))*in_,sheen=smoothstep(.0045+soft,0.,abs(y-half_*.45))*.9+smoothstep(.0025+soft,0.,abs(y+half_*.55))*.25;o=mix(o,vec4(vec3(sheen),1.),k);
+// the arm: broad by its hinge, and hooked on to the middle of the blade from below
+float q=clamp(t/.69,0.,1.),c=n+.052*(1.-q)*(1.-q)+.004,h=mix(.021,.0085,smoothstep(0.,.8,q));k=smoothstep(h+soft,h-soft,abs(c))*smoothstep(.70+px,.70-px,t);sheen=smoothstep(h*.55+soft,0.,abs(c-h*.35));o=mix(o,vec4(vec3(sheen*.8),1.),k);
+// the joint
+vec2 b=abs(vec2(t-.69,n+.001))-vec2(.030,.0115);k=smoothstep(soft,-soft,length(max(b,0.))+min(max(b.x,b.y),0.)-.004);sheen=smoothstep(.006+soft,0.,abs(n-.006));o=mix(o,vec4(vec3(sheen*.7),1.),k);}return o;}
+void main(){vec2 e=1./uFull;float asp=uFull.x/uFull.y,wd=0.,wb=0.;vec4 bl=vec4(0.);vec2 at=vUv;if(uDrops>.01){vec2 p=vec2(vUv.x*asp,vUv.y);vec3 w=drops(vUv,asp);vec2 f=film(p,asp)*min(1.,uDrops*2.);at+=w.xy+f*vec2(1./asp,1.);wd=w.z;bl=blade(p,asp,e.y);wb=bl.a;}vec3 c=textureLod(tScene,at,0.).rgb;bool plain=vUv.x<uSplit;vec4 ov=uOver>.5?textureLod(tOver,at,0.):vec4(0.);
 if(plain){c=ACESFilmicToneMapping(c*(1.-ov.a)+ov.rgb);}
 else{
 if(uSharp>0.){vec3 a=textureLod(tScene,at+vec2(e.x,0.),0.).rgb,b=textureLod(tScene,at-vec2(e.x,0.),0.).rgb,d=textureLod(tScene,at+vec2(0.,e.y),0.).rgb,f=textureLod(tScene,at-vec2(0.,e.y),0.).rgb,lo=min(c,min(min(a,b),min(d,f))),hi=max(c,max(max(a,b),max(d,f)));c=clamp(c+(c*4.-a-b-d-f)*uSharp*.35,lo,hi);}
 if(uAo>0.)c=shaded(c,textureLod(tRaw,at,0.).a);
-c=c*(1.-ov.a)+ov.rgb;c*=1.-wd;c=mix(c,vec3(.012),wb);if(uBloom>0.)c+=textureLod(tBloom,vUv,0.).rgb*uBloom;
+c=c*(1.-ov.a)+ov.rgb;c*=1.-wd;if(wb>0.)c=mix(c,vec3(.010)+bl.rgb*(.012+.16*textureLod(tScene,vec2(vUv.x,min(.97,vUv.y+.3)),0.).rgb),wb);if(uBloom>0.)c+=textureLod(tBloom,vUv,0.).rgb*uBloom;
 c*=uGain*vec3(1.+uGrade.z*.12,1.,1.-uGrade.z*.12);vec2 q=vUv-.5;c*=1.-uVig*smoothstep(.12,.62,dot(q,q)*1.4);
 c=curve(c,uCurve);float l=dot(c,vec3(.2126,.7152,.0722));c=max(mix(vec3(l),c,uGrade.y),0.);c=clamp(pow(c/.18,vec3(uGrade.x))*.18,0.,1.);}
 if(uView==1)c=vec3(pow(occ(),max(uAo,1.)));if(uView==2)c=!VOID(textureLod(tDepth,vUv,0.).r)?normalAt(vUv,posAt(vUv))*.5+.5:vec3(0.);if(uView==3)c=vec3(1.-exp(zAt(vUv)*.02));if(uView==4)c=textureLod(tBloom,vUv,0.).rgb*.3;

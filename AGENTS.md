@@ -425,6 +425,15 @@ Corrected from the photos on Aarhus Ø so far: car parks and the ferry terminal 
 - Reversing pulls three times as hard as a real car, because the user found it too slow (`reverse`): the tyres carry the first part, `boost` is added past them. It levels off near 8 m/s.
 - Skid marks: one draw, 700 strips, oldest first out.
 
+### Headlights and wipers
+
+Redone 28 December 2026, since the user saw a single beam and poor wipers from the driver's seat.
+
+- `src/headlamps.js`: three.js still has one spot light for the player's car, but its function is exchanged for one that adds up two dipped beams, 1.28 m apart, with a dark edge that rises to the right. `distance` and `decay` carry how much the left and the right lamp give, so a broken one goes out on its own side. No other spot light may be added to the town, or it would look like a car.
+- The wipers are drawn in the last pass (`blade` in `src/look.js`): arm, joint and rubber, softer the faster they go, both pivots at the left as on a car with its wheel on the left; `film` is the water they leave behind. Their rhythm (`WT`) is also in `src/sound.js`.
+- By rule: the beams' shape and strength, the wipers' size.
+- On 28 December 2026, 1400 × 800, last commit and this in turn: Sankt Clemens Bro 18.6 to 18.9 and 20.0 ms, Havnegade 20.3 and 20.4; from the seat by night in the rain 16.5 to 19.8 and 17.1 to 20.1.
+
 ### Taking another car
 
 Built 27 December 2026. On foot, `E` takes the car one stands beside: parked, a delivery van, a bus at the station, or one in the traffic that stands still. If one's own is nearer, or none is within 2.4 m, one gets into one's own. One that moves must stop first (below 0.5 m/s).
@@ -505,6 +514,23 @@ Built 27 December 2026. Dents, scraped paint, dead lamps and cracked glass, on t
 - People: a drone at 17 m/s outruns them, so those left behind are put on the pavement 50 to 120 m ahead (`ahead` in `src/life.js`).
 - The flight never changes the player's own time and weather (`time`, `wx`). Taking over fades back to them in 4 seconds; stopping returns to where one was.
 - The car lane under Dokk1's terrace is the open car park at street level. The real automatic car park below ground is not modelled.
+
+## The clips (Tour 2, key `U`)
+
+Built 28 December 2026. `src/clips.js`: 53 clips with cuts between them, just under 3 minutes: 18 in motion, of 5 to 8.4 seconds, and 35 stills of 1.6 to 3 seconds of the other landmarks and rooms. `CLIPS` is the table, one line per clip; `shoot()` turns a line into positions every 0.02 s and runs in node (`npm test`).
+
+- The user directs it with pictures. These begin at the user's pictures, so do not move their starts: Magasin (always the first clip, through three pictures), Salling Rooftop (its end too), Domkirken, Mindet og De Fem Søstre, Den Gamle By, Aarhus H, Dokk1, ARoS, Lighthouse and Isbjerget, Bogtårnet. The others were chosen by us.
+- What the user decided: no clips of Aarhus Ø, Møllestien, the harbour crane, Busgaden, the old Vor Frue Kirke, Ceres Corner, Tivoli Friheden, Bindesbøll Byen, Gellerup (nor its church and bath) or the rowing stadium. The university is a long, slow one, early on. The clip at Bogtårnet is called "Drive responsibly!". After De Fem Søstre it flies on to Dokk1; on Kulbroen it ends looking back along the bridge. No driving inside ARoS, only stills. In the cathedral left, right and left round the chandeliers, never through them, leaning gently (`ease` smooths the lean). At De Fem Søstre round to the left before the tower. The camera leans in both.
+- `how`: `fly` has keys of place, height, what to look at (a point, or heading and tilt) and pace; `drive` a path, `lane` metres to the right of it, speed, view, `from` metres into it, or `film`, a fixed camera by the road; `walk` a path and `look`, also a list of [seconds, heading, tilt]. `sky` is [time, weather]. `bank` is how far the camera leans at most, left and right. `cut` goes straight on from the clip before, without black.
+- `still` and `indoors` make a line for a still. `tone` picks the Dome's colour.
+- Bogtårnet is a real collision: `real` hands the car to the game's own driving and physics, then slows time down; `round` is the camera round the car. `cars` places other vehicles (`stage` in `src/life.js`), and `meet` times the police car so that it is there when the car arrives. The driver of the clip is always the red hatchback; the player's own car comes back afterwards with its colour and dents.
+- A driven clip must not touch anything: follow the points of the street in `data/city.json` and keep clear of `props.cars` (in Fiskergade that means `lane: -.75`). `empty` clears moving traffic that many metres round the way.
+- A bus comes the other way in Park Allé, a police car and an ambulance at Bogtårnet.
+- Domkirken flies through the real door: `into` fetches the room beforehand, and the scene changes in the doorway. `ledge: 'ring'` puts the real visitors in the ring of ARoS.
+- While a clip plays, the places of the next two are fetched too (`tour.next` and its `then`, `to` in the `tick`s of wards, homes, store and marks), and rooms three clips ahead. Between clips the picture is black until `ready` in main.js; after 8 s it goes on to the next.
+- Stills played in order on 28 December 2026, 1400 × 800: black for 0.1 to 0.2 s, 0.8 to 1.2 s three times. With only one place fetched ahead it was up to 3 s.
+- To find a pose from a screenshot, fit the camera to known corners (58° upright). After moving a clip, look at pictures at several times (`dev.clips.start(i)`, then `.time`) and mind columns, trees and stairs.
+- Flying: `span` in `src/foot.js` says what is below and above. Whoever is below a bridge stays there; before, one was thrown up onto Bruuns Bro.
 
 ## Temporal anti-aliasing
 

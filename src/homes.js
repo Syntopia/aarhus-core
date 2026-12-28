@@ -21,6 +21,9 @@ export function homes({ scene, city, count: [nx, ny], mat, store, team, arrive, 
     add(k, buildings) { for (const t of plan({ buildings }, () => [k], k + ':')) { all.push(t); by.set(t.key, t); } },
     remove(k) { const of = k + ':', gone = new Set(); for (let i = all.length - 1; i >= 0; i--) { const t = all[i]; if (t.of !== of) continue; all.splice(i, 1); if (t.state === 1) t.gone = true; else by.delete(t.key); if (t.mesh) drop(t); if (t.known) { for (const s of t.shops) gone.add(s); uncrown(t.bits); } } if (gone.size) { let n = 0; for (const s of SHOPS) if (!gone.has(s)) SHOPS[n++] = s; SHOPS.length = n; } }, told: null, get waiting() { return asked; }, get here() { return all.filter(t => t.state === 2).length; },
     begin(data) { for (const [, t] of first) t.state = 1; asked = first.length; team.houses(data, first.map(e => job(e[1])), d => arrive(() => take(d))); },
-    tick(x, y) { if (start.size || wait-- > 0) return; wait = 8; let next = null, best = reach; for (const t of all) { if (t.state === 1) continue; const d = off(t, x, y); if (t.state > 1) { if (d > reach + AWAY) drop(t); } else if (d < best) { best = d; next = t; } } if (next && asked < 3) { next.state = 1; asked++; team.house(job(next)); wait = 0; } } };
+    // is one of the houses' tiles within r metres still missing?
+    lacks: (x, y, r) => all.some(t => t.state < 2 && off(t, x, y) < r),
+    // to: where one is about to go, and to.then where after that. What stands close to those two comes before what is further off here
+    tick(x, y, to) { if (start.size || wait-- > 0) return; wait = 8; let next = null, best = reach; for (const t of all) { if (t.state === 1) continue; const o = off(t, x, y), a = to ? off(t, to.x, to.y) : 1e9, b = to?.then ? off(t, to.then.x, to.then.y) : 1e9; if (t.state > 1) { if (Math.min(o, a, b) > reach + AWAY) drop(t); continue; } const d = o < 220 ? o - 900 : a < 220 ? a - 600 : b < 220 ? b - 300 : Math.min(o, a + reach * .4); if (d < best) { best = d; next = t; } } if (next && asked < 3) { next.state = 1; asked++; team.house(job(next)); wait = 0; } } };
   return out;
 }

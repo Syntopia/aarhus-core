@@ -61,6 +61,8 @@ export function townMaps({ renderer, city, cells, walls, K }) {
       let moving = false; for (let i = 0; i < 4; i++) { const d = goal[i] - now[i]; if (d) { now[i] += Math.sign(d) * Math.min(Math.abs(d), 420 * dt); moving = true; } } if (moving) show(); if (moving && shrink) return; shrink = 0; if (!work.length) return;
       const w = work[0]; if (w.k < 0) { walk(w.i, w.j); if (work.length > K * 2 && work[1].k < 0) { walk(work[1].i, work[1].j); work[1].k = 0; } w.k = 0; /* the light needs the walls all round it */ const n = work.findIndex(o => o.k < 0); if (n > 0) work.unshift(work.splice(n, 1)[0]); return; }
       const many = work.length > K * 2 ? 8 : 2; for (let n = 0; n < many && w.k < 8; n++) light(w.i, w.j, w.k++); if (w.k > 7) { work.shift(); if (!lit.has(key(w.i, w.j))) { lit.add(key(w.i, w.j)); wish(w.i, w.j); } if (!work.length) goal = whole(); } },
+    // is a block within r metres still to be drawn?
+    lacks: (x, y, r) => work.some(w => Math.max(Math.abs(X0 + (w.i + .5) * BLOCK - x), Math.abs(Y0 + (w.j + .5) * BLOCK - y)) < BLOCK / 2 + r),
     get busy() { return work.length; }, get square() { return { a, b, now, goal }; },
   };
 }

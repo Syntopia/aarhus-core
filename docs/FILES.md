@@ -36,6 +36,8 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/docks.js` | The harbour in the south: crane, tanks, silos, chimneys, containers |
 | `src/shapes.js` | Shapes the four above share: flat faces, columns, beams, pitched roofs |
 | `src/tour.js` | The flythrough: route, camera, chapters and changing sky |
+| `src/headlamps.js` | The two headlights of the player's car |
+| `src/clips.js` | Tour 2: short clips, flown, driven and walked, and stills, with cuts between them |
 | `src/foot.js` | Walking and flying: looking round, collisions with houses, parked and moving cars |
 | `src/movable.js`, `src/movable-shapes.js` | The list of things that can be knocked over; what each weighs and its simple shape in the physics |
 | `src/physics.js`, `src/physics-work.js` | Real physics (Rapier) round the player: the page's side, and the worker that does the sums |

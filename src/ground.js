@@ -1,5 +1,6 @@
 import { NORTH, SOUTH } from './rail-plan.js';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LAYER as L } from './textures.js';
 import { Pen, meshOf, tilesOf } from './mesh.js';
 import { raw, rise, isHigh } from './levels.js';
@@ -13,7 +14,9 @@ export const KERB = .12, WATER = -2.05;
 const FLOOR = { brick: [KERB, L.clinker, '#a56757'], lot: [0, L.asphalt, '#7c7d7e'], tar: [KERB, L.asphalt, '#85868a'], paint: [KERB + .012, L.asphalt, '#dcdbd6'], fanroad: [0, L.fan, '#a89c8f'], fan: [KERB, L.fan, '#ad9688'], road: [0, L.asphalt, '#77787a'], settRoad: [0, L.sett, '#a29b94'], cycle: [KERB * .6, L.asphalt, '#7d7f82'], sett: [KERB, L.sett, '#bbad9c'], court: [KERB, L.clinker, '#c2a083'], green: [KERB, L.grass, '#6d8550'], field: [KERB, L.grass, '#8b8c58'], slab: [KERB, L.slab, '#a8a297'], stone: [KERB, L.clinker, '#b0a590'], band: [KERB, L.sett, '#6f7072'], yard: [KERB, L.clinker, '#988e82'], bed: [KERB, L.grass, '#8a6a4a'], gravel: [KERB, L.asphalt, '#b5a488'], ballast: [KERB, L.grass, '#7d7062'], sand: [KERB, L.grass, '#b9a988'], walk: [KERB, L.asphalt, '#8a8a87'], pier: [KERB, L.wood, '#9c9284'], pebble: [KERB, L.cobble, '#b9aa95'] };
 // everything about the ground as plain numbers. It takes about a second, so a worker does it (build.js), one tile of 512 m at a time, and ground() below makes it something to draw
 // open land all round, with a hole for the railway cutting, which lies deeper
-const openLand = () => { const R = 14000, s = new THREE.Shape([[-R, -R], [R, -R], [R, R], [-R, R]].map(p => new THREE.Vector2(...p))); s.holes.push(new THREE.Path([...NORTH, ...[...SOUTH].reverse()].map(p => new THREE.Vector2(...p)))); return new THREE.ShapeGeometry(s); };
+// it lies at -2.6, but the streets and quays under Sankt Clemens Bro go deeper: there it is 2 m lower
+const DIP = [[0, -95], [110, -95], [110, 60], [0, 60]].map(p => new THREE.Vector2(...p));
+const openLand = () => { const R = 14000, s = new THREE.Shape([[-R, -R], [R, -R], [R, R], [-R, R]].map(p => new THREE.Vector2(...p))); s.holes.push(new THREE.Path([...NORTH, ...[...SOUTH].reverse()].map(p => new THREE.Vector2(...p))), new THREE.Path(DIP)); return mergeGeometries([new THREE.ShapeGeometry(s), new THREE.ShapeGeometry(new THREE.Shape(DIP)).translate(0, 0, -2)]); };
 // what is worked out once for the whole town: repairs, water, benches at the river, and the land outside
 export function layRest(city) {
   city.seats = []; const list = repairs(city), bank = riverside(city, KERB);
