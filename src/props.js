@@ -1,6 +1,6 @@
 import { flutter } from './wind.js';
 import { far as further, painted, sheet, lean } from './lean.js';
-import { FADE } from './fade.js';
+import { bicycle, bikeMaterial, paintOf } from './bicycle.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash } from './textures.js';
@@ -18,29 +18,6 @@ export const box = (w, h, d, x, y, z, c, ry = 0, rz = 0) => C(new THREE.BoxGeome
 export const cyl = (r0, r1, h, x, y, z, c, seg = 8) => C(new THREE.CylinderGeometry(r1, r0, h, seg).translate(x, y + h / 2, z), c);
 export const rod = (a, b, r, c, seg = 5) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), l = d.length(); return C(new THREE.CylinderGeometry(r, r, l, seg, 1, true).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate(...A.add(B).multiplyScalar(.5).toArray()), c); };
 export const merge = l => mergeGeometries(l);
-// forward is +x. A ridden one has moving parts, told by the attribute part: 1 rear wheel, 2 front wheel, 3 bars and fork, 4 cranks, 0 the rest
-export function bicycle(c = '#2d3a44', ridden = false) {
-  const wheel = x => [C(new THREE.TorusGeometry(.325, .02, 4, 16).translate(x, .345, 0), '#17181a'), C(new THREE.CircleGeometry(.31, 12).translate(x, .345, 0), '#8c9194').scale(1, 1, 1)];
-  const spokes = x => [0, 1, 2, 3, 4].map(i => rod([x + Math.cos(i * .628) * .32, .345 + Math.sin(i * .628) * .32, 0], [x - Math.cos(i * .628) * .32, .345 - Math.sin(i * .628) * .32, 0], .003, '#9ba0a2', 3));
-  const back = [wheel(-.52)[0], ...spokes(-.52)], front = [wheel(.54)[0], ...spokes(.54)];
-  const bars = [rod([.36, .98, 0], [.44, .68, 0], .02, c), rod([.44, .7, .05], [.54, .345, .05], .013, c), rod([.44, .7, -.05], [.54, .345, -.05], .013, c), rod([.36, .98, 0], [.36, 1.06, 0], .013, '#aaa'), rod([.36, 1.06, -.27], [.36, 1.06, .27], .012, '#aaa'), rod([.36, 1.06, .27], [.24, 1.05, .3], .017, '#1a1a1a'), rod([.36, 1.06, -.27], [.24, 1.05, -.3], .017, '#1a1a1a'), box(.3, .2, .34, .6, .92, 0, '#6e5a3e')];
-  const frame = [rod([-.02, .29, 0], [-.17, .86, 0], .017, c), rod([-.02, .29, 0], [.4, .78, 0], .02, c), rod([-.14, .72, 0], [.38, .86, 0], .015, c), rod([-.02, .29, 0], [-.52, .345, .05], .012, c), rod([-.02, .29, 0], [-.52, .345, -.05], .012, c), rod([-.14, .72, 0], [-.52, .345, .05], .009, c), rod([-.17, .86, 0], [-.19, .95, 0], .013, '#999'), box(.25, .05, .15, -.2, .97, 0, '#2a1c14'), box(.36, .015, .13, -.58, .72, 0, '#333'), box(.03, .05, .04, -.76, .7, 0, '#c22')];
-  if (!ridden) return merge([...back, ...front, ...frame, ...bars, box(.05, .02, .1, .1, .29, .1, '#222')]);
-  // reflectors between the spokes show that the wheels turn
-  for (const [l, x] of [[back, -.52], [front, .54]]) for (const a of [.9, 4.04]) l.push(box(.07, .03, .016, x + Math.cos(a) * .24, .345 + Math.sin(a) * .24, 0, '#e8a32a', 0, a + Math.PI / 2));
-  const cranks = [-1, 1].flatMap(z => [rod([-.02, .29, z * .06], [-.02 - z * .165, .29, z * .06], .011, '#8a8f92'), rod([-.02 - z * .165, .29, z * .06], [-.02 - z * .165, .29, z * .15], .02, '#222')]).concat(C(new THREE.CylinderGeometry(.09, .09, .006, 14).rotateX(Math.PI / 2).translate(-.02, .29, .05), '#6b7073'));
-  return merge([frame, back, front, bars, cranks].flatMap((l, k) => l.map(g => { g.setAttribute('part', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(k), 1)); return g; })));
-}
-// for bikes with somebody on them. ride = angle of the bars, how far the wheels have turned, the cranks, how much is still missing of who has just come
-export const riddenMaterial = () => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7 }); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-attribute float part; attribute vec4 ride; varying float vGone;
-vec3 rolled(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(c * p.x + s * p.y, c * p.y - s * p.x, p.z); }
-vec3 steered(vec3 p) { const vec3 u = vec3(-.2577, .9662, 0.); float c = cos(ride.x); return p * c + cross(u, p) * sin(ride.x) + u * dot(u, p) * (1. - c); }
-vec3 moving(vec3 p, float at) { const vec3 HEAD = vec3(.36, .98, 0.);
-  if (part > 3.5) { vec3 h = vec3(-.02, .29, 0.) * at; return h + rolled(p - h, ride.z); }
-  if (part > .5 && part < 2.5) { vec3 h = vec3(part < 1.5 ? -.52 : .54, .345, 0.) * at; p = h + rolled(p - h, ride.y); }
-  return part > 1.5 ? HEAD * at + steered(p - HEAD * at) : p; }`).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = moving(objectNormal, 0.);').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = moving(transformed, 1.); vGone = ride.w;');
-  s.fragmentShader = 'varying float vGone;\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${FADE('vGone')}`); }; m.customProgramCacheKey = () => 'ridden'; return m; };
 export function props(city, night) {
   const group = new THREE.Group(), solid = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7 }), glow = new THREE.MeshStandardMaterial({ color: 0xfff1d6, emissive: 0xffc987, emissiveIntensity: 0 }), P = city.props, block = []; // block = things a car can hit
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3(), tint = new THREE.Color();
@@ -53,7 +30,7 @@ export function props(city, night) {
     return track && list.map(p => where.get(p));
   }, keep = (name, geo, mat, list, how) => { (kit[name] ||= []).push([geo, mat, how]); return put(geo, mat, list, how); };
   // what gives way when a car runs into it (posts.js): placed: for each drawn part where it is, as put with track gives it; spots: where the car meets it, for things wider than a post
-  const unlit = new THREE.MeshStandardMaterial({ color: 0x6d6a63, roughness: .4 }), give = (list, kind, placed, make, block, r = .15, spots = null) => list.forEach((p, i) => { const k = kind?.work ? kind : kind(p, i), at = spots ? spots(p) : [[p[0], p[1]]]; if (!k) { for (const q of at) block.push([...q, r]); return; } const y = yields(k, p[0], p[1], p[2] || 0, p[3] > 0 && k.wood ? p[3] : 1, placed.map(l => l[i]).filter(Boolean), () => make(p, i)); for (const q of at) { const b = [q[0], q[1], r, undefined, undefined, y]; y.blocks.push(b); block.push(b); } });
+  const unlit = new THREE.MeshStandardMaterial({ color: 0x6d6a63, roughness: .4 }), give = (list, kind, placed, make, block, r = .15, spots = null, mark) => list.forEach((p, i) => { const k = kind?.work ? kind : kind(p, i), at = spots ? spots(p) : [[p[0], p[1]]]; if (!k) { for (const q of at) block.push([...q, r]); return; } const y = yields(k, p[0], p[1], p[2] || 0, p[3] > 0 && k.wood ? p[3] : 1, placed.map(l => l[i]).filter(Boolean), () => make(p, i)); for (const q of at) { const b = [q[0], q[1], r, undefined, mark, y]; y.blocks.push(b); block.push(b); } });
   // trees
   const uTime = { value: 0 }, leafMat = leafMaterial(uTime), bark = barkMaterial(uTime), models = [[0, 1], [1, 2], [2, 3], [0, 4], [3, 5], [4, 6]].map(([k, s]) => treeModel(k, s)), tall = models.flatMap((m, i) => m.big ? [i] : []), low = models.flatMap((m, i) => m.big ? [] : [i]);
   // neighbours along a street are mostly the same kind
@@ -76,9 +53,9 @@ export function props(city, night) {
   const bin = merge([cyl(.23, .25, .85, 0, .1, 0, '#38413f', 12), cyl(.27, .2, .08, 0, .95, 0, '#262c2b', 12)]), bins = (l, block) => { free(l, [piece('bin', () => [[bin, solid]])], [put(bin, solid, l, { track })]); for (const b of l) block.push([b[0], b[1], .3, undefined, b.item]); }; bins(P.bins, block);
   fixed(P.bollards, 'bollard', [[merge([cyl(.09, .08, .85, 0, 0, 0, '#3a4140', 10), C(new THREE.SphereGeometry(.09, 10, 6).translate(0, .87, 0), '#3a4140')]), solid]], .12);
   // bikes, lots of them
-  const paints = ['#8fa0a8', '#7c3b35', '#3f5a4c', '#30343a', '#c3b59a', '#37597a', '#a8553f', '#ddd9cf'], bike = bicycle('#ffffff'), rack = merge([rod([-.2, 0, .24], [-.2, .72, .24], .02, '#90979a'), rod([.35, 0, .24], [.35, .72, .24], .02, '#90979a'), rod([-.2, .72, .24], [.35, .72, .24], .02, '#90979a')]), stands = (list, block) => { const bikes = [], racks = [];
-  list.forEach(([x, y, a, n], i) => { const k = Math.min(n, 14), dx = Math.cos(a), dy = Math.sin(a); for (let j = 0; j < k; j++) { const o = (j - (k - 1) / 2) * .58, X = x + dx * o, Y = y + dy * o; racks.push([X, Y, a + Math.PI / 2]); if (hash(i, j) < .74) bikes.push([X, Y, a + Math.PI / 2 + (hash(i, j, 2) < .5 ? 0 : Math.PI) + (hash(j, i) - .5) * .2, 1, paints[hash(j, i, 3) * 8 | 0]]); } block.push([x, y, .6, undefined, RACK]); });
-  movable(bikes, [piece('bike', () => [[bike, solid, 1]])], [put(bike, solid, bikes, { cell: 90, track: true })], { base: (x, y) => KERB + lift(x, y), tint: p => p[4], near: 14 }); put(rack, solid, racks, { cell: 90 }); }; stands(P.bikes, block);
+  const bike = bicycle(), plain = bicycle(true), painted2 = bikeMaterial(), rack = merge([rod([-.2, 0, .24], [-.2, .72, .24], .02, '#90979a'), rod([.35, 0, .24], [.35, .72, .24], .02, '#90979a'), rod([-.2, .72, .24], [.35, .72, .24], .02, '#90979a')]), stands = (list, block) => { const bikes = [], racks = [];
+  list.forEach(([x, y, a, n], i) => { const k = Math.min(n, 14), dx = Math.cos(a), dy = Math.sin(a); for (let j = 0; j < k; j++) { const o = (j - (k - 1) / 2) * .58, X = x + dx * o, Y = y + dy * o; racks.push([X, Y, a + Math.PI / 2]); if (hash(i, j) < .74) bikes.push([X, Y, a + Math.PI / 2 + (hash(i, j, 2) < .5 ? 0 : Math.PI) + (hash(j, i) - .5) * .2, 1, paintOf(hash(j, i, 3))]); } });
+  movable(bikes, [piece('bike', () => [[bike, painted2, 1]])], [put(lean.on ? plain : bike, painted2, bikes, { cell: 45, track: true, lite: plain, distant: plain, near: [16, 400], far: 110 })], { base: (x, y) => KERB + lift(x, y), tint: p => p[4], near: 14 }); give(racks, GIVE.rack, [put(rack, solid, racks, { cell: 90, track: true })], () => [[rack, solid]], block, .05, ([x, y, a]) => [-.2, .35].map(u => [x + Math.cos(a) * u + Math.sin(a) * .24, y + Math.sin(a) * u - Math.cos(a) * .24]), RACK); }; stands(P.bikes, block);
   // café tables and parasols
   const chair = (x, z, r) => [box(.42, .04, .42, x, .45, z, '#b08a5e'), box(.42, .34, .03, x + Math.sin(r) * .2, .72, z + Math.cos(r) * .2, '#b08a5e', r), ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => rod([x + a * .18, 0, z + b * .18], [x + a * .17, .45, z + b * .17], .012, '#2b2b2b', 4))];
   const top = () => [cyl(.34, .34, .03, 0, .72, 0, '#d9d4c8', 16), cyl(.03, .03, .72, 0, 0, 0, '#2b2b2b'), cyl(.22, .2, .03, 0, 0, 0, '#2b2b2b', 10)], sets = put(merge([...top(), ...chair(-.72, 0, -Math.PI / 2), ...chair(.72, 0, Math.PI / 2)]), solid, P.tables.map(t => t.slice(0, 3)), { cell: 90, track });

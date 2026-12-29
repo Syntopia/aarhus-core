@@ -4,6 +4,7 @@ import { arch, face, hex } from './kit.js';
 import { V, column } from './shapes.js';
 import { LAYER as L } from './textures.js';
 import { workshop } from './workshop.js';
+import { W as SKY } from './weather.js';
 
 const PARTS = [257139963, 257146918, 257146920, 257146921, 257146924, 1012919203, 1012919204, 1012919205, 1012919206, 1012919207, 1012919208, 1012919209, 1012919210, 1012919211, 1012919212, 1012919213, 1012919214, 1012919215, 1012919216, 1012919217];
 const BRICK = hex('#a0604a'), DARK = hex('#7c4838'), STONE = hex('#a69d83'), PALE = '#cfcab2', CAP = hex('#565459'), LEAD = hex('#74787a'), GREEN = hex('#5c9f86'), ROOF = hex('#92948f'), WOOD = hex('#b57b42'), GOLD = hex('#d3a640');
@@ -13,6 +14,8 @@ const X = 3.47, S = 3.62; // half the tower, along and across
 
 export function vorFrue(city, mat, night) {
   const shop = workshop(city, night), { pen, kit, own, B } = shop; if (!B(257146924)) return shop.finish(mat);
+  // the floodlights in the pavement and what they light (floodAt in weather.js): the user says the church is lit from below. Where exactly the lamps stand is judged
+  { const [x, y] = P(-15.55, .3); SKY.wFlood2.value.set(x, -y, 21.4, 9.3); SKY.wFloodB.value.set(E[0], -E[1]); for (const s of [-6.2, -3, 3, 6.2]) city.props.floods.push([...P(7.7, s), Math.atan2(-E[1], -E[0])]); }
   own(PARTS, () => true); for (const id of PARTS) { const b = B(id); if (b) b.noRoof = true; }
   const wall = (f0, s0, f1, s1) => kit(P(f0, s0), P(f1, s1)), tri = (a, b, c, col, lay) => face(pen, a, b, c, c, col, lay), at = (f, s, z) => V(P(f, s), z);
   const hoop = (cx, cy, r, w) => [r, r + w].map(q => Array.from({ length: 20 }, (_, i) => [cx + q * Math.cos(i * Math.PI / 10), cy + q * Math.sin(i * Math.PI / 10)]));

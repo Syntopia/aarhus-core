@@ -5,7 +5,7 @@ import { rise } from './levels.js';
 
 const blank = () => { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; return t; };
 // wTown: wall colour and height of what stands on each square metre. wField: how far it is to the nearest wall (red), and the height of a roof one can stand under (green).
-export const W = { wWet: { value: 0 }, wRain: { value: 0 }, wTime: { value: 0 }, wTop: { value: new THREE.Vector3() }, wLow: { value: new THREE.Vector3() }, wLit: { value: 1 }, wTown: { value: blank() }, wField: { value: blank() }, wFrame: { value: new THREE.Vector4(0, 0, 1, 1) }, wMid: { value: new THREE.Vector4(0, 0, 1, 1) } /* the part of the maps that holds true: middle and half size (townmaps.js) */, wNight: { value: 0 }, uSpill: { value: blank() }, wFlood: { value: new THREE.Vector4(0, 0, -1, -1) }, wFloodA: { value: new THREE.Vector2(1, 0) }, uFloodNear: { value: 0 }, wHill: { value: blank() }, wHillF: { value: new THREE.Vector4(0, 0, 1, 1) }, wWind: { value: new THREE.Vector3(-.95, .32, .5) }, wBlow: { value: new THREE.Vector2() } }; // uFloodNear: the camera can see the floodlit cathedral, else the sum is skipped // uSpill: light on the ground from shops and lamps (light.js)
+export const W = { wWet: { value: 0 }, wRain: { value: 0 }, wTime: { value: 0 }, wTop: { value: new THREE.Vector3() }, wLow: { value: new THREE.Vector3() }, wLit: { value: 1 }, wTown: { value: blank() }, wField: { value: blank() }, wFrame: { value: new THREE.Vector4(0, 0, 1, 1) }, wMid: { value: new THREE.Vector4(0, 0, 1, 1) } /* the part of the maps that holds true: middle and half size (townmaps.js) */, wNight: { value: 0 }, uSpill: { value: blank() }, wFlood: { value: new THREE.Vector4(0, 0, -1, -1) }, wFloodA: { value: new THREE.Vector2(1, 0) }, wFlood2: { value: new THREE.Vector4(0, 0, -1, -1) }, wFloodB: { value: new THREE.Vector2(1, 0) }, uFloodNear: { value: 0 }, wHill: { value: blank() }, wHillF: { value: new THREE.Vector4(0, 0, 1, 1) }, wWind: { value: new THREE.Vector3(-.95, .32, .5) }, wBlow: { value: new THREE.Vector2() } }; // uFloodNear: the camera can see the floodlit cathedral, else the sum is skipped // uSpill: light on the ground from shops and lamps (light.js)
 
 export const NOISE = `
 float h11(float p){return fract(sin(p*127.1)*43758.5453);}
@@ -13,12 +13,12 @@ float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 `;
 // Floodlight on the cathedral: strong and in pools at the foot of the walls, weaker up the tower, a little on the roofs and the spire.
-// wFlood: middle and half size of the box it fills, wFloodA: the way the nave points. x, z as in three.js.
+// wFlood: middle and half size of the box it fills, wFloodA: the way the nave points. x, z as in three.js. wFlood2 and wFloodB: the same for the church in Ryesgade, whose dark brick is lit more strongly.
 export const FLOOD = `
-uniform vec4 wFlood;uniform vec2 wFloodA;uniform float uFloodNear;
-vec3 floodAt(vec3 p,vec3 n){vec2 q=p.xz-wFlood.xy;q=vec2(dot(q,wFloodA),dot(q,vec2(-wFloodA.y,wFloodA.x)));vec2 o=abs(q)-wFlood.zw;if(max(o.x,o.y)>0.||n.y>.9&&p.y<5.)return vec3(0.);
-float y=max(p.y,0.),u=abs(dot(n.xz,wFloodA))>.7?q.y:q.x,c=.5+.5*cos(u*.785),pool=mix(.86,.3+1.1*c*c,exp(-y/8.));
-float e=smoothstep(-.3,2.,y)*(.85*exp(-y/7.)+.36*smoothstep(78.,22.,y))*pool+.03;return vec3(1.,.63,.33)*e*.88*(n.y>.2?mix(1.,.16+.5*c*c*c*smoothstep(24.,8.,y),smoothstep(.2,.6,n.y)):1.);}
+uniform vec4 wFlood,wFlood2;uniform vec2 wFloodA,wFloodB;uniform float uFloodNear;
+vec3 floodAt(vec3 p,vec3 n){vec4 b=wFlood;vec2 a=wFloodA,q=p.xz-b.xy;float k=1.;if(dot(q,q)>1e4){b=wFlood2;a=wFloodB;q=p.xz-b.xy;k=1.35;}q=vec2(dot(q,a),dot(q,vec2(-a.y,a.x)));vec2 o=abs(q)-b.zw;if(max(o.x,o.y)>0.||n.y>.9&&p.y<5.)return vec3(0.);
+float y=max(p.y,0.),u=abs(dot(n.xz,a))>.7?q.y:q.x,c=.5+.5*cos(u*.785),pool=mix(.86,.3+1.1*c*c,exp(-y/8.));
+float e=smoothstep(-.3,2.,y)*(.85*exp(-y/7.)+.36*smoothstep(78.,22.,y))*pool+.03;return vec3(1.,.63,.33)*e*.88*k*(k>1.?.42+.58*exp(-y/15.):1.)*(n.y>.2?mix(1.,.16+.5*c*c*c*smoothstep(24.,8.,y),smoothstep(.2,.6,n.y)):1.);}
 `;
 // how high the ground lies at a point (x, z): the hills north of the old town, 0 elsewhere
 export const HILL = `uniform sampler2D wHill;uniform vec4 wHillF;float wG(vec2 p){return texture2D(wHill,(p-wHillF.xy)/wHillF.zw).r;}

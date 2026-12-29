@@ -35,11 +35,12 @@ export function upgradeLow(o) {
 }
 // Check a second at a time. Leave some headroom before going up, as resizing
 // recreates the screen buffers. A single slow second should not change the picture.
+// Up again as soon as the finer picture should still give 28 a second: a phone that never reaches 45 used to stay coarse after the slow first seconds.
 export function resolution() {
   let slow = 0, fast = 0;
   return (fps, scale, limit) => {
     slow = fps > 0 && fps < (scale <= .75 ? 20 : 28) ? slow + 1 : 0;
-    fast = fps > 45 ? fast + 1 : 0;
+    fast = fps > Math.min(45, 30 * (1 + .125 / scale) ** 2) ? fast + 1 : 0;
     if (slow < 2 && fast < 4) return scale;
     const next = slow ? Math.max(.5, scale - .125) : scale + .125;
     slow = fast = 0;

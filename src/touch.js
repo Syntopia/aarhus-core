@@ -1,45 +1,51 @@
 // Driving, walking and flying with the fingers: a stick on the left, pedals or buttons on the right, and a drag on the picture to look round.
 // Everything becomes the same key codes as on a keyboard (`pad`, 0 to 1), so the rest of the game does not know the difference.
 // Shown on a phone or tablet, and on other computers from the first touch until a key is pressed.
+// On the screen there is only what one drives, walks or flies with, the speed and one button; the rest is in the menu behind it.
 export const TOUCH_HELP = {
-  drive: [['Stick', 'steer'], ['Pedals', 'gas, and brake or reverse'], ['P', 'handbrake, hold'], ['Eye', 'camera'], ['Arrow', 'back to the road, car mended'], ['Door', 'get out']],
-  walk: [['Stick', 'walk, all the way to run'], ['Drag', 'on the picture to look around'], ['Door', 'into the car beside you, or your own'], ['Arrow', 'back to the street']],
+  drive: [['Stick', 'steer'], ['Pedals', 'gas, and brake or reverse'], ['Door', 'get out, once the car stands still'], ['Menu', 'camera, back to the road, map and more']],
+  walk: [['Stick', 'walk, all the way to run'], ['Drag', 'on the picture to look around'], ['Door', 'into the car beside you'], ['Menu', 'Drive takes you to your own car']],
   fly: [['Stick', 'fly where you look, all the way for speed'], ['Drag', 'on the picture to look around'], ['Up, down', 'hold']],
 };
-const icon = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`, UP = 'M6 15l6-6 6 6', DOWN = 'M6 9l6 6 6-6';
-// [class, name, what it shows, modes, key held down, or key pressed once]
+const icon = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`, UP = 'M6 15l6-6 6 6', DOWN = 'M6 9l6 6 6-6', EYE = 'M2 12c5-8 15-8 20 0-5 8-15 8-20 0zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6';
+// [class, name, what it shows, modes (and `blue`: only with blue lights, `door`: only when it can be used), key held down, or key pressed once]
 const BUTTONS = [
-  ['small', 'Camera', icon('M2 12c5-8 15-8 20 0-5 8-15 8-20 0zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6'), 'drive', 0, 'KeyC'],
-  ['small', 'Back to the road', icon('M5 5v5h5M5 10a8 8 0 1 1-1 5'), 'drive walk', 0, 'KeyR'],
-  ['small', 'Handbrake', 'P', 'drive', 'Space'],
   ['small', 'Siren and blue lights', icon('M7 18v-6a5 5 0 0 1 10 0v6M4 18h16M12 2v2M4 5l1.5 1.5M20 5l-1.5 1.5'), 'drive blue', 0, 'KeyQ'],
-  ['small', 'Get out', icon('M13 4H5v16h8M10 12h10M16 8l4 4-4 4'), 'drive', 0, 'KeyE'],
-  ['small', 'Get into the car beside you, or your own', icon('M11 4h8v16h-8M4 12h10M10 8l4 4-4 4'), 'walk', 0, 'KeyE'],
+  ['small', 'Get out', icon('M13 4H5v16h8M10 12h10M16 8l4 4-4 4'), 'drive door', 0, 'KeyE'],
+  ['small', 'Get into the car', icon('M11 4h8v16h-8M4 12h10M10 8l4 4-4 4'), 'walk door', 0, 'KeyE'],
   ['pedal brake', 'Brake and reverse', icon(DOWN), 'drive', 'KeyS'], ['pedal', 'Gas', icon(UP), 'drive', 'KeyW'],
-  ['pedal', 'Jump', icon(UP), 'walk', 'Space'],
+  ['pedal brake', 'Jump', icon(UP), 'walk', 'Space'],
   ['pedal brake', 'Down', icon(DOWN), 'fly', 'KeyQ'], ['pedal brake', 'Up', icon(UP), 'fly', 'Space'],
   ['round', 'Previous chapter', icon('M17 6l-8 6 8 6zM7 6v12'), 'tour', 0, 'ArrowLeft'], ['round', 'Pause or go on', icon('M8 6v12M16 6v12'), 'tour', 0, 'Space'], ['round', 'Next chapter', icon('M7 6l8 6-8 6zM17 6v12'), 'tour', 0, 'ArrowRight'], ['round', 'Stop the tour', icon('M7 7l10 10M17 7L7 17'), 'tour', 0, 'Escape'],
 ];
-const CSS = `canvas{touch-action:none}html{touch-action:manipulation}#touch,#tools :is([data-do=time],[data-do=weather]){display:none}body.touch :is(#fps,#panel,#graph,[data-do=fps],[data-do=graphics]){display:none!important}body.touch{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
-body.touch #touch{display:block;position:fixed;left:0;right:0;bottom:0;height:0;z-index:2}body:is(.map-open,.panel-open) #touch{display:none!important}
+// the menu: [name, icon (or the button of the ordinary menu that lends its own), what it presses: that button or a key, 1 if the menu stays open, so that one can press again]
+const MENU = [
+  ['Map', icon('M9 4L3 6.500v13L9 17l6 3 6-2.500v-13L15 7zM9 4v13M15 7v13'), '[data-map]'], ['Tour', icon('M4 6h11v12H4zM15 10l5-3v10l-5-3'), '[data-tour]'], ['Camera', icon(EYE), 'KeyC', 1], ['Back to road', icon('M5 5v5h5M5 10a8 8 0 1 1-1 5'), 'KeyR'],
+  ['Drive', icon('M4 16v-4l2-5h12l2 5v4zM4 12h16M6 16v2.500M18 16v2.500'), '[data-mode=drive]'], ['Walk', icon('M13 3.500v.1M12 8l-1 6 3 3 1 4M11 14l-3 7M12 8l-4 2-1 3M12 8l3 3 3 .5'), '[data-mode=walk]'], ['Fly', icon('M3 11l18-7-7 17-3-7z'), '[data-mode=fly]'], ['Sound', '', '[data-do=sound]', 1],
+  ['Time', '', '[data-do=time]', 1], ['Weather', '', '[data-do=weather]', 1], ['Help', '', '[data-do=help]'], ['Full screen', '', '[data-do=full]'],
+];
+const CSS = `canvas{touch-action:none}html{touch-action:manipulation}#touch,#more,#sheet,#told{display:none}body.touch :is(#fps,#panel,#graph,#map,#modes,#tools){display:none!important}body.touch{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+body.touch #touch{display:block;position:fixed;left:0;right:0;bottom:0;height:0;z-index:2}body:is(.map-open,.panel-open) :is(#touch,#more,#sheet){display:none!important}
 #stick{position:absolute;left:18px;bottom:36px;width:132px;height:132px;border-radius:50%;background:#15262c80;box-shadow:inset 0 0 0 2px #fff6;touch-action:none}#stick i{position:absolute;left:38px;top:38px;width:56px;height:56px;border-radius:50%;background:#ffffffd0;box-shadow:0 2px 8px #0006}body.touring #stick{display:none}
-#pads{position:absolute;right:18px;bottom:36px;width:176px;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:flex-end;gap:12px}#touch button{display:grid;place-items:center;box-sizing:border-box;padding:0;border:0;color:#fff;font:700 19px/1 inherit;font-family:inherit;background:#15262c80;box-shadow:inset 0 0 0 2px #fff6;touch-action:none}#touch button[hidden]{display:none}#touch button.on{background:#ffffffd0;color:#15262c}#touch button:focus-visible{outline:2px solid #fff;outline-offset:2px}#touch svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-#touch .small,#touch .round{width:48px;height:48px;border-radius:50%}#touch .pedal{width:78px;height:104px;border-radius:16px}#touch .brake{width:78px;height:78px}
-body.touring #pads{right:0;left:0;width:auto;justify-content:center;bottom:30px;transition:opacity .9s}body.touring:not(.tourhelp) #pads{opacity:0;pointer-events:none}body.touch #tour{bottom:84px}body.touch #take{bottom:300px}body.touch #tour span{display:none}
-#hud #tools button:is([data-do=time],[data-do=weather]){display:none}body.touch #hud #tools button{width:42px;height:40px}body.touch #hud #tools button:is([data-do=time],[data-do=weather]){display:grid}body.touch #hud #modes button{padding:12px}
-body.touch #tools{top:8px;right:8px}body.touch #modes{top:8px}body.touch #keys{top:62px;right:8px;max-width:calc(100vw - 16px);max-height:calc(100vh - 74px)}body.touch #keys dl+dl{display:none}body.touch #keys dl{grid-template-columns:72px 1fr}
-body.touch #map{left:10px;top:10px;bottom:auto;width:96px;height:96px}body.touch #speed{right:16px;top:62px;bottom:auto;font-size:40px}body.touch #speed small{font-size:12px;margin-top:4px}body.touch #street{bottom:30px;font-size:14px}body.touch #credit{left:176px;right:216px;text-align:center;font-size:8px;bottom:3px}
-@media(max-width:700px){body.touch #modes{top:60px}body.touch #map{top:114px}body.touch #street{left:118px;top:114px;bottom:auto;transform:none}body.touch #speed{top:152px}body.touch #keys{top:114px;max-height:calc(100vh - 126px)}body.touch #credit{left:12px;right:12px}}`;
+#pads{position:absolute;right:18px;bottom:36px;max-width:calc(100vw - 180px);display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:flex-end;gap:12px}#pads div{display:flex;align-items:flex-end;gap:12px}:is(#touch,#sheet) button{display:grid}:is(#touch,#sheet) button,#more{place-items:center;box-sizing:border-box;padding:0;border:0;color:#fff;font:600 12px/1.15 inherit;font-family:inherit;background:#15262c80;box-shadow:inset 0 0 0 2px #fff6;touch-action:manipulation}#touch button{touch-action:none}:is(#touch,#sheet) button[hidden]{display:none}#touch button.on{background:#ffffffd0;color:#15262c}:is(#touch,#sheet) button:focus-visible,#more:focus-visible{outline:2px solid #fff;outline-offset:2px}:is(#touch,#more,#sheet) svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#touch .small,#touch .round{width:48px;height:48px;border-radius:50%}#touch .pedal{width:78px;height:104px;border-radius:16px}#touch .brake{height:78px}
+body.touring #pads{right:0;left:0;max-width:none;justify-content:center;bottom:30px;transition:opacity .9s}body.touring:not(.tourhelp) #pads{opacity:0;pointer-events:none}body.touch #tour{bottom:84px}body.touch #take{bottom:76px}body.touch #tour span{display:none}
+body.touch:not(.touring) button#more{display:grid;position:fixed;right:14px;top:14px;width:48px;height:48px;border-radius:12px;background:#15262cd0;z-index:5}
+body.touch:not(.touring) #sheet:not([hidden]){display:grid;position:fixed;right:14px;top:70px;width:min(400px,calc(100vw - 28px));max-height:calc(100vh - 84px);overflow:auto;box-sizing:border-box;padding:10px;gap:8px;grid-template-columns:repeat(4,minmax(0,1fr));background:#15262cf2;border-radius:12px;z-index:5}
+#sheet button{min-height:80px;align-content:center;gap:5px;border-radius:8px;background:#2c4049;box-shadow:none;text-align:center;overflow-wrap:anywhere}#sheet button[aria-pressed=true]{background:#fff;color:#15262c}#sheet small{display:block;font-size:11px;font-weight:500;opacity:.8}#sheet .off .on,#sheet :not(.off)>svg>.no{display:none}
+body.touch #chart{inset:10px}body.touch #keys{top:70px;right:14px;max-width:calc(100vw - 28px);max-height:calc(100vh - 84px);pointer-events:auto;touch-action:pan-y}body.touch #keys dl+dl{display:none}body.touch #keys dl{grid-template-columns:72px 1fr}body.touch #told{display:block;width:100%;margin-top:12px;padding:12px;border:0;border-radius:8px;background:#2c4049;color:#fff;font:600 13px/1.2 inherit;font-family:inherit}
+body.touch #speed{left:18px;right:auto;top:18px;bottom:auto;font-size:32px;text-align:left}body.touch #speed small{display:inline;font-size:13px;margin:0 0 0 5px}body.touch #street{bottom:30px;font-size:14px}body.touch #credit{left:12px;right:12px;text-align:center;font-size:min(9px,(100vw - 28px)/87);bottom:3px}
+@media(max-width:700px){body.touch #street{top:auto;bottom:212px}body.touch #take{bottom:256px}body.touch #credit{font-size:9px}}`;
 
 export const onPhone = () => matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 900;
 // phones and every tablet, also a large iPad or one with a keyboard (it says it is a Mac with a mouse): little memory, so the game keeps to light settings
 export const small = () => onPhone() || navigator.maxTouchPoints > 1 && (matchMedia('(pointer:coarse)').matches || /Mac/.test(navigator.platform));
 
-export function touch({ canvas, walker, mode, touring, wake, changed, blue }) {
+export function touch({ canvas, walker, mode, touring, wake, changed, blue, door }) {
   document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
-  const box = Object.assign(document.createElement('div'), { id: 'touch' }), stick = Object.assign(document.createElement('div'), { id: 'stick' }), knob = document.createElement('i'), pads = Object.assign(document.createElement('div'), { id: 'pads' }); stick.append(knob); box.append(stick, pads); document.body.append(box);
+  const box = Object.assign(document.createElement('div'), { id: 'touch' }), stick = Object.assign(document.createElement('div'), { id: 'stick' }), knob = document.createElement('i'), pads = Object.assign(document.createElement('div'), { id: 'pads' }), rows = [document.createElement('div'), document.createElement('div')]; pads.append(...rows); stick.append(knob); box.append(stick, pads); document.body.append(box);
   const pad = {}, press = code => { for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code, bubbles: true })); };
-  const show = on => { if (document.body.classList.contains('touch') === on) return; document.body.classList.toggle('touch', on); if (!on) free(); changed(); };
+  const show = on => { if (document.body.classList.contains('touch') === on) return; document.body.classList.toggle('touch', on); shut(); if (!on) free(); changed(); };
 
   // ---------- the stick ----------
   let held = null, from = null; const R = 46;
@@ -49,11 +55,22 @@ export function touch({ canvas, walker, mode, touring, wake, changed, blue }) {
   stick.addEventListener('pointermove', move); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) stick.addEventListener(t, drop);
 
   // ---------- pedals and buttons ----------
-  const all = BUTTONS.map(([cls, name, inner, modes, hold, once]) => { const b = document.createElement('button'); b.className = cls; b.innerHTML = inner; b.setAttribute('aria-label', name); b.type = 'button'; pads.append(b);
+  const all = BUTTONS.map(([cls, name, inner, modes, hold, once]) => { const b = document.createElement('button'); b.className = cls; b.innerHTML = inner; b.setAttribute('aria-label', name); b.type = 'button'; rows[/pedal/.test(cls) ? 1 : 0].append(b);
     if (once) b.onclick = () => { b.blur(); press(once); };
     else { const set = on => { b.classList.toggle('on', on); pad[hold] = on ? 1 : 0; }; b.off = () => set(false); b.addEventListener('pointerdown', e => { try { b.setPointerCapture(e.pointerId); } catch { /* the finger is already gone */ } set(true); }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, b.off); }
     b.addEventListener('contextmenu', e => e.preventDefault()); return [b, modes.split(' ')]; });
   const free = () => { held = null; tilt(0, 0); for (const [b] of all) b.off?.(); for (const k in pad) pad[k] = 0; };
+
+  // ---------- the menu ----------
+  const $ = q => document.querySelector(q), more = Object.assign(document.createElement('button'), { id: 'more', type: 'button' }), sheet = Object.assign(document.createElement('div'), { id: 'sheet', hidden: true }), told = Object.assign(document.createElement('button'), { id: 'told', type: 'button', textContent: 'Report a bug' });
+  sheet.setAttribute('role', 'group'); sheet.setAttribute('aria-label', 'Menu'); more.setAttribute('aria-controls', 'sheet'); $('#keys').append(told); told.onclick = () => { shut(); $('#tools [data-do=report]').click(); };
+  const tiles = MENU.map(([name, pic, does, stay]) => { const b = document.createElement('button'), from = does[0] === '[' && $(`:is(#modes,#tools) ${does}`); b.type = 'button'; b.innerHTML = (pic || from.innerHTML) + `<span>${name}<small></small></span>`; b.onclick = () => { b.blur(); if (!stay) shut(); from ? from.click() : press(does); dress(); }; sheet.append(b); return [b, name, from, does]; });
+  // how things stand: the mode one is in, the hour, the weather, whether the sound is on
+  const dress = () => { const open = !sheet.hidden || !$('#keys').hidden; more.innerHTML = icon(open ? 'M6 6l12 12M18 6L6 18' : 'M4 7h16M4 12h16M4 17h16'); more.setAttribute('aria-label', open ? 'Close' : 'Menu'); more.setAttribute('aria-expanded', open); const sky = $('#sky').textContent.split(', '), hour = sky.pop(), big = t => t[0]?.toUpperCase() + t.slice(1);
+    for (const [b, name, from, does] of tiles) { if (/data-mode/.test(does)) b.setAttribute('aria-pressed', does.includes(mode())); if (name === 'Camera') b.hidden = mode() !== 'drive'; if (name === 'Full screen') b.hidden = from.hidden; b.classList.toggle('off', !!from && from.classList.contains('off')); b.querySelector('small').textContent = name === 'Time' ? big(hour) : name === 'Weather' ? big(sky.join(', ')) : ''; } };
+  const shut = () => { sheet.hidden = true; if (!$('#keys').hidden) $('#tools [data-do=help]').click(); dress(); };
+  more.onclick = () => { more.blur(); if (more.getAttribute('aria-expanded') === 'true') return shut(); free(); sheet.hidden = false; dress(); }; document.body.append(more, sheet);
+  canvas.addEventListener('pointerdown', () => { if (more.getAttribute('aria-expanded') === 'true') shut(); });
 
   // ---------- looking round ----------
   let eye = null, last = null;
@@ -64,5 +81,5 @@ export function touch({ canvas, walker, mode, touring, wake, changed, blue }) {
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch') show(true); }, true);
   addEventListener('pointerup', e => { if (e.pointerType === 'touch') wake(); }); // phones only allow sound once the finger is lifted
   addEventListener('keydown', e => { if (e.isTrusted && !onPhone()) show(false); }); addEventListener('blur', free);
-  return { pad, free, sync() { const m = touring() ? 'tour' : mode(); for (const [b, l] of all) b.hidden = !l.includes(m) || l.includes('blue') && !blue(); }, start() { if (onPhone()) show(true); }, get on() { return document.body.classList.contains('touch'); } };
+  return { pad, free, sync() { const m = touring() ? 'tour' : mode(), near = door(); for (const [b, l] of all) { const no = !l.includes(m) || l.includes('blue') && !blue() || l.includes('door') && !near; if (b.hidden !== no) { b.hidden = no; if (no) b.off?.(); } } if (!sheet.hidden || !$('#keys').hidden) dress(); }, start() { if (onPhone()) show(true); }, get on() { return document.body.classList.contains('touch'); } };
 }

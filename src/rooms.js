@@ -53,29 +53,33 @@ uniform mediump sampler2DArray uGoods;uniform float uGS[${N}],uFolk,uGlass,uRoom
 vec4 good(float L,vec2 q,float turn,float fp){float s=uGS[int(L+.5)];vec2 u=vec2(q.x*turn/s+.5,q.y/s);if(u.x<=0.||u.x>=1.||u.y<=0.||u.y>=1.)return vec4(0.);return textureLod(uGoods,vec3(u,L),clamp(log2(fp*float(textureSize(uGoods,0).x)/s)-.25,0.,7.));}
 // a person from the sheet: at = the middle of their place on it, in metres, row = 0 walking, 1 standing, 2 sitting, wide = half the place. q = metres from between the feet
 vec4 folk(float at,float row,float wide,vec2 q,float turn,float fp){float x=q.x*turn;if(abs(x)>=wide-.01||q.y<=.006||q.y>=2.08)return vec4(0.);vec4 b=textureLod(uPeople,vec2((at+x)/8.4,(row+q.y/2.1)/3.),clamp(log2(fp*float(textureSize(uPeople,0).x)/8.4)-.4,0.,4.));return vec4(b.rgb/max(b.a,.02),b.a);}
-// one row of things (mannequins: sixteen outfits, each window goes through them with its own odd step, so neighbours differ): the row is divided into places, chance decides what stands in each
-vec4 row(vec4 list,float w,vec2 q,float base,float sd,float fp,float full){float x=q.x/w+h11(sd*3.3),i=floor(x);if(h11(i*3.17+sd*1.31)>full)return vec4(0.);float L=list[int(h11(i*7.7+sd*2.1+.5)*3.999)],r=h11(sd*1.7+i*1.9);if(L<0.)return vec4(0.);if(L<6.){L=mod((i+floor(h11(sd*4.7)*16.))*(3.+2.*floor(h11(sd*8.3+.6)*6.)),16.);if(L>5.5)L+=${FIRST - 6}.;}else if(L<12.)L=6.+mod(i+floor(h11(sd*2.9)*6.),6.);
+// one row of things (mannequins: sixteen outfits, each window goes through them with its own odd step, so neighbours differ): the row is divided into places, chance decides what stands in each.
+// Wide places, where people sit and stand, are fitted between the side walls (wall = how far they stand outside the pane, and from each other), so that no wall cuts anybody in half
+vec4 row(vec4 list,float w,vec2 wall,vec2 q,float base,float sd,float fp,float full){float x=q.x/w+h11(sd*3.3);if(w>1.55){w=wall.y/max(1.,floor(wall.y/w));x=(q.x+wall.x)/w;}float i=floor(x);if(h11(i*3.17+sd*1.31)>full)return vec4(0.);float L=list[int(h11(i*7.7+sd*2.1+.5)*3.999)],r=h11(sd*1.7+i*1.9);if(L<0.)return vec4(0.);if(L<6.){L=mod((i+floor(h11(sd*4.7)*16.))*(3.+2.*floor(h11(sd*8.3+.6)*6.)),16.);if(L>5.5)L+=${FIRST - 6}.;}else if(L<12.)L=6.+mod(i+floor(h11(sd*2.9)*6.),6.);
 if(L>5.5&&L<13.5&&uFolk>.5){float x0=(fract(x)-.5)*w;vec2 p=vec2(x0,q.y-base);if(L<11.5){float j=mod(3.*i+floor(h11(sd*2.9)*7.999),8.);return folk((j+.5)*1.05,1.,.525,vec2(x0+(r-.5)*max(0.,w-1.05)*.5,p.y),r>.5?-1.:1.,fp);} // somebody waits, talks or phones
 float j=mod(2.*i+floor(h11(sd*2.3)*5.999),6.),k=mod(j+1.,6.); /* neighbours are never the same */ bool right=x0>0.;return folk(((right?k:j)+.5)*1.05,2.,.535,vec2(x0-(right?.525:-.525),p.y),right?-1.:1.,fp);} // two at a table
 float turn=(L>22.5&&L<24.5)||(L>25.5&&L<26.5)?1.:r>.5?-1.:1.;return good(L,vec2((fract(x)-.5)*w+(r-.5)*max(0.,w-uGS[int(L+.5)])*.5,q.y-base),turn,fp);}
-// somebody who walks through the room, now and then: in from one side, out at the other. The feet follow the way walked
-vec4 passer(vec2 p,vec2 z,float lo,float sd,float fp,bool home){float P=home?41.:14.+14.*h11(sd*1.9),n=wTime/P+h11(sd*4.3),k=floor(n),h=h11(k*2.3+sd*1.7);if(h>(home?.4:.72))return vec4(0.);float v=.72+.3*h11(k+sd),x=fract(n)*P*v-1.2,to=h11(k*5.1+sd)>.5?1.:-1.;if(x>z.x+1.2)return vec4(0.);
-if(uFolk>.5){float j=min(4.,floor(h11(k*3.7+sd*2.2)*5.));vec2 g=uWalk[int(j)];x=fract(n)*P*g.y+g.x*(fract((k-h11(sd*4.3))*P*g.y/g.x)-2.);/* everybody of one kind is in step with the sheet, so they set out where that step falls */if(x>z.x+1.2)return vec4(0.);return folk((j+.5)*1.68,0.,.84,vec2(p.x-(to<0.?z.x-x:x),p.y-lo),to,fp);}
-if(to<0.)x=z.x-x;float s=x*4.2;return good(6.+floor(h11(k*3.7+sd*2.2)*5.99),vec2(p.x-x+.018*sin(s)*(p.y-lo),p.y-lo-.022*abs(cos(s))),to,fp);}
+// somebody who walks through the room, now and then: in through the door in one side wall, out through the other (E = how far the walls stand outside the pane). The feet follow the way walked
+vec4 passer(vec2 p,vec2 z,float E,float lo,float sd,float fp,bool home){float P=home?41.:17.+14.*h11(sd*1.9),n=wTime/P+h11(sd*4.3),k=floor(n),h=h11(k*2.3+sd*1.7);if(h>(home?.4:.72))return vec4(0.);float v=.72+.3*h11(k+sd),x=fract(n)*P*v-E-.9,to=h11(k*5.1+sd)>.5?1.:-1.;
+if(uFolk>.5){float j=min(4.,floor(h11(k*3.7+sd*2.2)*5.));vec2 g=uWalk[int(j)];x=fract(n)*P*g.y+g.x*(fract((k-h11(sd*4.3))*P*g.y/g.x)-3.);/* everybody of one kind is in step with the sheet, so they set out where that step falls */if(x>z.x+E+.9)return vec4(0.);return folk((j+.5)*1.68,0.,.84,vec2(p.x-(to<0.?z.x-x:x),p.y-lo),to,fp);}
+if(x>z.x+E+.9)return vec4(0.);if(to<0.)x=z.x-x;float s=x*4.2;return good(6.+floor(h11(k*3.7+sd*2.2)*5.99),vec2(p.x-x+.018*sin(s)*(p.y-lo),p.y-lo-.022*abs(cos(s))),to,fp);}
 vec3 boards(vec2 p,float sd){float h=h11(sd*2.9);vec3 c=h<.5?mix(vec3(.30,.18,.10),vec3(.46,.33,.21),h*2.):mix(vec3(.30,.29,.28),vec3(.52,.50,.46),h*2.-1.);return c*(h<.5?.8+.35*h21(vec2(floor(p.x*7.),floor(p.y*.7+h21(vec2(floor(p.x*7.),3.))))):.93+.1*step(.5,fract((floor(p.x*2.)+floor(p.y*2.))*.5)));}
 // o = where the line of sight passes the glass (metres from its lower left corner), d = its direction per metre of depth
 vec3 room(vec2 o,vec3 d,vec2 z,int k,float sd,float fp,float reach){
 bool home=k==${ROOM.home};vec4 W4=uRW[k],L4=uRL[k];float s0=floor(sd),h=h11(s0*1.13+.7),D=home?3.4+1.2*h:4.2+1.8*h,lo=home?-.85:-.02,hi=home?z.y+.42:max(z.y+.12,2.9),E=home?1.1:.55,deck=W4.w;
 float tx=d.x>0.?(z.x+E-o.x)/max(d.x,1e-4):(-E-o.x)/min(d.x,-1e-4),ty=d.y>0.?(hi-o.y)/max(d.y,1e-4):(lo-o.y)/min(d.y,-1e-4),t=min(D,min(tx,ty));vec3 c;if(!home&&o.y<deck){float e=deck-o.y;return mix(vec3(.60,.57,.52),boards(o.xy,s0+4.),step(.5,h))*(.62+.3*smoothstep(deck,0.,e))*(1.-.45*smoothstep(.03,.045,e)*smoothstep(.075,.06,e));}
-float dk=!home&&d.y<0.?(deck-o.y)/d.y:99.;bool onDeck=dk<1.05&&dk<t;if(onDeck)t=dk;vec3 q=vec3(o,0.)+d*t;float g=fp*(1.+t*reach);
+float dk=!home&&d.y<0.?(deck-o.y)/d.y:99.;bool onDeck=dk<1.05&&dk<t;if(onDeck)t=dk;vec3 q=vec3(o,0.)+d*t;float g=fp*(1.+t*reach),g2=home?1.9:2.45;vec2 gap=vec2(abs(q.z-g2),q.y-lo);bool door=t==tx&&gap.x<.48&&gap.y<2.12; // the doorway in each side wall, where people come and go
 vec3 wall=home?mix(vec3(.62,.58,.50),vec3(.40)+.22*cos(6.283*(h+vec3(0.,.3,.6))),.35+.4*h11(s0*7.1)):mix(vec3(.62,.60,.56),vec3(.35,.33,.30),L4.z);
 if(onDeck)c=mix(vec3(.62,.59,.54),boards(q.xz,s0+4.),step(.5,h));
 else if(t==ty){if(d.y>0.){c=vec3(home?.62:.5);vec2 f=fract(q.xz*vec2(.9,.8))-.5;if(!home)c+=vec3(5.)*smoothstep(.09,.06,length(f))*(1.-L4.z);}else c=boards(q.xz,s0)*(1.-.4*exp(-abs(q.z-2.)*4.));}
-else{float side=t==tx?1.:0.,u=(side>.5?q.z+.3:q.x)/2.6+h11(s0*5.3),v=(q.y-lo)/2.6,L=h11(s0*3.9+side*2.)<.5?W4.x:W4.y,m=h11(s0*6.1+.3);if(L==${I.wCafe}.)L=m<.143?L:${FIRST + 10}.+floor((m-.143)*7.);else if(k==${ROOM.restaurant}&&L==${I.wPanel}.&&m>.3)L=m<.55?${FIRST + 12}.:m<.8?${FIRST + 13}.:${FIRST + 15}.;c=wall;bool art=v<1.&&(!home||side<.5&&h11(s0*9.7)<.75);if(art)c=textureLod(uGoods,vec3(fract(u),v,L),clamp(log2(g*float(textureSize(uGoods,0).x)/2.6)-.25,0.,7.)).rgb*(home?mix(vec3(1.),wall*1.6,.45):vec3(1.));c*=side>.5?.78:1.;c*=.72+.28*smoothstep(0.,.5,min(min(q.x+E,z.x+E-q.x),q.y-lo));}
+else if(door){float up=(d.y<0.?-gap.y:2.12-gap.y)/(abs(d.y)<1e-4?1e-4:d.y),back=g2+.48-q.z;c=(up<back&&d.y<0.?vec3(.30,.22,.15):mix(wall,vec3(.42,.36,.29),.6))*.42*exp(-1.1*abs(d.x)*min(up,back));} // a passage that fades into the dark
+else if(t==tx&&gap.x<.56&&gap.y<2.2)c=mix(wall,vec3(.72,.69,.64),.7)*.8;
+else{ // read from inside the room: on the right wall the way in runs to the left, or its lettering is mirrored
+float side=t==tx?1.:0.,u=(side>.5?(d.x>0.?-q.z:q.z+.3):q.x)/2.6+h11(s0*5.3),v=(q.y-lo)/2.6,L=h11(s0*3.9+side*2.)<.5?W4.x:W4.y,m=h11(s0*6.1+.3);if(L==${I.wCafe}.)L=m<.143?L:${FIRST + 10}.+floor((m-.143)*7.);else if(k==${ROOM.restaurant}&&L==${I.wPanel}.&&m>.3)L=m<.55?${FIRST + 12}.:m<.8?${FIRST + 13}.:${FIRST + 15}.;c=wall;bool art=v<1.&&(!home||side<.5&&h11(s0*9.7)<.75);if(art)c=textureLod(uGoods,vec3(fract(u),v,L),clamp(log2(g*float(textureSize(uGoods,0).x)/2.6)-.25,0.,7.)).rgb*(home?mix(vec3(1.),wall*1.6,.45):vec3(1.));c*=side>.5?.78:1.;c*=.72+.28*smoothstep(0.,.5,min(min(q.x+E,z.x+E-q.x),q.y-lo));}
 c*=mix(1.,home?.62:.72,t/D);
 // Keep all three layers, back to front. A uniform bound discourages the
 // driver from unrolling the whole furniture and people loop at compile time.
-for(int i=0;i<uRoomLayers;i++){if(i==1){float g2=home?1.9:2.45;if(g2<t){vec2 p=o+d.xy*g2;vec4 b=passer(p,z,lo,s0+3.7,fp*(1.+g2*reach),home);c=mix(c,b.rgb*.95,b.a);}}float a=home?(i==0?2.3:i==1?1.5:.22):(i==0?3.1:i==1?1.9:.55);if(a>=t)continue;vec2 p=o+d.xy*a;float e=fp*(1.+a*reach);vec4 b;
+for(int i=0;i<uRoomLayers;i++){if(i==1&&(g2<t||door)){vec2 p=o+d.xy*g2;vec4 b=passer(p,z,E,lo,s0+3.7,fp*(1.+g2*reach),home);c=mix(c,b.rgb*.95*exp(-1.3*max(0.,abs(p.x-z.x*.5)-z.x*.5-E)),b.a);}float a=home?(i==0?2.3:i==1?1.5:.22):(i==0?3.1:i==1?1.9:.55);if(a>=t)continue;vec2 p=o+d.xy*a;float e=fp*(1.+a*reach);vec4 b;
 // Select each layer's inputs before calling row. Four call sites in this loop
 // made the city and glass shaders expensive for the Direct3D compiler to optimise.
 if(home&&i==1)continue; // only the passer above occupies this layer at home
@@ -83,7 +87,7 @@ bool front=i==2;
 float width=front?(home?1.05:W4.z):(home?2.2:L4.w);
 float seed=front?(home?sd:s0)+3.:s0+7.+float(i)*5.;
 float full=front?(home?.5:.94):(i==0?.8:.55);
-b=row(front?uRF[k]:uRM[k],width,p,front?(home?0.:deck):lo,seed,home&&front?e*2.1:e,full);
+b=row(front?uRF[k]:uRM[k],width,vec2(E,z.x+2.*E),p,front?(home?0.:deck):lo,seed,home&&front?e*2.1:e,full);
 c=mix(c,b.rgb*mix(1.06,.8,a/D),b.a);}
 if(L4.y>.5){float a=home?1.7:1.35;if(a<t){vec2 p=o+d.xy*a;float w=home?2.6:1.25,x=p.x/w+h;vec4 b=good(27.,vec2((fract(x)-.5)*w,p.y-(home?hi-.85:max(z.y-.75,1.95))),1.,fp*(1.+a*reach));c=mix(c,b.rgb*(1.+3.*smoothstep(.75,.95,b.r)),b.a);vec2 y=vec2((fract(x)-.5)*w,p.y-(home?hi-.62:max(z.y-.52,2.18)));c+=vec3(1.,.72,.4)*.10*exp(-dot(y,y)*7.);}}
 return c*mix(vec3(1.),vec3(1.12,.95,.72),L4.x*.7);}

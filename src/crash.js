@@ -17,9 +17,10 @@ export function touch(m, x, y, r) {
   return [m.x + qx * c - qy * s, m.y + qx * s + qy * c, ex * c - ey * s, ex * s + ey * c, d];
 }
 // What gives way, and how much it takes. work: joules until it breaks off; give: how far it lets the bumper through before that (m). The force is one divided by the other.
-// Judged from what is known of such things, crumpling of the car included: a steel lamp post of 5 m breaks from about 35 km/h, a traffic light from 31, a shed or a bus shelter from about 28.
+// Judged from what is known of such things, crumpling of the car included: a steel lamp post of 5 m breaks from about 35 km/h, a traffic light from 31, a bicycle rack from about 12 (it stands on two legs), a shed or a bus shelter from about 28.
 export const KINDS = {
   lamp: { work: 62e3, give: .55, shape: 'lamp', tall: 5.3 }, light: { work: 50e3, give: .5, shape: 'light', tall: 3.5 }, man: { work: 42e3, give: .5, shape: 'man', tall: 2.75 },
+  rack: { work: 4.5e3, give: .34, shape: 'rack', tall: .74, hoop: 1, thin: .02 }, /* a bicycle rack: a thin steel hoop set in the paving */
   hut: { work: 40e3, give: .3, shape: 'hut', stiff: 1 }, shed: { work: 42e3, give: .3, shape: 'shed', stiff: 1 },
 };
 // a tree of this height: its trunk is about a thirty-fifth of it thick, and what it takes grows faster than its section. The thick ones stand firm at any speed

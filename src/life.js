@@ -1,7 +1,8 @@
 // Traffic, cyclists and pedestrians. They live near the player and are moved ahead when left behind.
 import { mend, panel } from './dents.js';
 import * as THREE from 'three';
-import { bicycle, riddenMaterial } from './props.js';
+import { bicycle, bikeMaterial, paintOf } from './bicycle.js';
+import { BIKE } from './bicycle-plan.js';
 import { MOVABLE } from './movable.js';
 import { bodyMaterial, busSigns, wheelMaterial, COLOURS } from './cars.js';
 import { CAST, nobody, POSE, idle, pairUp } from './people.js';
@@ -15,7 +16,7 @@ import { SHOPS } from './rooms.js';
 import { birds } from './birds.js';
 import { box, cyl, rod, merge, C as paint } from './props.js';
 import { pass } from './dents.js';
-import { far as further } from './lean.js';
+import { far as further, lean as light } from './lean.js';
 const hyp = (a, b) => Math.sqrt(a * a + b * b); // Math.hypot is slow and leaves waste behind
 const key = p => p[0] + ',' + p[1];
 function network(roads, ok) { // pieces of road between junctions
@@ -173,11 +174,11 @@ export function life(city, world, types, solid, night) {
   const target = (a, side) => { point(a.p, a.d > 0 ? a.s : a.p.L - a.s, o); o.dx *= a.d; o.dy *= a.d; o.x += o.dy * side; o.y -= o.dx * side; return o; };
   const plan = [['small', 5], ['hatch', 9], ['estate', 6], ['saloon', 5], ['suv', 5], ['van', 3], ['ambu', 2], ['poli', 2], ['bus', 5]]; for (const [t, n] of plan) { const f = fleet(types[t], n, 1); for (let i = 0; i < n; i++) { const c = { f, i, type: t, nose: types[t].t.f, base: types[t].t.f - types[t].t.b, r: types[t].t.r, w: 0, steer: 0, roll: 0, back: [], v: 0, h: 0, len: t === 'bus' ? 6.2 : t === 'ambu' ? 2.9 : 2.4, top: t === 'bus' ? 8 : 9 + 3 * seedRnd() }; c.harm = () => f.harm(i); f.tint(i, t === 'bus' ? '#f2b21b' : t === 'ambu' ? '#e8ee12' : t === 'poli' ? '#f3f4f2' : t === 'van' && i % 2 ? '#e9e8e3' : COLOURS[seedRnd() * COLOURS.length | 0]); c.no = agents.cars.length; agents.cars.push(c); } }
   const halo = glare(16); group.add(halo.mesh); const cast = CAST.map(nobody), limp = limpFolk(); group.add(limp.group); // they arrive one by one, see join()
-  const NW = 150, NB = 34; for (let i = 0; i < NW; i++) agents.walkers.push({ c: i % cast.length, ph: seedRnd(), sp: 1.15 + .45 * seedRnd(), side: seedRnd() * 2 - 1, h: 0, size: .95 + .1 * seedRnd(), px: 0, py: 0, next: 3 + 40 * seedRnd(), brolly: seedRnd() < .74 ? 1 : 0, open: 0, late: 6 * seedRnd(), n: i }); for (let i = 0; i < NB; i++) agents.bikes.push({ c: (i * 3 + 1) % cast.length, ph: seedRnd(), sp: 4.2 + 2 * seedRnd(), h: 0, v: 0, i, type: 'bike', nose: .54, base: 1.06, roll: 0, tilt: 0, cad: 0 });
+  const NW = 150, NB = 34; for (let i = 0; i < NW; i++) agents.walkers.push({ c: i % cast.length, ph: seedRnd(), sp: 1.15 + .45 * seedRnd(), side: seedRnd() * 2 - 1, h: 0, size: .95 + .1 * seedRnd(), px: 0, py: 0, next: 3 + 40 * seedRnd(), brolly: seedRnd() < .74 ? 1 : 0, open: 0, late: 6 * seedRnd(), n: i }); for (let i = 0; i < NB; i++) agents.bikes.push({ c: (i * 3 + 1) % cast.length, ph: seedRnd(), sp: 4.2 + 2 * seedRnd(), h: 0, v: 0, i, type: 'bike', nose: BIKE.front, base: BIKE.front - BIKE.rear, roll: 0, tilt: 0, cad: 0 });
   let sat = 0; const seat = l => { for (const [x, y, h, z] of l) agents.sitters.push({ x, y, h, z, c: hash(sat++, 7, 3) * cast.length | 0, sit: true }); pairUp(agents.sitters); }; seat(city.seats || []); // on the river steps; more of them come with the ground
   agents.standers.forEach(a => a.c = hash(a.i, 3, 8) * cast.length | 0);
   city.props.tables.forEach(([x, y, a], i) => { for (const s of [-1, 1]) if (hash(i, s + 5) < .56) agents.sitters.push({ x: x + Math.cos(a) * .72 * s, y: y + Math.sin(a) * .72 * s, h: s < 0 ? a : a + Math.PI, c: hash(i, s, 3) * cast.length | 0, sit: true }); }); pairUp(agents.sitters);
-  const bikeMesh = new THREE.InstancedMesh(bicycle('#ffffff', true), riddenMaterial(), NB), rides = new THREE.InstancedBufferAttribute(new Float32Array(NB * 4), 4).setUsage(THREE.DynamicDrawUsage); bikeMesh.geometry.setAttribute('ride', rides); bikeMesh.castShadow = true; bikeMesh.frustumCulled = false; for (let i = 0; i < NB; i++) bikeMesh.setColorAt(i, col.set(['#8fa0a8', '#7c3b35', '#3f5a4c', '#c3b59a', '#37597a', '#ddd9cf'][i % 6])); group.add(bikeMesh);
+  const bikeMesh = new THREE.InstancedMesh(bicycle(light.on), bikeMaterial(true), NB), rides = new THREE.InstancedBufferAttribute(new Float32Array(NB * 4), 4).setUsage(THREE.DynamicDrawUsage); bikeMesh.geometry.setAttribute('ride', rides); bikeMesh.castShadow = true; bikeMesh.frustumCulled = false; for (let i = 0; i < NB; i++) bikeMesh.setColorAt(i, paintOf(hash(i, 5, 8))); group.add(bikeMesh);
   // umbrellas: one handle and canopy for each walker who has one
   const canopy = new THREE.SphereGeometry(.66, 8, 4, 0, 6.2832, 0, .9).scale(1, .72, 1).translate(0, .60, 0), brolly = new THREE.InstancedMesh(merge([paint(canopy, '#ffffff'), cyl(.007, .007, 1.02, 0, 0, 0, '#2a2b2c', 5), cyl(.006, .002, .07, 0, 1.07, 0, '#2a2b2c', 4), cyl(.013, .013, .11, 0, -.05, 0, '#3a2a1c', 6)]), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, side: THREE.DoubleSide }), NW); brolly.frustumCulled = false; brolly.castShadow = true; brolly.count = 0; brolly.setColorAt(0, col.set('#fff')); group.add(brolly);
   const CLOTH = ['#17191b', '#17191b', '#1f2a3d', '#17191b', '#7c1f24', '#2f4a3f', '#d8d4c8', '#2b4d74', '#c79a35', '#3a3d40'], lean = new THREE.Euler();
@@ -244,7 +245,7 @@ export function life(city, world, types, solid, night) {
   const far = (a, me) => Math.max(0, Math.min(1, (hyp(a.x - me.x, a.y - me.y) - 85) / 22)); // those who stay where they are fade with the distance
   const flock = birds(city, world); group.add(flock.group);
   let started = false; const eye = new THREE.Vector3();
-  const draw = (a, pose, phase, x, y, h, z, s = 1, tilted) => { const c = cast[a.c], near = hyp(x - eye.x, y + eye.z) < 13 * further, M = near ? c.mesh : c.far, P = near ? c.pose : c.pose2, i = M.count; if (i >= c.cap) return; sph.center.set(x, z + 1, -y); if (!frustum.intersectsSphere(sph)) return; M.setMatrixAt(i, m4.compose(v.set(x, z, -y), tilted || q.setFromAxisAngle(Y, h), one.setScalar(s))); one.setScalar(1); const g = Math.min(.98, a.gone || 0), own = pose === 'walk' || pose === 'sit'; if (own && a.pBase != null) { P.setXYZ(i, a.pBase, a.pN + g, a.pPh); if (a.pClip?.held && !a.pNew && near && pose === 'walk' && phones.count < 12) phones.setMatrixAt(phones.count++, m5.compose(v.set(x, z, -y), q, one.setScalar(s)).multiply(a.pClip.held[Math.round(a.pPh * a.pN) % a.pN])); one.setScalar(1); } else P.setXYZ(i, POSE[pose][0], POSE[pose][1] + g, phase); (near ? c.next : c.next2).setXY(i, own && a.pTo || 0, own && a.pMix || 0); M.count = i + 1; };
+  const draw = (a, pose, phase, x, y, h, z, s = 1, tilted) => { const c = cast[a.c], near = hyp(x - eye.x, y + eye.z) < 13 * further, M = near ? c.mesh : c.far, P = near ? c.pose : c.pose2, i = M.count; if (i >= c.cap) return; sph.center.set(x, z + 1, -y); if (!frustum.intersectsSphere(sph)) return; M.setMatrixAt(i, m4.compose(v.set(x, z, -y), tilted || q.setFromAxisAngle(Y, h), one.setScalar(s))); one.setScalar(1); const g = Math.min(.98, a.gone || 0), own = pose === 'walk' || pose === 'sit'; if (own && a.pBase != null) { P.setXYZ(i, a.pBase, a.pN + g, a.pPh); if (a.pClip?.held && !a.pNew && near && pose === 'walk' && phones.count < 12) phones.setMatrixAt(phones.count++, m5.compose(v.set(x, z, -y), q, one.setScalar(s)).multiply(a.pClip.held[Math.round(a.pPh * a.pN) % a.pN])); one.setScalar(1); } else P.setXYZ(i, POSE[pose][0], POSE[pose][1] + g, phase); (near ? c.next : c.next2).setXY(i, pose === 'ride' ? Math.max(-.5, Math.min(.5, a.steer)) : own && a.pTo || 0, pose === 'ride' ? -1 : own && a.pMix || 0); M.count = i + 1; };
   const aim = (a, h, k) => { let d = h - a.h; d = Math.atan2(Math.sin(d), Math.cos(d)); a.h += d * k; };
   const other = (a, up) => !!a.up !== !!up && both(a.x, a.y); // on the other level of the bridge
   // Somebody drives into the café: those at that table get up and stand a little further off, until all is tidied up again (physics.js)

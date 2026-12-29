@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { lean } from './lean.js';
 import { W, FLOOD, HILL } from './weather.js';
 const HEIGHTS = [.7, 4, 9, 17]; // metres
-export const T = { uLight: { value: null }, uSpill: W.uSpill, uLF: W.wFrame, uLM: W.wMid, uCity: { value: 1 }, uGlowK: { value: 1 }, wNight: W.wNight, wFlood: W.wFlood, wFloodA: W.wFloodA, uFloodNear: W.uFloodNear, wHill: W.wHill, wHillF: W.wHillF };
+export const T = { uLight: { value: null }, uSpill: W.uSpill, uLF: W.wFrame, uLM: W.wMid, uCity: { value: 1 }, uGlowK: { value: 1 }, wNight: W.wNight, wFlood: W.wFlood, wFloodA: W.wFloodA, wFlood2: W.wFlood2, wFloodB: W.wFloodB, uFloodNear: W.uFloodNear, wHill: W.wHill, wHillF: W.wHillF };
 
 export const DAY = 192; // pixels of daylight to a block of 256 m (townmaps.js)
 // what works out the daylight of one block: at() says which corner, and which of the eight layers. The square of the maps wraps round, so a ray may run at most 70 m out of its block

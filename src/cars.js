@@ -1,11 +1,12 @@
 // Cars. Each body is a smooth solid described by a distance function (flanks, bonnet, nose, tail, cabin blended together)
 // and turned into a mesh; windows, lamps, shut lines and plates are drawn on a sheet and projected from four sides.
 import { BATTER, CRACKS, CREASE, TABLE, table } from './dents.js';
-import { once, painted, sheet as kept, smaller } from './lean.js';
+import { lean, once, painted, sheet as kept, smaller } from './lean.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FADE } from './fade.js';
 import { soften } from './light.js';
+import { cabinUniforms, EYE, INTERIOR } from './cabin.js';
 
 // x forward, y up, z right. ws/rw: windscreen and rear window as [x at base, x at roof]; f/b: axle positions
 const T = {
@@ -26,10 +27,12 @@ const line = ([x0, x1], y0, y1) => y => x0 + (x1 - x0) * (y - y0) / (y1 - y0);
 
 function solid(t) {
   const h = t.L / 2, w = t.W / 2;
+  // a bus: the front bows out below the windscreen and leans back above it, the corners are round, the flanks draw in towards the ends and the roof, which carries two low housings
   if (t.bus) return (x, y, z) => {
-    const a = Math.abs(z), lean = .05 * clamp((y - 1.2) / 1.9) ** 2, side = a - (w - lean), top = y - (t.H - .05 * (z / w) ** 2);
-    const front = x - (h - .16 * (a / w) ** 3 - .13 * clamp((y - 1.1) / 2) ** 2), rear = -x - (h - .06 * (a / w) ** 3);
-    return smax(smax(smax(side, top, .22), smax(front, rear, .1), .2), .3 - y, .05);
+    const a = Math.abs(z), q = a / w, up = clamp((y - 1.1) / 1.8), side = a - (w - .07 * up * up - .11 * clamp((x - 4.7) / 1.3) ** 2 - .06 * clamp((-x - 4.8) / 1.2) ** 2 - .05 * clamp((.55 - y) / .3) ** 2);
+    const top = y - (t.H - .1 - .07 * q * q - .06 * clamp((Math.abs(x) - 4) / 2) ** 2), front = x - (h - .36 * q ** 3 - .34 * up ** 2.1 - .07 * clamp((.55 - y) / .27) ** 2), rear = -x - (h - .16 * q ** 3 - .12 * clamp((y - 2) / .9) ** 2);
+    const d = smax(smax(smax(side, top, .46), smax(front, rear, .1), .24), .28 - y, .06); if (y < t.H - .4) return d;
+    const pod = (m, l) => { const X = Math.max(Math.abs(x - m) - l + .16, 0), Y = Math.max(Math.abs(y - t.H + .1) - .02, 0), Z = Math.max(a - .62, 0); return Math.hypot(X * .55, Y, Z * .7) - .1; }; return smin(d, Math.min(pod(-2.9, 1.7), pod(1.7, 1)), .06);
   };
   const wsAt = line(t.ws, t.cowl, t.H), rwAt = line(t.rw, t.deck, t.H), wl = Math.hypot(t.ws[0] - t.ws[1], t.H - t.cowl) / (t.H - t.cowl), rl = Math.hypot(t.rw[0] - t.rw[1], t.H - t.deck) / (t.H - t.deck);
   return (x, y, z) => {
@@ -81,7 +84,9 @@ function extras(t, fine) {
   const out = [], w = t.W / 2, R = t.r + .062;
   for (const ax of [t.f, t.b]) for (const s of [-1, 1]) { const d = t.bus ? .4 : .2, c = new THREE.CylinderGeometry(R + .012, R + .012, d, fine ? 24 : 12, 1, true, 1.45, 3.383).rotateX(Math.PI / 2).translate(ax, t.r, s * (w - (t.bus ? .1 : .21) - d / 2)), n = c.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); const x = c.index.array; for (let i = 0; i < x.length; i += 3) [x[i], x[i + 1]] = [x[i + 1], x[i]]; out.push(tag(c, 2), bar(2 * R, R + .1, .02, ax, t.r + R / 2 - .03, s * (w - (t.bus ? .1 : .21) - d), 2)); }
   out.push(bar(t.L - .7, .05, t.W - .75, 0, t.bus ? .33 : .22, 0, 2));
-  for (const s of [-1, 1]) if (t.bus) { out.push(tag(new THREE.CapsuleGeometry(.09, .3, 3, 10).scale(.8, 1, 1).translate(6.2, 2.25, s * 1.33), 2), bar(.3, .04, .05, 6.05, 2.6, s * 1.24, 2)); } else {
+  for (const s of [-1, 1]) if (t.bus) { // mirrors that hang down from arms at the upper corners, and a rim round each wheel arch
+      const arm = new THREE.CatmullRomCurve3([[5.42, 2.6, 1.08], [5.75, 2.68, 1.28], [6.02, 2.66, 1.38], [6.08, 2.5, 1.4]].map(([x, y, z]) => new THREE.Vector3(x, y, z * s))); out.push(tag(new THREE.TubeGeometry(arm, fine ? 12 : 4, .024, fine ? 7 : 4), 2), tag(new THREE.CapsuleGeometry(.09, .26, fine ? 5 : 2, fine ? 14 : 7).scale(.75, 1, 1.05).translate(6.08, 2.24, s * 1.41), 2), bar(.006, .3, .15, 6.0, 2.25, s * 1.41, 3));
+      for (const ax of [t.f, t.b]) out.push(tag(new THREE.TorusGeometry(R + .018, .026, fine ? 6 : 3, fine ? 28 : 12, Math.PI + .5).rotateZ(-.25).translate(ax, t.r, s * (w - .012)), 1)); } else {
     const x = line(t.ws, t.cowl, t.H)(t.belt + .1) - .2, y = t.belt + .1, z = cabinZ(t, x, y), k = t.van ? 1.35 : 1, e = new THREE.SphereGeometry(1, fine ? 20 : 9, fine ? 14 : 7), p = e.attributes.position;
     for (let i = 0; i < p.count; i++) { let a = p.getX(i), b = p.getY(i), c = p.getZ(i); const f = v => Math.sign(v) * Math.abs(v) ** .72; p.setXYZ(i, Math.max(-.035, f(a) * .075) * k, f(b) * .072 * k * (t.van ? 1.3 : 1), f(c) * .108 * k); } e.computeVertexNormals();
     out.push(tag(e.translate(x, y + .015, s * (z + .15)), t.van ? 2 : 1), bar(.05, .03, .14, x, y - .055, s * (z + .05), 2), bar(.006, .1 * k, .17 * k, x - .037 * k, y + .015, s * (z + .15), 3));
@@ -94,9 +99,9 @@ function extras(t, fine) {
 
 // ---------- the sheet ----------
 // Danish plates since 2009: white with a thin red line inside the edge, a blue field with the stars and DK, two letters and five figures. The numbers are made up.
-const NUMBERS = ['BK 27 614', 'CV 41 903', 'DE 60 258', 'EH 19 472', 'CR 83 156', 'DM 35 790', 'AZ 52 318', 'DB 28 604'], PW = .504, PH = .12, numberOf = t => NUMBERS[t.bus ? 6 : t.pol ? 7 : t.style];
-function plateArt(g, text, X = 0, Y = 0) { // centred, metres, y down
-  const box = (x, y, w, h, r, c) => { g.fillStyle = c; g.beginPath(); g.roundRect(X + x, Y + y, w, h, r); g.fill(); }, a = PW / 2, b = PH / 2; box(-a, -b, PW, PH, .012, '#f4f4f1'); box(-a + .0035, -b + .0035, PW - .007, PH - .007, .009, '#d8281f'); box(-a + .0085, -b + .0085, PW - .017, PH - .017, .005, '#f4f4f1');
+const NUMBERS = ['BK 27 614', 'CV 41 903', 'DE 60 258', 'EH 19 472', 'CR 83 156', 'DM 35 790', 'AZ 52 318', 'DB 28 604'], PW = .504, PH = .12, numberOf = t => NUMBERS[t.bus ? 6 : t.pol ? 7 : t.style], paperOf = t => t.bus ? '#f0b820' : '#f4f4f1' /* those that carry people for money have yellow ones */;
+function plateArt(g, text, X = 0, Y = 0, paper = '#f4f4f1') { // centred, metres, y down
+  const box = (x, y, w, h, r, c) => { g.fillStyle = c; g.beginPath(); g.roundRect(X + x, Y + y, w, h, r); g.fill(); }, a = PW / 2, b = PH / 2; box(-a, -b, PW, PH, .012, '#f4f4f1'); box(-a + .0035, -b + .0035, PW - .007, PH - .007, .009, '#d8281f'); box(-a + .0085, -b + .0085, PW - .017, PH - .017, .005, paper);
   box(-a + .0085, -b + .0085, .037, PH - .017, .003, '#1456c4'); const cx = X - a + .027, cy = Y - b + .041; g.fillStyle = '#f7cf2e'; for (let i = 0; i < 12; i++) { const t = i / 6 * Math.PI, x = cx + Math.cos(t) * .0125, y = cy + Math.sin(t) * .0125; g.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? .0011 : .0027, u = k / 5 * Math.PI - Math.PI / 2; g.lineTo(x + Math.cos(u) * r, y + Math.sin(u) * r); } g.fill(); }
   // letters are set large and scaled down: browsers refuse very small type
   const put = (s, x, y, w, h, c, f) => { g.save(); g.translate(X + x, Y + y); g.font = f; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = c; const m = g.measureText(s), th = m.actualBoundingBoxAscent; g.scale(w / m.width, h / th); g.fillText(s, 0, th / 2); g.restore(); }; put('DK', -a + .027, b - .025, .023, .017, '#fff', '700 100px "DIN Alternate",Bahnschrift,Arial');
@@ -104,7 +109,7 @@ function plateArt(g, text, X = 0, Y = 0) { // centred, metres, y down
 }
 // sharp plates for the car you drive, laid on its body
 export function plates(model) {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 244; const g = c.getContext('2d'); g.scale(1024 / PW, 244 / PH); plateArt(g, numberOf(model.t), PW / 2, PH / 2); const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 244; const g = c.getContext('2d'); g.scale(1024 / PW, 244 / PH); plateArt(g, numberOf(model.t), PW / 2, PH / 2, paperOf(model.t)); const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
   const mat = reflect(new THREE.MeshStandardMaterial({ map, roughness: .4 }), .6), body = new THREE.Mesh(model.near, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), ray = new THREE.Raycaster(); return model.t.plates.map((y, i) => { const s = i ? -1 : 1, at = (h, z) => { ray.set(new THREE.Vector3(s * 5, h, z), new THREE.Vector3(-s, 0, 0)); return s * (ray.intersectObject(body)[0]?.point.x ?? 0); }, lo = Math.max(at(y - PH / 2, 0), at(y - PH / 2, .2)), hi = Math.max(at(y + PH / 2, 0), at(y + PH / 2, .2)), m = new THREE.Mesh(new THREE.BoxGeometry(PW, PH, .006), [0, 1, 2, 3, 5].reduce((l, k) => (l[k] = new THREE.MeshStandardMaterial({ color: 0xe8e8e4, roughness: .5 }), l), Object.assign([], { 4: mat }))); m.rotation.order = 'YXZ'; m.rotation.set(-Math.atan2(lo - hi, PH), s * Math.PI / 2, 0); m.position.set(s * ((lo + hi) / 2 + .006), y, 0); return m; });
 }
 const SPAN = t => t.bus ? [12.4, 3.3, 3] : t.amb ? [6.1, 2.8, 2.3] : [5.2, 2.1, 2.1], rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
@@ -120,7 +125,7 @@ function sheet(t, px) {
   const poly = (p, r = 0) => g => { g.beginPath(); const n = p.length; if (!r) { p.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); return; } g.moveTo((p[0][0] + p[n - 1][0]) / 2, (p[0][1] + p[n - 1][1]) / 2); for (let i = 0; i < n; i++) { const q = p[(i + 1) % n]; g.arcTo(p[i][0], p[i][1], (p[i][0] + q[0]) / 2, (p[i][1] + q[1]) / 2, r); } g.closePath(); }, path = p => g => { g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); }, box = (x, y, w, h, r = 0) => g => rr(g, x, y, w, h, r);
   const GLASS = 'rgb(0,255,0)', TRIM = 'rgb(0,40,0)', SHINY = 'rgb(0,200,0)', LAMP = 'rgb(0,255,255)', GAP = '#0a0b0c', gap = p => { stroke(path(p.map(([x, y]) => [x, y - .006])), 'rgba(255,255,255,.35)', .004, 'rgba(255,0,0,0)'); stroke(path(p), GAP, .0085); };
   const clip = (p, fn) => { for (const g of [C, M]) { g.save(); p(g); g.clip(); } fn(); C.restore(); M.restore(); };
-  t.plates = []; const plate = (y, x = 0) => { t.plates.push(y); both(box(x - PW / 2, y - PH / 2, PW, PH, .012), '#f4f4f1', SHINY); C.save(); C.translate(x, y); C.scale(C.getTransform().a < 0 ? -1 : 1, -1); plateArt(C, numberOf(t)); C.restore(); };
+  t.plates = []; const plate = (y, x = 0) => { t.plates.push(y); both(box(x - PW / 2, y - PH / 2, PW, PH, .012), '#f4f4f1', SHINY); C.save(); C.translate(x, y); C.scale(C.getTransform().a < 0 ? -1 : 1, -1); plateArt(C, numberOf(t), 0, 0, paperOf(t)); C.restore(); };
   function text(s, x, y, sz, col, mask, w) { for (const [g, c] of [[C, col], [M, mask]]) { g.save(); g.translate(x, y); g.scale(g.getTransform().a < 0 ? -1 : 1, -1); g.font = `700 ${sz * 100}px "DIN Alternate","Avenir Next",Arial,sans-serif`; g.scale(.01, .01); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = c; g.fillText(s, 0, 0, w ? w * 100 : undefined); g.restore(); } }
   // the ambulance: two rows of green checks along the waist and the edge of the roof, the star of life, blue lamps. After a photo from the user; the number is made up
   const GREEN = '#00804f', checks = (x0, x1, y, s = .17) => { for (let i = 0, x = x0; x < x1 - .01; x += s, i++) both(box(x, y + (i % 2 ? 0 : s * .82), Math.min(s, x1 - x), s * .82), GREEN, SHINY); }, blue = (x, y, w, h) => both(box(x, y, w, h, .012), '#1d5cff', LAMP);
@@ -176,16 +181,32 @@ function sheet(t, px) {
       if (t.pol) both(poly([[.02, -.9], [-.16, -.9], [-.16, .9], [.02, .9]]), NAVY, SHINY); else if (S === 3 || S === 4) both(box(t.rw[1] + .12, -.48, t.ws[1] - t.rw[1] - .3, .96, .08), '#0a0d0f', GLASS); else if (!t.van) for (const z of [-.5, .5]) stroke(path([[t.rw[1] + .1, z], [t.ws[1] - .05, z]]), 'rgba(0,0,0,.5)', .014, 'rgba(120,0,0,.6)'); if (S === 3) gap([[t.rw[0] - .02, -w * .8], [t.rw[0] - .1, -w * .72], [t.rw[0] - .1, w * .72], [t.rw[0] - .02, w * .8]]); if (t.van) for (let i = 0; i < 6; i++) stroke(path([[-2.2 + i * .5, -.7], [-2.2 + i * .5, .7]]), 'rgba(0,0,0,.25)', .02, 'rgba(255,0,0,0)');
     });
   }
+  // the town bus, after a photo from the user: a dark band of windows up to the roof, doors of glass from top to bottom, a windscreen that runs round the corners with the sign in the same black. No name of the company; the number is made up.
+  // What lies behind the panes is not painted here: cabin.js. Where that is off they are simply dark
   function busArt() {
+    const INK = '#0b0c0d', DARK = '#0c1114', y0 = 1.1, y1 = 2.56, pane = (x, w, b = y0 + .05) => both(box(x, b, w, y1 - b - .05, .045), DARK, GLASS);
+    const door = x => { both(box(x, .33, 1.38, y1 - .33 + .02, .05), INK, SHINY); for (const o of [.05, .71]) both(box(x + o, .43, .62, 2.05, .05), DARK, GLASS); stroke(path([[x + .69, .36], [x + .69, y1]]), '#26292b', .012, TRIM); };
     const flank = doors => () => {
-      both(box(-6.2, 0, 12.4, .42), '#1b1d1f', TRIM); const y0 = 1.12, y1 = 2.55; both(box(-5.75, y0, 11.55, y1 - y0, .08), '#0b0d0e', SHINY); const D = doors ? [4.25, .15, -4.1] : [];
-      for (let x = -5.65; x < 5.6; x += 1.42) { both(box(x, y0 + .05, 1.36, y1 - y0 - .1, .05), '#0b1013', GLASS); for (const s of [.25, .85]) both(box(x + s, y0, .3, .42, .08), '#20262b', GLASS); stroke(path([[x + .02, y1 - .38], [x + 1.34, y1 - .38]]), '#15191b', .02, GLASS); }
-      for (const x of D) { both(box(x - .03, .36, 1.36, 2.2, .04), '#0d0f10', TRIM); for (const o of [0, .66]) both(box(x + .03 + o, .46, .58, 2.0, .05), '#10161a', GLASS); stroke(path([[x + .6, .8], [x + .6, 1.7]]), '#e0b32a', .03, TRIM); stroke(path([[x + .72, .8], [x + .72, 1.7]]), '#e0b32a', .03, TRIM); }
-      for (const x of [-4.9, -1.2, 1.9]) gap([[x, .42], [x, 1.1]]); text('MIDTTRAFIK', -1.2 + (doors ? 3.7 : 0) * 0, .82, .3, '#2a2c2e', TRIM); both(box(3.6, 2.68, 1.5, .22, .03), '#0a0a08', SHINY); text('4A  Nørreport', 4.35, 2.785, .17, '#ffb02e', LAMP); for (let x = -5.6; x < 5.8; x += 1.9) both(box(x, .47, .07, .035, .01), '#d98a2b', SHINY); };
+      both(box(-6.2, 0, 12.4, .36), '#1b1d1f', TRIM); both(box(-5.72, y0, 9.9, y1 - y0, .09), INK, SHINY); both(poly([[4.05, y0], [4.05, y1], [5.02, y1 + .02], [5.02, 3.3], [6.4, 3.3], [6.4, .98], [5.62, y0 - .06]]), INK, SHINY); // the black of the windows meets that of the front
+      if (doors) { pane(-5.66, .74); for (const x of [-3.42, -2.22, -1.02]) pane(x, 1.14); for (const x of [1.6, 2.86]) pane(x, 1.2); for (const x of [-4.9, .14, 4.12]) door(x); }
+      else { for (const x of [-4.36, -2.98, -1.6, -.22, 1.16, 2.54]) pane(x, 1.33); both(box(-5.66, y0 + .05, 1.24, y1 - y0 - .1, .045), '#14171a', SHINY); pane(4.0, 1.42, .98); }
+      for (const x of doors ? [-3.42, -2.22, -1.02, 1.6, 2.86] : [-4.36, -2.98, -1.6, -.22, 1.16, 2.54]) stroke(path([[x + .03, y1 - .4], [x + (doors ? 1.1 : 1.3), y1 - .4]]), '#1a1e20', .018, SHINY);
+      pane(5.6, .8, 1.14); for (const x of doors ? [-3.45, -1.05, 1.58, 4.06] : [-4.4, -1.62, 1.14, 3.96]) gap([[x, .38], [x, y0 - .02]]); for (const [a, b] of doors ? [[-6, -4.92], [-3.48, .12], [1.54, 4.1], [5.52, 6]] : [[-6, 6]]) gap([[a, .62], [b, .62]]);
+      if (!doors) for (let i = 0; i < 6; i++) stroke(path([[-5.5, .7 + i * .055], [-4.5, .7 + i * .055]]), 'rgba(0,0,0,.6)', .02, TRIM); both(box(-5.9, .86, .13, .13, .02), 'rgba(0,0,0,.25)', 'rgba(255,0,0,0)');
+      both(box(3.48, 2.62, 1.6, .28, .04), '#0a0a08', SHINY); text('512', 5.68, .87, .14, '#17191b', SHINY); for (let i = 0; i < 10; i++) both(box(-5.833 + i * 1.21, .358, .116, .054, .014), '#d98a2b', SHINY); /* ten side blinkers, 1.21 m apart, which just clears both wheel arches */ lamp(1); beam(); };
+    // three round lamps under one glass, which run round the corner
+    const lamp = s => both(poly([[s * 5.66, .6], [s * 5.72, .74], [s * 6.3, .76], [s * 6.3, .5], [s * 5.8, .52]], .04), '#20262a', SHINY), beam = () => both(g => { g.beginPath(); g.arc(5.79, .635, .05, 0, 7); }, '#d7dfe4', LAMP);
     right(flank(1)); left(flank(0));
-    front(() => { both(box(-1.5, 0, 3, .4), '#1b1d1f', TRIM); both(poly([[-1.2, 1.05], [-1.14, 2.62], [1.14, 2.62], [1.2, 1.05]], .12), '#0a0c0d', SHINY); clip(poly([[-1.14, 1.12], [-1.09, 2.56], [1.09, 2.56], [1.14, 1.12]], .1), () => { both(box(-2, 0, 4, 4), '#0c1215', GLASS); both(box(.25, 1.1, .56, .75, .12), '#1d2327', GLASS); both(box(.4, 1.85, .27, .26, .12), '#241f1c', GLASS); both(box(-2, 1, 4, .3), '#121517', GLASS); }); both(box(-.92, 2.64, 1.84, .26, .04), '#0a0a08', SHINY); text('4A  Nørreport', 0, 2.765, .21, '#ffb02e', LAMP); for (const s of [-1, 1]) { stroke(path([[s * .05, 1.13], [s * .85, 1.2]]), '#050606', .025, TRIM); const l = poly([[s * .72, .66], [s * .74, .86], [s * 1.35, .92], [s * 1.35, .64]], .04); both(l, '#1b2024', GLASS); for (const x of [.84, 1.0]) both(g => { g.beginPath(); g.arc(s * x, .77, .06, 0, 7); }, '#d7dfe4', LAMP); stroke(path([[s * .75, .85], [s * 1.3, .9]]), '#f6faff', .025, LAMP); } plate(.52); });
-    rear(() => { both(box(-1.5, 0, 3, .45), '#1b1d1f', TRIM); both(box(-.95, 1.75, 1.9, .85, .08), '#0b0f12', GLASS); both(box(-.9, .75, 1.8, .7, .04), '#16181a', TRIM); for (let i = 0; i < 9; i++) stroke(path([[-.86, .81 + i * .073], [.86, .81 + i * .073]]), '#2b2f31', .02, TRIM); both(box(-.3, 2.66, .6, .2, .03), '#0a0a08', SHINY); text('4A', 0, 2.755, .18, '#ffb02e', LAMP); for (const s of [-1, 1]) { const x = s > 0 ? 1.03 : -1.17; both(box(x, 1.2, .14, .3, .03), '#d3161c', LAMP); both(box(x, 1.03, .14, .15, .03), '#d97a1e', GLASS); both(box(x, .86, .14, .15, .03), '#e6e3da', GLASS); } plate(.58); });
-    top(() => { for (const [x, l] of [[-4.6, 2.2], [-1.3, 2.6], [2.4, 1.6]]) { both(box(x, -.8, l, 1.6, .1), '#b9b7ad', TRIM); for (let i = 0; i < 6; i++) stroke(path([[x + .2 + i * .2, -.6], [x + .2 + i * .2, .6]]), '#8d8b83', .03, TRIM); } });
+    front(() => { both(box(-1.5, 0, 3, .36), '#1b1d1f', TRIM); const sill = [[-1.5, 1.02], [-1.0, 1.06], [-.5, 1.1], [0, 1.11], [.5, 1.1], [1.0, 1.06], [1.5, 1.02]]; both(poly([...sill, [1.5, 3.3], [-1.5, 3.3]]), INK, SHINY); // black from the sill to the edge of the roof
+      both(poly([[-1.4, 1.17], [-.6, 1.2], [.6, 1.2], [1.4, 1.17], [1.4, 2.42], [-1.4, 2.42]], .06), DARK, GLASS); both(box(-1.02, 2.46, 2.04, .4, .05), '#060606', SHINY);
+      stroke(path([[-.95, 1.13], [-.5, 1.2], [.52, 1.34]]), '#050606', .035, TRIM); stroke(path([[.62, 1.13], [.9, 1.24], [.98, 1.75]]), '#050606', .03, TRIM);
+      gap([[-.66, .64], [-.7, .84], [-.62, 1.04]]); gap([[.66, .64], [.7, .84], [.62, 1.04]]); gap([[-1.3, .9], [-.7, .84]]); gap([[1.3, .9], [.7, .84]]);
+      both(poly([[-.7, .53], [-.7, .62], [0, .6], [.7, .62], [.7, .53], [0, .51]], .02), '#c4c8ca', SHINY);
+      for (const s of [-1, 1]) { const l = poly([[s * .7, .5], [s * .72, .66], [s * .95, .74], [s * 1.5, .76], [s * 1.5, .5]], .04); both(l, '#20262a', SHINY); for (const [x, r] of [[.82, .052], [.96, .066], [1.11, .066]]) { both(g => { g.beginPath(); g.arc(s * x, .605, r + .012, 0, 7); }, '#8d9498', SHINY); both(g => { g.beginPath(); g.arc(s * x, .605, r, 0, 7); }, '#d7dfe4', LAMP); } both(box(s > 0 ? .98 : -1.24, .385, .26, .055, .02), '#17191b', TRIM); }
+      plate(.43); });
+    rear(() => { both(box(-1.5, 0, 3, .42), '#1b1d1f', TRIM); both(box(-1.04, 1.62, 2.08, .92, .1), INK, SHINY); both(box(-.99, 1.67, 1.98, .82, .08), DARK, GLASS); both(box(-.9, .74, 1.8, .74, .05), 'rgba(0,0,0,.18)', 'rgba(255,0,0,0)'); gap([[-.92, .72], [-.92, 1.5], [.92, 1.5], [.92, .72], [-.92, .72]]); for (let i = 0; i < 8; i++) stroke(path([[-.8, 1.02 + i * .055], [.8, 1.02 + i * .055]]), 'rgba(0,0,0,.65)', .022, TRIM);
+      both(box(-.4, 2.6, .8, .26, .04), '#0a0a08', SHINY); for (const s of [-1, 1]) for (const [y, c, m] of [[1.38, '#d3161c', LAMP], [1.2, '#d97a1e', SHINY], [1.02, '#d3161c', LAMP], [.84, '#e6e3da', SHINY]]) { both(g => { g.beginPath(); g.arc(s * 1.09, y, .078, 0, 7); }, '#17191b', SHINY); both(g => { g.beginPath(); g.arc(s * 1.09, y, .064, 0, 7); }, c, m); } plate(.56); });
+    top(() => { for (const [x, l] of [[-4.45, 3.1], [.85, 1.7]]) { gap([[x, -.62], [x + l, -.62]]); gap([[x, .62], [x + l, .62]]); for (let i = 0; i < 7; i++) stroke(path([[x + .3 + i * .16, -.42], [x + .3 + i * .16, .42]]), 'rgba(0,0,0,.55)', .04, TRIM); } for (const x of [-.5, 3.6]) stroke(g => { g.beginPath(); g.roundRect(x, -.4, .7, .8, .08); }, 'rgba(0,0,0,.4)', .02, 'rgba(120,0,0,.6)'); });
   }
   if (t.bus) busArt(); else carArt();
   const tex = (g, srgb) => dressSheet(new THREE.CanvasTexture(g.canvas), srgb);
@@ -205,21 +226,25 @@ export function busSigns(lines) {
   const t = kept(new THREE.CanvasTexture(make()), make); t.format = THREE.RedFormat; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; SIGNS.value = t; ROWS.value = n;
 }
 export function bodyMaterial(t, art, night, { lit = 1 } = {}) {
-  const u = { isBus: { value: !!t.bus }, emergency: { value: !!(t.amb || t.pol) }, sheetC: { value: art.color }, sheetM: { value: art.mask }, span: { value: art.size }, night, signs: SIGNS, rows: ROWS, lit: { value: lit }, brake: { value: 0 }, axles: { value: new THREE.Vector4(t.f, t.b, t.r, t.r + .062) }, inner: { value: t.W / 2 - (t.bus ? .6 : .42) }, dents: table, mine: { value: 0 } /* its row of dents (dents.js), where the car is not one of a fleet */, says: { value: 0 } /* and its sign or blue lamps */, belt: { value: t.belt } };
-  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .5, metalness: 0, specularIntensity: .35, clearcoat: 1, clearcoatRoughness: .03, side: THREE.DoubleSide }); made.push(m); m.userData.u = u;
+  const u = { ...cabinUniforms(t), isBus: { value: !!t.bus }, emergency: { value: !!(t.amb || t.pol) }, sheetC: { value: art.color }, sheetM: { value: art.mask }, span: { value: art.size }, night, signs: SIGNS, rows: ROWS, lit: { value: lit }, brake: { value: 0 }, axles: { value: new THREE.Vector4(t.f, t.b, t.r, t.r + .062) }, inner: { value: t.W / 2 - (t.bus ? .6 : .42) }, dents: table, mine: { value: 0 } /* its row of dents (dents.js), where the car is not one of a fleet */, says: { value: 0 } /* and its sign or blue lamps */, belt: { value: t.belt } };
+  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .5, metalness: 0, specularIntensity: .35, clearcoat: 1, clearcoatRoughness: .03, side: THREE.DoubleSide }); made.push(m); m.userData.u = u; if (lean.on) m.defines.NO_CABIN = 1; // for all types alike, so that they still share one shader
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute float kind; attribute vec3 extra; varying vec2 vExtra; varying vec2 vScar; flat varying float vRow; uniform float mine, says;\n${BATTER}\nvec3 beaten; varying vec3 vP, vO; varying float vK, vStop, vTurn;`).replace('#include <color_vertex>', '#include <color_vertex>\nvStop = 0.; vTurn = 0.;\n#ifdef USE_INSTANCING_COLOR\nvec3 kTold = step(4., instanceColor.rgb); vStop = kTold.r; vTurn = kTold.b * kTold.g > .5 ? 2. : kTold.b - kTold.g; vColor.rgb -= 8. * kTold;\n#endif').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvRow = extra.z + mine; vScar = vec2(0.); beaten = position; if (vRow > .5) vScar = batter(int(vRow + .5), position, beaten, objectNormal);').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = beaten; vP = position; vO = normal; vK = kind; vExtra = extra.xy + vec2(0., says);');
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute float kind; attribute vec3 extra; varying vec2 vExtra; varying vec2 vScar; flat varying float vRow; uniform float mine, says; uniform bool isBus; flat varying vec3 vEye; flat varying float vSeed;\n${BATTER}\nvec3 beaten; varying vec3 vP, vO; varying float vK, vStop, vTurn;`).replace('#include <color_vertex>', '#include <color_vertex>\nvStop = 0.; vTurn = 0.;\n#ifdef USE_INSTANCING_COLOR\nvec3 kTold = step(4., instanceColor.rgb); vStop = kTold.r; vTurn = kTold.b * kTold.g > .5 ? 2. : kTold.b - kTold.g; vColor.rgb -= 8. * kTold;\n#endif').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvRow = extra.z + mine; vScar = vec2(0.); beaten = position; if (vRow > .5) vScar = batter(int(vRow + .5), position, beaten, objectNormal);').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = beaten; vP = position; vO = normal; vK = kind; vExtra = extra.xy + vec2(0., says);\n' + EYE);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 varying vec2 vExtra; varying vec2 vScar; flat varying float vRow; varying vec3 vP, vO; varying float vK, vStop, vTurn; uniform sampler2D sheetC, sheetM, signs; uniform float belt; uniform bool isBus, emergency;
 ${TABLE}
 ${CREASE}
 ${CRACKS}
 float dead = 0., bare = 0., shards = 0.; uniform float rows; uniform vec4 span, axles; uniform float night, lit, brake, inner;
-vec3 kMask; vec3 kCol;`).replace('#include <color_fragment>', `#include <color_fragment>
+vec3 kMask; vec3 kCol; vec3 kIn = vec3(0.); float kTint = 0.; uniform float cabinOn; uniform float crew; uniform vec3 skyTop, skyLow; uniform vec4 seats, cabinBox; flat varying vec3 vEye; flat varying float vSeed;
+#ifndef NO_CABIN
+${INTERIOR}
+#endif`).replace('#include <color_fragment>', `#include <color_fragment>
 ${FADE('vExtra.x')}
 { vec3 n = normalize(vO); vec2 q; vec2 tot = vec2(span.x + span.z, 3. * span.y);
   if (vK < .5 && abs(vP.z) > inner) for (int i = 0; i < 2; i++) { vec2 d = vP.xy - vec2(i == 0 ? axles.x : axles.y, axles.z); if (length(d) < axles.w || (abs(d.x) < axles.w && d.y < 0.)) discard; }
+  if (isBus && vP.y > 2.92 && vP.x < 5.) n = vec3(0., 1., 0.); // the ends of the housings on the roof
   if (abs(n.z) > .62) q = n.z > 0. ? vec2(vP.x + span.x * .5, span.y - vP.y) : vec2(span.x * .5 - vP.x, 2. * span.y - vP.y);
   else if (abs(n.x) > .3) q = n.x > 0. ? vec2(span.x + span.z * .5 - vP.z, span.y - vP.y) : vec2(span.x + span.z * .5 + vP.z, 2. * span.y - vP.y);
   else q = vec2(vP.x + span.x * .5, 2. * span.y + span.y - vP.z - span.y * .0);
@@ -227,11 +252,12 @@ ${FADE('vExtra.x')}
   if (abs(n.z) <= .62 && abs(n.x) <= .3) uv.y = 1. - (3. * span.y - abs(vP.z)) / tot.y; // the sheet holds one half of the roof, the other is its mirror image
   kCol = textureGrad(sheetC, uv, gx, gy).rgb; kMask = textureGrad(sheetM, uv, gx, gy).rgb;
   if (vK > .5) { kCol = vK > 2.5 ? vec3(.5) : vec3(.012); kMask = vK < 1.5 ? vec3(1., 0., 0.) : vK > 2.5 ? vec3(0., 1., 0.) : vec3(0.); }
-  if (isBus && vK < .5 && vP.y > 2.62) { // the lit signs: line and destination in front and on the sides, the line alone behind. x runs from 0 to 1 as one reads
-    vec3 r = n.x > .3 && vP.x > 5. ? vec3((.9 - vP.z) / 1.8, (vP.y - 2.645) / .25, 0.) : n.x < -.3 && vP.x < -5. ? vec3((vP.z + .3) / .6, (vP.y - 2.665) / .19, 1.) : abs(n.z) > .62 && abs(vP.x - 4.35) < .75 ? vec3(n.z > 0. ? (vP.x - 3.6) / 1.5 : (5.1 - vP.x) / 1.5, (vP.y - 2.685) / .21, 0.) : vec3(-1.);
-    vec2 w = r.z > .5 ? vec2(448. + 192. * r.x, 1.) : vec2(448. * r.x, 1.); float on = textureGrad(signs, vec2(w.x / 640., 1. - (vExtra.y - clamp(r.y, .03, .97)) / rows), dFdx(vec2(vP.x + vP.z, 0.)) * .5, dFdy(vec2(0., vP.y)) * 4. / rows).r;
-    if (r.x > 0. && r.x < 1. && r.y > 0. && r.y < 1.) { kCol = mix(vec3(.004), vec3(1., .5, .06), vExtra.y > .5 ? on : 0.); kMask = vec3(0., .5, 1.); } }
+  if (isBus && vK < .5 && vP.y > 2.48) { // the lit signs: line and destination in front and on the sides, the line alone behind. x runs from 0 to 1 as one reads
+    vec3 r = n.x > .3 && vP.x > 5. && vP.y < 2.86 ? vec3((1. - vP.z) / 2., (vP.y - 2.5) / .32, 0.) : n.x < -.3 && vP.x < -5. ? vec3((vP.z + .35) / .7, (vP.y - 2.62) / .22, 1.) : abs(n.z) > .62 && abs(vP.x - 4.28) < .75 ? vec3(n.z > 0. ? (vP.x - 3.53) / 1.5 : (5.03 - vP.x) / 1.5, (vP.y - 2.65) / .22, 0.) : vec3(-1.);
+    vec2 w = r.z > .5 ? vec2(448. + 192. * r.x, 1.) : vec2(448. * r.x, 1.); float on = textureGrad(signs, vec2(w.x / 640., 1. - (vExtra.y - clamp(r.y, .03, .97)) / rows), dFdx(vec2(vP.x + vP.z, 0.)) * .5, dFdy(vec2(0., vP.y)) * 4. / rows).r; vec2 bulb = vec2(abs(n.z) > .62 ? vP.x : vP.z, vP.y) / .0155; float dots = mix(1.35 - 1.5 * smoothstep(.25, .5, length(fract(bulb) - .5)), 1., smoothstep(.25, .6, max(fwidth(bulb.x), fwidth(bulb.y)))); // made of small lamps
+    if (r.x > 0. && r.x < 1. && r.y > 0. && r.y < 1.) { kCol = mix(vec3(.004), vec3(1., .36, .04), vExtra.y > .5 ? on * dots : 0.); kMask = vec3(0., .5, mix(1., .4, night)); } }
   if (emergency && vK > 3.5) { kCol = vec3(.05, .20, .62); kMask = vec3(0., 1., 1.); }
+  float pane0 = vK < .5 && (isBus || vP.y > belt + .01 && vP.y < cabinBox.z && !(vP.x < 0. && vP.y < belt + .12 && abs(vP.z) > inner + .18)) ? smoothstep(.85, .97, kMask.g) * step(kMask.r + kMask.b, .3) : 0.; // panes, not lamps
   if (vRow > .5) { int row = int(vRow + .5); // damage: dents.js
     if (vK < .5) { vec4 g0 = dentAt(row, 18), g1 = dentAt(row, 19), g2 = dentAt(row, 20); int bit = vP.x > 0. ? (vP.z > 0. ? 1 : 2) : (vP.z > 0. ? 4 : 8); bool pane = kMask.g > .7 && kMask.r < .3 && kMask.b < .3 && vP.y > belt - .04;
       if (vP.y < belt + (vP.x < 0. ? .3 : .02) && abs(vP.z) > .25 && (int(g0.x + .5) & bit) != 0 && !pane) { bool lens = kMask.r < .3 && kMask.g > .7; dead = 1.; if (lens) { float c = dice(vP.zy * .45 + vP.x * .3); kCol = mix(kCol * .3, vec3(.16, .17, .18), c * .5); kMask = vec3(0., .35, 0.); } }
@@ -239,20 +265,28 @@ ${FADE('vExtra.x')}
     if (vScar.x > .02 && kMask.b < .3 && !(kMask.g > .7 && kMask.r < .3)) { vec2 s = abs(n.z) > .5 ? vP.xy : abs(n.x) > .5 ? vP.zy : vP.xz; float edge = 1. - smoothstep(.0, .22, crease(vP)), rub = lump(vP * 9.) * .6 + lump(vP * 31.) * .4; // the paint goes from the ridges first
       float line = scratch(s, vScar.x * .2), worn = smoothstep(1.02, 1.12, rub + vScar.x * .42 + edge * .35 * vScar.x); bare = max(line, worn); vec3 under = mix(vec3(.34, .345, .35), vec3(.12, .122, .125), max(line * .4, smoothstep(1.16, 1.24, rub + vScar.x * .42 + edge * .35 * vScar.x)));
       kCol = mix(mix(kCol, diffuseColor.rgb, kMask.r), under, bare * .9); if (bare > .02) kMask = mix(vec3(0., kMask.g, kMask.b), vec3(0., .25, 0.), bare); } }
+  if (pane0 > .01 && gl_FrontFacing) { float away = isBus ? smoothstep(60., 90., length(vP - vEye)) : smoothstep(26., 38., length(vP - vEye)), full = step(.8, lit); if (isBus) kIn = mix((skyLow + skyTop) * .03, vec3(1., .82, .56) * (.05 + .1 * smoothstep(.6, 2.6, vP.y)) * (n.x > .5 ? .4 : 1.) * full, night * .9);
+#ifndef NO_CABIN
+    if (cabinOn > .5 && away < 1.) kIn = mix(inside(vP, vSeed, full * crew, full, night), kIn, away);
+#endif
+    if (isBus) { kTint = pane0 * (1. - shards) * (n.x > .5 ? .3 : 1.); // a bus has tinted panes that mirror the street; the windscreen is clearer
+      float slant = 1. - abs(dot(normalize(vP - vEye), n)); kIn = mix(kIn, vec3(dot(kIn, vec3(.3, .6, .1))) * vec3(.93, 1., .97), .4 * kTint) * mix(1., mix(.34, .25, night) * (1. - .75 * slant * slant * slant), kTint); }
+    kIn *= pane0 * (1. - shards * .8); }
   if (!gl_FrontFacing) { kCol = vec3(.006); kMask = vec3(0.); }
   float shade = vK > 1.5 ? 1. : mix(.5, 1., smoothstep(.16, .62, vP.y));
   diffuseColor.rgb = mix(kCol, diffuseColor.rgb, kMask.r) * shade; if (vK < .5) { float g = fract(sin(dot(floor(vP.xy * 38.), vec2(12.9, 78.2))) * 43758.5); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.09, .08, .065), smoothstep(.8, .22, vP.y + .16 * sin(vP.x * 5.) * sin(vP.x * 2.3 + 1.)) * (.42 + .22 * g)); } } // road dirt`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 { float h = 0.; if (vScar.y > .002) h = crease(vP) * min(.03, vScar.y * .24) * faceDirection; vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float hx = dFdx(h), hy = dFdy(h), det = dot(sx, r1); // creases in the metal
   if (vScar.y > .002) nonPerturbedNormal = normal = normalize(abs(det) * normal - sign(det) * (hx * r1 + hy * r2)); }`)
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif (kIn.r + kIn.b > 0.) gl_FragColor.a = 2.; // what is seen lies behind the pane: taa.js')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(.75, .05, kMask.g), roughness, kMask.r);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(vK > 2.5 && vK < 3.5 ? 1. : 0., .0, kMask.r);')
-      .replace('#include <emissivemap_fragment>', `float front = step(0., vP.x); totalEmissiveRadiance += kCol * kMask.b * (1. - kMask.r) * lit * (front > .5 ? mix(1.1, 5., night) : mix(.12, 1.6, night) + max(brake, vStop) * 5.);
+      .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += kIn; float front = step(0., vP.x); totalEmissiveRadiance += kCol * kMask.b * (1. - kMask.r) * lit * (front > .5 ? mix(1.1, 5., night) : mix(.12, 1.6, night) + max(brake, vStop) * 5.);
 if (emergency && kMask.b > .5 && kMask.r < .5 && kCol.b > 2.2 * kCol.r) { float beat = vK > 3.5 ? step(.12, abs(vP.z)) * step(fract(abs(vP.z) * 5.), .7) : 1.; totalEmissiveRadiance = kCol * (vK > 3.5 ? .10 : .3) + vec3(.02, .14, 1.) * mix(13., 10., night) * beat * step(.5, vExtra.y) * step(0., (vExtra.y - 1.5) * vP.z); } // blue lamps: left and right in turn while on call
-{ float side = vTurn > 1.5 ? abs(vP.z) : vP.z * vTurn, there = step(.5, abs(vTurn)) * step(inner + .16, side), rep = step(.62, abs(normalize(vO).z)) * step(abs(vP.x - axles.x + .6), .08) * step(abs(vP.y - .74), .028) * step(vK, .5); float on = there * max(step(.3, kMask.b) * (1. - kMask.r), rep) * (1. - dead); totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(1., .22, .0) * mix(2.4, 3.2, night), on); diffuseColor.rgb *= 1. - on; } // blinkers (2: both sides): the outer end of the lamps, and a small one behind the front wheel`)
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat *= max(kMask.r, kMask.g); material.clearcoatRoughness = mix(.02, .03, kMask.r);');
+{ float side = vTurn > 1.5 ? abs(vP.z) : vP.z * vTurn, there = step(.5, abs(vTurn)) * step(inner + .16, side), rep = step(.62, abs(normalize(vO).z)) * (isBus ? step(abs(vP.x + 5.775 - 1.21 * clamp(floor((vP.x + 5.775) / 1.21 + .5), 0., 9.)), .058) * step(abs(vP.y - .385), .027) : step(abs(vP.x - axles.x + .6), .08) * step(abs(vP.y - .74), .028)) * step(vK, .5); float on = there * max(step(.3, kMask.b) * (1. - kMask.r) * (isBus ? step(vP.y, 2.4) : 1.) /* not its sign */, rep) * (1. - dead); totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(1., .22, .0) * mix(2.4, 3.2, night), on); diffuseColor.rgb *= 1. - on; } // blinkers (2: both sides): the outer end of the lamps, and a small one behind the front wheel; on a bus ten along the side`)
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat *= max(kMask.r, kMask.g); material.clearcoatF0 = mix(material.clearcoatF0, vec3(.17), kTint); material.clearcoatRoughness = mix(.02, .03, kMask.r);');
   };
-  m.customProgramCacheKey = () => 'car13';
+  m.customProgramCacheKey = () => 'car18';
   // its shadow has the same dents, or they would lie in the dark of the whole car
   const k = m.userData.shadow = new THREE.MeshDepthMaterial(); k.onBeforeCompile = s => { Object.assign(s.uniforms, { dents: table, axles: u.axles, mine: u.mine }); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 extra; uniform float mine;\n${BATTER}`).replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float row = extra.z + mine; if (row > .5) { vec3 n = vec3(0., 1., 0.); batter(int(row + .5), position, transformed, n); } }'); }; k.customProgramCacheKey = () => 'carshadow'; return m;
 }
@@ -265,6 +299,9 @@ function wheelModel(r, style, fine) { // outer face towards +z
   l.push(tint(new THREE.CircleGeometry(R - .02, seg).translate(0, 0, -.02), '#0b0c0d'), tint(new THREE.CylinderGeometry(R * .72, R * .72, .02, seg).rotateX(Math.PI / 2).translate(0, 0, .005), '#5c5f61'));
   const col = ['#a9aeb1', '#b9bec1', '#c3c7c9', '#4b5053', '#8c9194', '#9b9fa2', '#8f9497'][style] || '#b0b5b8', n = [7, 5, 10, 5, 5, 6, 8][style] || 5, dbl = style === 1 || style === 3;
   const spoke = (a, w0, w1) => { const s = new THREE.Shape([[-w0, .03], [w0, .03], [w1, R - .012], [-w1, R - .012]].map(p => new THREE.Vector2(...p))), g = new THREE.ExtrudeGeometry(s, { depth: .022, bevelEnabled: fine, bevelSize: .004, bevelThickness: .006, bevelSegments: 1 }), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + .055 + .02 * (p.getY(i) / R) ** 2); g.computeVertexNormals(); l.push(tint(g.rotateZ(a), col)); };
+  if (style === 6) { // a bus: a steel disc bent inwards, with holes round it, ten nuts and a hub that sticks out
+    lathe([[.001, .045], [R * .3, .045], [R * .36, .0], [R * .55, -.01], [R * .84, .05], [R - .012, .06], [R, W - .02]].reverse(), '#9aa0a3'); const spot = (r1, a, s, z, c) => l.push(tint(new THREE.CylinderGeometry(s, s, .012, fine ? 10 : 5).rotateX(Math.PI / 2).translate(Math.cos(a) * r1, Math.sin(a) * r1, z), c));
+    for (let i = 0; i < 10; i++) { spot(R * .72, i * .6283, R * .085, .03, '#121415'); if (fine) spot(R * .46, i * .6283 + .3, R * .04, .008, '#a9aeb0'); } l.push(tint(new THREE.CylinderGeometry(R * .2, R * .26, .09, fine ? 20 : 8).rotateX(Math.PI / 2).translate(0, 0, .07), '#54595c')); return mergeGeometries(l); }
   for (let i = 0; i < n; i++) { const a = i / n * 6.2832; if (dbl) { spoke(a - .15, .014, .017); spoke(a + .15, .014, .017); } else spoke(a, .028, n > 6 ? .016 : .036); }
   l.push(tint(new THREE.CylinderGeometry(.046, .056, .035, fine ? 20 : 8).rotateX(Math.PI / 2).translate(0, 0, .07), col), tint(new THREE.CylinderGeometry(.026, .026, .01, fine ? 16 : 6).rotateX(Math.PI / 2).translate(0, 0, .09), '#24282a'));
   return mergeGeometries(l);

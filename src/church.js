@@ -23,7 +23,7 @@ export const cathedral = {
   // the light follows the hour and the weather of the town
   light(inn, { time, look, dir }) {
     inn.now = time; const key = time + '|' + [look.sun, look.veil, dir.x, dir.y].map(v => v.toFixed(3)); if (key === lit) return; lit = key;
-    const [col, day, lamp, sun] = HOURS[time], grey = look.veil, k = inn.u, d = day * (1 - .32 * grey); k.uDayC.value.setRGB(...col).lerp(new THREE.Color(.86, .93, 1), grey * .6).multiplyScalar(d * 3.7); k.uLampC.value.setRGB(1, .66, .36).multiplyScalar(lamp * 2.4); k.uFlick.value = .45 + lamp; k.uPane.value.setRGB(...col).lerp(new THREE.Color(.9, .95, 1), grey * .6).multiplyScalar(d * 3.2);
+    const [col, day, lamp, sun] = HOURS[time], grey = look.veil, k = inn.u, d = day * (1 - .32 * grey); k.uDayC.value.setRGB(...col).lerp(new THREE.Color(.86, .93, 1), grey * .6).multiplyScalar(d * 4.3); k.uLampC.value.setRGB(1, .66, .36).multiplyScalar(lamp * 2.4); k.uFlick.value = .45 + lamp; k.uPane.value.setRGB(...col).lerp(new THREE.Color(.9, .95, 1), grey * .6).multiplyScalar(d * 3.2);
     const l = inn.sun, on = sun * Math.max(0, 1 - grey * 1.6), [x, y] = toTown(46, 0); l.intensity = on * 5; l.color.setRGB(...col); if (on) { l.target.position.set(x, 6, -y); l.position.copy(l.target.position).addScaledVector(dir, 95); l.shadow.needsUpdate = true; }
   },
   tick(inn) { inn.u.uFlick.value += ((.45 + HOURS[inn.now][2]) * (1 + .05 * Math.sin(performance.now() * .011)) - inn.u.uFlick.value) * .3; },

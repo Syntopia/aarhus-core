@@ -75,6 +75,7 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/stuff.js` | Collects walls, boxes and turned shapes into one mesh, for the insides |
 | `src/domkirke-plan.js` | The cathedral's measures and where one can walk inside |
 | `src/domkirke.js` | The inside of the cathedral, worked out in a worker: walls, vaults, organ, pews, pulpit, altar, and how the light spreads |
+| `src/domkirke-brass.js` | The cathedral's chandeliers, what stands out from its memorials, chairs |
 | `src/domkirke-art.js` | The altarpiece, paintings, memorials and gilded scrolls, drawn by code |
 | `src/domkirke-room.js` | Makes the inside something to draw: its shader, windows and scene |
 | `src/church-sound.js` | The echo and the quiet organ in the cathedral |
@@ -98,6 +99,8 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/raadhus.js` | Aarhus Rådhus: marble blocks, vaulted south wing, clock tower (shows the real time), fountains and the south square |
 | `src/tram.js` | Letbanen: tracks, wires, platforms, shelters and moving trams |
 | `src/magasin.js` | Magasin: facade, clock (real time), signs, poster, flags |
+| `src/cabin.js` | What one sees through the windows of cars and buses: seats, driver, passengers |
+| `src/bicycle.js`, `src/bicycle-plan.js` | The bicycles, ridden and parked; where saddle, pedals and grips are, shared with the riders |
 | `src/life.js`, `src/people.js`, `src/cars.js` | traffic with ambulances and police, cyclists, pedestrians who stop, chat, phone and carry umbrellas, delivery vans |
 | `src/fade.js` | How people and cars fade in |
 | `src/weather.js` | Weather and wear, all generated: grey sky, rain, wet ground that mirrors the houses, puddles, dirt, curtains, fallen leaves. The clear sky with its clouds is here too. **V** switches overcast, rain, clear, and clear with wet roads |

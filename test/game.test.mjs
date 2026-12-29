@@ -307,6 +307,8 @@ test('automatic resolution ignores short dips, steps down and recovers within th
   assert.equal(sample(60), .625);
   for (let i = 0; i < 10; i++) sample(60);
   assert.equal(ratio, .75);
+  // a phone at 40 pictures a second gets its sharpness back
+  const phone = resolution(); let r = 1; for (let i = 0; i < 20; i++) r = phone(40, r, 1.5); assert.equal(r, 1.5);
 });
 
 test('two can borrow the same shape', async () => {
@@ -360,6 +362,7 @@ test('posts bend at town speed, break when hit fast, and a blow beside the middl
   const hit = (kind, kmh, off, step = .016) => { const m = { x: 0, y: 0, h: 0, v: kmh / 3.6, side: 0, w: 0 }, p = { x: 2.4, y: off, r: .15, kind, bx: 0, by: 0, used: 0 }; let broke = false; for (let t = 0; t < .6; t += step) { const n = Math.max(1, Math.ceil(Math.hypot(m.v, m.side) * step / .08)), dt = step / n; for (let i = 0; i < n; i++) { m.x += (Math.cos(m.h) * m.v - Math.sin(m.h) * m.side) * dt; m.y += (Math.sin(m.h) * m.v + Math.cos(m.h) * m.side) * dt; m.h += m.w * dt; if (!broke && against(m, p, dt)?.broke) broke = true; } } return { m, p, broke, bent: Math.hypot(p.bx, p.by) }; };
   for (const step of [.008, .016, .033]) { const slow = hit(KINDS.lamp, 25, 0, step), fast = hit(KINDS.lamp, 60, 0, step); assert.ok(!slow.broke && slow.bent > .15 && slow.m.v < 1); assert.ok(fast.broke && fast.m.v * 3.6 > 40 && fast.m.v * 3.6 < 56, `${fast.m.v * 3.6}`); }
   assert.ok(!hit(KINDS.lamp, 10, 0).broke); assert.ok(hit(KINDS.light, 45, 0).broke); assert.ok(!hit(tree(10), 50, 0).broke); assert.ok(hit(tree(10), 118, 0).broke); assert.equal(tree(16), null);
+  { const slow = hit(KINDS.rack, 6, 0), fast = hit(KINDS.rack, 40, 0); assert.ok(!slow.broke && slow.bent > .05); assert.ok(fast.broke && fast.m.v * 3.6 > 34 && fast.m.v * 3.6 < 40, `${fast.m.v * 3.6}`); }
   const left = hit(KINDS.lamp, 25, .6).m, right = hit(KINDS.lamp, 25, -.6).m; assert.ok(left.w > .3 && right.w < -.3 || left.w < -.3 && right.w > .3); // the corner that is held back swings round the post
   // a wall met at a slant: the car glances off and goes on along it
   const m = { x: 0, y: 0, h: .35, v: 15, side: 0, w: 0 }; blow(m, 1.6, 1.4, 0, -1); assert.ok(Math.cos(.35) * m.v - Math.sin(.35) * m.side > 11); assert.ok(m.w < 0);
@@ -458,4 +461,11 @@ test('the map of the outer town is drawn a tile at a time, so the game does not 
 });
 test('without rooms behind them the windows are still lit at night', () => {
   const code = fs.readFileSync(new URL('../src/rooms.js', import.meta.url), 'utf8'), lit = code.slice(code.indexOf('#ifndef NO_ROOMS')); assert.ok(lit.indexOf('#endif') < lit.indexOf('wNight);}}'), 'the plain light stays when the rooms are left out of the shader');
+});
+
+test('bicycles have the parts the shader looks for, and chandeliers stay clear of the Tour', async () => {
+  const { bicycle } = await import('../src/bicycle.js'), { BIKE } = await import('../src/bicycle-plan.js'), { Stuff } = await import('../src/stuff.js'), { chandelier } = await import('../src/domkirke-brass.js');
+  for (const plain of [false, true]) { const g = bicycle(plain), part = g.attributes.part, p = g.attributes.position, have = new Set(); for (let i = 0; i < part.count; i++) have.add(part.getX(i)); assert.deepEqual([...have].sort((a, b) => a - b), [0, 1, 2, 3, 4, 10, 20, 33, 43, 50]);
+    for (const z of [-1, 1]) for (const [x, y, w] of BIKE.grips(z)) { let d = 9; for (let i = 0; i < p.count; i++) if (part.getX(i) === 3) d = Math.min(d, Math.hypot(p.getX(i) - x, p.getY(i) - y, p.getZ(i) - w)); assert.ok(d < .03, 'the bars end where the hands take hold'); } }
+  const s = new Stuff(null); chandelier(s); let r = 0; for (let i = 0; i < s.P.length; i += 3) r = Math.max(r, Math.hypot(s.P[i], s.P[i + 2])); assert.ok(r < .9 && s.P.every(Number.isFinite), 'the camera flies past 0.9 m from the middle');
 });
