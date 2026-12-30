@@ -1,7 +1,7 @@
 // Fixed voices for ordinary passing traffic. Horns and emergency calls have
 // their own queues so a collision can still be heard in a traffic jam.
 export const CAR_VOICES = 4;
-const pitch = { small: 1.16, hatch: 1.04, estate: .96, suv: .9, van: .82, bus: .68, ambu: .83 };
+const pitch = { small: 1.16, hatch: 1.04, estate: .96, suv: .9, van: .82, bus: .68, ambu: .83, fire: .66, ladder: .64 };
 
 // Measure the change in range to include the listener's movement. Ignore
 // discontinuities after a jump, a long pause or a change of vehicle.
@@ -16,7 +16,7 @@ export function passingCars(voices, nearby, now, side, wet, set) {
   // voice in a close tie so two cars abreast don't keep trading places.
   for (const q of nearby) {
     const { car, d } = q;
-    const heavy = car.type === 'bus' || car.type === 'van';
+    const heavy = /^(bus|van|fire|ladder)$/.test(car.type);
     const speed = Math.min(1, car.v / 11);
     q.level = car.hit ? 0 : (.051 + .4 * speed) * (heavy ? 1.24 : 1) / (1 + (d / 6.4) ** 2);
     q.rank = q.level * (voices.some(n => n.car === car) ? 1.2 : 1);

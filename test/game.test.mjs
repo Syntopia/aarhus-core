@@ -567,3 +567,33 @@ test('the search on the map finds places, houses and streets, with and without D
   assert.ok(search(all, 'rådhus').total > 1); assert.deepEqual(search(all, 'radhus').hits.map(e => e.name), search(all, 'raadhus').hits.map(e => e.name)); assert.equal(search(all, '  ').total, 0); assert.equal(search(all, 'zzz').total, 0); assert.equal(search(all, 'vej').hits.length, 30);
   assert.equal(all.filter(e => e.name === 'Mejlborg').length, 1, 'a place is not there twice'); for (const e of all) assert.ok(Number.isFinite(e.x + e.y), e.name);
 });
+
+test('fire engines: wired like the ambulance, long like a bus, and off the narrow lanes', async () => {
+  const { TRUCKS } = await import('../src/trucks.js'), { ride, along, large, TYPES } = await import('../src/rides.js'), { WEIGHTS, carShape } = await import('../src/movable-shapes.js');
+  assert.deepEqual(along('hatch'), [-1.3, 0, 1.3]); assert.equal(large('ambu'), false); assert.equal(large('bus'), true);
+  for (const [type, t] of Object.entries(TRUCKS)) {
+    assert.ok(TYPES.includes(type) && WEIGHTS[type] > 10000 && large(type));
+    const r = ride(type, t), l = along(type);
+    assert.ok(r.blue && r.long && r.half > 3.8); assert.deepEqual(r.rings, l);
+    assert.ok(t.L / 2 - Math.max(...l) < 1.3 && l.every((v, i) => !i || v - l[i - 1] < 2.6), type + ' has a gap in its circles');
+    assert.ok(carShape(t, WEIGHTS[type]).flat().every(v => typeof v === 'string' || isFinite(v)));
+    assert.ok(t.blues.every(b => b.length === 4));
+  }
+});
+
+test('settings saved with the old picture get the new one, unless they were changed', async () => {
+  const { DEFAULTS, PRESETS, quality, regrade } = await import('../src/look.js');
+  const old = { ...DEFAULTS, vignette: .16, grain: 0, bloomStrength: .06, presetVersion: 3 }; delete old.eye;
+  assert.equal(quality(regrade({ ...old })), 'Standard');
+  assert.equal(quality(regrade({ ...old, ...PRESETS.Low, eye: undefined })), 'Low');
+  assert.equal(quality(regrade({ ...DEFAULTS, curve: 6, exposure: 1.15, contrast: 1.06, saturation: 1, presetVersion: 4 })), 'Standard');
+  assert.equal(regrade({ ...old, exposure: 1.6 }).exposure, 1.6);
+  assert.deepEqual(regrade({}), {});
+});
+
+test('every button of the phone menu that borrows from the ordinary one finds it', () => {
+  const page = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8'), touch = fs.readFileSync(new URL('../src/touch.js', import.meta.url), 'utf8');
+  const asked = [...touch.matchAll(/\[(data-[a-z]+)(?:=([a-z]+))?\]/g)].map(m => m[2] ? `${m[1]}="${m[2]}"` : m[1]);
+  assert.ok(asked.length > 8);
+  for (const a of asked) assert.ok(page.includes(a), a + ' is not in index.html');
+});

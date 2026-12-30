@@ -270,6 +270,27 @@ Built 30 December 2026 after open pictures on Wikimedia Commons and Mapillary (r
 - Measured: outlines, and heights where OpenStreetMap has them. Judged: the rest of what a picture shows. By rule: sides no picture shows. The coat of arms at the police station is left out.
 - Same day, 1400 × 800, before and after in turn, twice, at five of them: 35.3 to 37.0 ms and 35.6 to 37.9.
 
+### Seven more named houses
+
+Built 30 December 2026, wired like the seven above (`src/named-plan.js`, `raise` in main.js): Smykkeskrinet, Retten i Aarhus, Ceres Panorama, Scandinavian Center, Badeanstalten Spanien, Vor Frue Kloster with the old Vor Frue Kirke, and Aarhus Brandstation. After open pictures on Wikimedia Commons and Mapillary, reference only; each file's first lines say what is measured, judged and by rule.
+
+- The door to the crypt church lies in the southern wall of the choir (`HALLS` in `src/halls.js`); keep that wall free of buttresses there.
+- That door is drawn in `src/kloster.js` too, closed, for whoever is further away; `src/inside.js` hangs the open one in front of it.
+- `lights` in `src/masonry.js` makes groups of narrow windows between stone posts. `bare` in `pitch` (`src/marks/kit.js`) leaves out a gable that the house draws itself; two in one plane flicker.
+- Ceres and most of Scandinavian Center have no aerial photo, so their roofs are judged from the street.
+- The shield on the fire station is plain on purpose. Its yard is asphalt (`FIRE_YARD` in build-data, from the aerial photo), and two fire engines stand there: see "Ambulances, police cars and fire engines".
+
+### Sixteen more named houses, and filling stations
+
+Built 30 December 2026 after open pictures on Wikimedia Commons and Mapillary, reference only. Wired like the seven above, or as landmarks in `src/marks/` (Langenæs, Marselisborg Gymnasium, Hasle Vandtårn). Each file's first lines say what is measured, judged and by rule.
+
+- VoxHall is the hall in Vester Allé; Atlas is the one in metal mesh by the river. Turbinehallen proper is the gabled brick hall. Jægergården is from 2008, newer than the city model, so its height is judged.
+- Marselisborg Gymnasium has one open picture only; most of it is by rule. Mejlgade 8B, part of Aarhus Katedralskole, is left an ordinary house.
+- Hasle Vandtårn stands on its stem: `SPLIT` in `src/marks/plan.js` makes only that part solid, so one can walk below the bowl.
+- The car park behind Prismet (`src/prispark-plan.js`): turquoise ovals and small white letters on the asphalt, laid by `parkPaint` in `src/ground.js`. **There is no filling station there any more**: the pictures of 2016 show one, the aerial photo shows it pulled down, and the user confirmed it. Its ground is gravel. Compare old street pictures with the aerial photo before building.
+- `src/marks/tank.js` builds eight filling stations from the table `STATIONS`: Nordre Ringgade, two on Randersvej, Skanderborgvej by Marselis Boulevard and in Viby, two on Søren Frichs Vej, Viborgvej. In `MARKS` such an entry has `with: 'tank'` (whose module) and `minor` (not counted among the landmarks). Another one needs a line in both, and in `YARDS` if the map has no asphalt there. Their shops are the map's own houses. No company's name, mark or logo. The canopy is `open`, so cars drive below it; columns and pumps block.
+- Some 32 stations are in the map; the others have only a plain roof.
+
 ### Navitas
 
 `src/navitas-plan.js` holds the outlines and heights (used by build-data too, which cuts the house into parts), `src/navitas.js` the look. Two arms stand on columns; one can walk below the northern one. Measured: outlines, yards, roof glass, solar cells, ball courts. Judged from photos: heights, how far the ground floor reaches under the arms, which stretches are concrete or glass. After changing a height, run `npm run data`.
@@ -410,7 +431,7 @@ Corrected from the photos on Aarhus Ø so far: car parks and the ferry terminal 
 
 - One wind for everything: `src/wind.js` sets `wWind` (direction, strength) and `wBlow` in `src/weather.js`. In a shader use `WIND` and `gust(xz)`, in JS `gustAt(x, z)`. Cloth in a `Pen` moves at the corners marked with `pen.loose()`; other meshes use `flutter()`.
 - `src/skyline.js` holds the small things on roofs and the chimney smoke; `onTop()` in `src/buildings.js` decides where they go.
-- `src/repairs.js` places patches, trenches, sunken setts, skid marks and holes. It returns `dent` and `hit`, which the car's springs (`feel` in main.js) and the sound use, so what you see is also what you feel.
+- `src/repairs.js` places patches, trenches, sunken setts, skid marks and holes, and since 30 December 2026 the wear of the traffic (`wear`): two polished tracks and a greasy stripe along each lane of asphalt streets from 5 m, fading out before junctions. It lies below the other repairs and is not felt. By rule, and in the inner town only. It returns `dent` and `hit`, which the car's springs (`feel` in main.js) and the sound use, so what you see is also what you feel.
 - `src/wet.js` is the spray and the lamps' streaks on wet asphalt. A streak is a rough mirror worked out for each point of the road (lamp, eye, slope of the surface), not a drawn stripe: narrow, no hard ends, short in a puddle, never brighter than the lamp. `reach` stops it where another car stands in the way of the light. Before 29 December 2026 they were broad stripes that added up to one red field behind a queue. Judged: how rough the asphalt is. The spray is fine drops flung from the tyres and a thin haze close to the road, barely seen on purpose: denser clouds behind each wheel looked like exhaust (27 December 2026). Drops and wipers are in the last pass of `src/look.js` (`post.screen`), only in the windscreen view.
 - A car's lights are told by adding 8 to its instance colour: red for braking, green for the left blinker, blue for the right one (`kTold` in `src/cars.js`). Nothing else may set a colour above 4.
 - Blinkers: `turning` in `src/life.js` looks along the planned way (`a.route`) and signals 30 m before a real junction where the car will turn more than about 35°, until it has come round. A curve in one road is no turn. Of about 370 signals in five places, 289 were followed by a turn that way, 22 by one the other way (two turns close together), the rest by a slighter bend. Buses signal as well; the player's car does not.
@@ -487,7 +508,7 @@ Built 27 December 2026. On foot, `E` takes the car one stands beside: parked, a 
 - The car left behind is an ordinary parked one from then on, with colour, dents (`pass` in `src/dents.js`) and bus sign. At most eight of a type; then the oldest is gone. Not kept over a reload. `repair` (R, or going to a place) mends only the car one is in.
 - A driver who loses their car is one of the walkers furthest away, put at the door; they walk to the nearest pavement. No passengers.
 - Traffic round cars left in the street: `heed` in `src/life.js` lists them (`agents.around`, also shoved ones) and narrows `free` beside them, `skirt` steers: over in time, on the other side only when nobody comes, back a little first when there is no room to swing out, and the higher number gives way nose to nose. Where there is no way past, it waits; out of sight it is gone after 15 s. Work out where a thing lies along a car's way (`ahead30`), never from its heading: that failed in every bend. With nothing left behind it costs nothing.
-- Ambulance and police car: `Q`, siren and blue lights. `agents.mine` is the player's car among the `sirens`, so the traffic gives way. The lamps and a bus's sign are the uniform `says` in `src/cars.js`.
+- Ambulance, police car and fire engines: `Q`, siren and blue lights. `agents.mine` is the player's car among the `sirens`, so the traffic gives way. The lamps and a bus's sign are the uniform `says` in `src/cars.js`.
 - The bus: contact points along its sides (`feelers`), five circles for others to keep clear of (`rings`).
 - Judged: every number in `rides.js`. From the driver's seat one looks out from just outside the windscreen; no inside is modelled.
 - Tested by leaving a car (then a bus) in the lane at about ten places, 45 to 60 s each: no traffic drove through it (at most 1 s, once); where it was not passed, parked cars left no room or nobody came.
@@ -561,17 +582,21 @@ Built 28 December 2026 after two pictures from the user.
 
 - `depot` in `src/life.js`: buses parked at the bus station, one in some of its bays (service roads with a number for a name that no line uses). Which bays and colours are by rule.
 
-## Ambulances and police cars
+## Ambulances, police cars and fire engines
 
 - Type `ambu` in `src/cars.js`, two among the traffic. About six in ten are on call (`a.call`): blue lights, `siren()` in `src/sound.js`, faster, slowly through red lights, further towards the middle of the street.
 - Others in front of or beside one give way (`a.yields`, `aside`): to the right as far as parked cars allow, and slower only if there was room to pull over (`a.over`). Without that last condition the ambulance crawled behind them. On 27 December 2026, 30 s at three places: 5.4 m/s on average against 5.6 for the others, where it had been 2.3 to 4.4 with the first version; one touch.
 - Type `poli` is a police car, two among the traffic, four in ten on call, with the same rules. `police()` in `src/cars.js` draws it after a photo from the user: white, blue slanted blocks, yellow-green below, a row of dashes, POLITI.
+- Fire engines (`src/trucks.js`, 30 December 2026, after three photos from the user): `fire`, a pump engine, and `ladder`. One of each in the traffic, six in ten on call, and one of each parked at the fire station where the aerial photo shows them (`engines` in `src/life.js`). The player can take both. No maker's name or crest. Judged: all measures and weights.
+- What is long counts as several circles: `along(type)` and `large(type)` in `src/rides.js`. `big` in a type's measures means built like a bus (wheels, arches), `truck` a fire engine, `blues` where its blue lamps sit. `main.js` has a function `along` of its own, so it imports the one of rides.js as `spread`; mixing them up stopped the game the moment one sat in a fire engine.
+- Fire engines keep to streets where two of them can meet (`roomy` in `src/life.js`: 7.9 m, one-way 5.4) whenever there is another way. On call they count as a little narrower (`wide`), or they and a car that pulled over for them wait for each other. In 24 s of traffic at a time (one round of four, then two), before and after keeping to those streets: standing still without a red light 7 % of the time, then 4 %; touching another vehicle 4 %, then 0.6 %. What is left there is mostly buses meeting buses in streets of 6.4 m, which is older.
 - By rule: how many there are and where they drive. They have no real destination.
 - Lamps that should glare (blue lamps, traffic lights) are not made brighter without end: above about 4 they burn out to white and lose their colour. `src/glare.js` puts a soft coloured disc in front of each instead, on top of the ordinary bloom. No cost could be measured.
-- To look: `scripts/drive-look.js` (`d.beside('poli')`, `d.beside('bike')`, `d.drive(x, y, heading)`).
+- To look: `scripts/drive-look.js` (`d.beside('poli')`, `d.beside('fire')`, `d.beside('bike')`, `d.drive(x, y, heading)`).
 
 ## Traffic lights
 
+- The lamps of a bent post follow it (30 December 2026): `bend` in `src/signals.js` is told by `src/posts.js`, and `where` there is the same sum as `pose` in posts.js: change both. They go dark only when the post breaks.
 - `city.junctions` (build-data, "traffic lights") holds 32 junctions: stop lines `s` and crossings `x`, each with a phase, 0 or 1. Where lights stand and which direction they are for is from OpenStreetMap. The two phases follow from the streets' directions; the times, the exact spot of a post and the second post across the junction are by rule.
 - `src/signals.js` runs the phases (red, red and yellow, green, yellow, as in Denmark) and draws all lamps in three draws. It answers questions: `stop` (cars, bikes), `yield` (turning across people), `crossing` and `walk` (people), `tram`, which also asks for an early green.
 - Vehicles are matched to a stop line by place and heading, not by their route. People ask in `signal()` in `src/life.js` before they step out: at the kerb, or at the edge of the crossing where the ground is level. Only those whose way leads over the crossing ask (`over`); others walk on round the corner. `a.on` is the crossing one is on, `a.red` the one waited for.
@@ -617,6 +642,19 @@ Built 28 December 2026 for LinkedIn. `scripts/film.mjs` builds the game into a t
 - On 28 December 2026: 12,062 pictures in about 30 minutes, 3 min 21 s, 509 MB at 20 million bits a second, 29 at most (guides to LinkedIn name 30 as its limit; not confirmed by LinkedIn). Look the whole film through before using it: traffic and physics differ from run to run.
 - To try something: `npm run film -- --from 9 --to 9`, or everything at `--fps 10` (about 7 minutes). If memory runs out: `--far 1.5`.
 
+## Camera, colours and worn surfaces
+
+Built 30 December 2026 at the user's wish, to look less like a game. Judged against five open Mapillary photos (beer119, tryl, mapnerd_dk, CC BY-SA; in `data/references/photoreal`, reference only) from the same spots, hour and weather.
+
+- **The user wants the colours saturated**: a softer curve, lower saturation and paler reds, yellows and greens were built to match the photos and rejected the same day. Curve, exposure, contrast and saturation in `DEFAULTS` are those of before; do not make them paler again. The sky was liked and stays: a deeper blue by day (`deep`) and brighter under cloud (`shine`), for the eye only (`seen` in main.js), while mirrors keep the old one.
+- `src/look.js`: a somewhat stronger vignette and faint grain.
+- The eye ("Eye adapts", `S.eye`): the mean light of the picture is kept in one pixel, as a logarithm, and the picture is made at most a third brighter or a fifth darker towards `KEYS` in main.js, which were measured at seven places in eight skies. Faster into light than into dark; at once after a jump. From looking down at the road to looking at the sky: 1.13 to 0.95 in about a second. After a change to `TIMES` or `GREY`, measure `KEYS` again.
+- Rooms have their own (`eye` in `src/halls.js`), so `src/inside.js` turns this off there. Low and phones have neither the eye nor the grain.
+- `regrade` in `src/look.js` moves settings saved with the old picture to the new, but leaves those the player changed. Raise `presetVersion` with the next such change.
+- Walls (`src/mesh.js`): broad soft differences in colour and roughness, stronger streaks, soot below sills and splashes at the foot. Not on Low (`LIGHT_SURFACES`).
+- Everything new since commit 8b861ba, 1400 × 800, before and after in turn, twice, five places: 23.7 to 35.6 ms per picture before, 24.5 to 37.3 after, most often 0 to 2 ms more; Sankt Clemens Bro by itself, longer: 22.0 and 23.0. Low 9.2 to 11.3, then 9.8 to 12.0. The eye alone: no difference. Start, five times each: 4.2 s and 4.2 s.
+- Indirect light was proposed and is not agreed: ask first.
+
 ## Temporal anti-aliasing
 
 `src/taa.js`, on by default; "Temporal AA" under Detail in the graphics panel (`S.taa`) turns it off. Each picture is drawn a fraction of a pixel to the side and blended with those before.
@@ -630,7 +668,7 @@ Built 28 December 2026 for LinkedIn. `scripts/film.mjs` builds the game into a t
 
 ## Moving around
 
-The menu: Map and Tour first, then Drive, Walk and Fly; help, sound, full screen and bug report are icons at the top right (`#tools`). Help is closed at the start (`H`); its lines are in `HELP` in main.js.
+The menu: Map and Tour first, then Drive, Walk and Fly; help, sound, full screen and bug report are icons at the top right (`#tools`). Time and weather share one button that opens a small panel with a row for each (`src/air.js`, 30 December 2026, the user's wish: two icons that only stepped on were unclear); `T` and `V` still step. Phones open the same panel from their menu. Help is closed at the start (`H`); its lines are in `HELP` in main.js.
 
 Space jumps while walking (`leap` in `src/foot.js`): about half a metre, once for each press, indoors too.
 
@@ -654,7 +692,7 @@ Three modes, `E` walk (or into the car beside one), `X` fly, `C` changes the cam
 - On a phone only the stick or the two steering buttons, two pedals (or jump, or up and down), the speed, the street's name and one menu button show (29 December 2026, a proposal the user approved: the buttons had cluttered the picture). A door button shows when the car stands still or one stands beside one, a siren button only with blue lights; there is no handbrake and no small map. Everything else is in `MENU` in `src/touch.js`, which presses the ordinary buttons (`#modes`, `#tools`), hidden on touch. A new button up there needs a line in `MENU` too; the bug report is under Help.
 - The stick, steering buttons and pedals fill `pad`, key code to a number from 0 to 1, and `on()` in main.js reads it like the keys. That is why steering is gradual. Buttons that act once send a key press.
 - The credits at the bottom are one line at every width (29 December 2026, the user's wish): the size follows the width (87 is the line's length in letters' heights), and narrow windows get a short one. The full list is under Help. A new source belongs in both and in `scripts/film.mjs`.
-- The user wants it simple on phones: no graphics panel and no frame rate there; time and weather are in the menu (and buttons on computers since 29 December 2026). A phone starts on the Low preset (`remembered` in `src/panel.js`), since 28 December 2026 without shadows and rooms. Resolution is at most 1.75, 1.5 or 1.25× by level (29 December 2026; at 1× the user found it coarse), and `resolution` in `src/look.js` takes it down where it is too slow and up again as soon as it can. Emulated on a Mac, 1 and 1.5× took the same time, which says little about a phone; how that looks on a real phone has not been tried.
+- The user wants it simple on phones: no graphics panel and no frame rate there; time and weather are one entry in the menu. A phone starts on the Low preset (`remembered` in `src/panel.js`), since 28 December 2026 without shadows and rooms. Resolution is at most 1.75, 1.5 or 1.25× by level (29 December 2026; at 1× the user found it coarse), and `resolution` in `src/look.js` takes it down where it is too slow and up again as soon as it can. Emulated on a Mac, 1 and 1.5× took the same time, which says little about a phone; how that looks on a real phone has not been tried.
 - Tested with an emulated phone in the browser, upright and on its side, not on a real one.
 
 ## Where people walk

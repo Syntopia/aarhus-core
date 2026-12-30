@@ -451,7 +451,7 @@ export function sound(S, scene) {
       const choice = Math.random();
       let press = choice < .25 ? 1 : crash > 7 && choice > .55 ? 2 : 0;
       if (press === horns.at(-1)?.press) press = differentPress(press);
-      const pitch = car.type === 'bus' ? .76 + .06 * Math.random() :
+      const pitch = /^(bus|fire|ladder)$/.test(car.type) ? .76 + .06 * Math.random() :
         car.type === 'van' ? .85 + .06 * Math.random() : .94 + .14 * Math.random();
       const repeats = Math.random() < (direct ? .65 : .22) ? 2 : 1;
       horns.push({ car, direct, press, pitch, repeats, at });

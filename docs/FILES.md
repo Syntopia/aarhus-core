@@ -35,6 +35,11 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/citytower.js`, `src/dlg.js`, `src/domen.js` | Aarhus City Tower with Comwell; De Fem Søstre; the timber dome on Pier 2 |
 | `src/prismet.js` | Prismet on Silkeborgvej: two prisms of blue-green glass on either side of a dark slab, and the low brick house at their foot |
 | `src/named-plan.js`, `src/masonry.js` | Which named houses are built by hand and where; friezes, rose windows, stepped gables and spires they share |
+| `src/smykkeskrinet.js`, `src/retten.js`, `src/ceres.js`, `src/scandinavian.js`, `src/badeanstalt.js`, `src/kloster.js`, `src/brandstation.js` | Smykkeskrinet, the court house, Ceres Panorama, Scandinavian Center, the public baths, Vor Frue Kloster with its church, and the fire station |
+| `src/pakhus.js`, `src/voxhall.js`, `src/kunsthal.js`, `src/godsbanen.js`, `src/turbinehallen.js`, `src/jaegergaarden.js`, `src/samso.js`, `src/museer.js`, `src/klostervangen.js`, `src/markus.js` | Pakhus 13, VoxHall and Atlas, Kunsthal Aarhus, Godsbanen, Turbinehallen, Jægergården, Samsøgades Skole, the two museums in the university park, Klostervangen and Sankt Markus Kirke; Langenæs is `src/marks/langenaes.js` |
+| `src/katedral.js`, `src/dgi.js`, `src/statsbib.js` | Aarhus Katedralskole, DGI-huset and Statsbiblioteket; Marselisborg Gymnasium and Hasle Vandtårn are `src/marks/margym.js` and `src/marks/hasle.js` |
+| `src/prispark-plan.js`, `src/prispark.js` | The car park behind Prismet: its paint, bays and walls as numbers (shared with the map builder); what stands up on it |
+| `src/marks/tank.js` | The filling stations, all from one table |
 | `src/mejlborg.js`, `src/toldboden.js`, `src/europahuset.js`, `src/ridehuset.js`, `src/politi.js`, `src/johannes.js` | Mejlborg, the custom house, Europahuset, Ridehuset, the police station and Sankt Johannes Kirke; Sankt Pauls Kirke is `src/marks/pauls.js` |
 | `src/docks.js` | The harbour in the south: crane, tanks, silos, chimneys, containers |
 | `src/shapes.js` | Shapes the four above share: flat faces, columns, beams, pitched roofs |
@@ -56,6 +61,8 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/alarm.js` | The alarm of a parked car that is hit |
 | `src/shatter.js` | Shop windows and the glass of bus and tram shelters that crack and break, and the falling pieces |
 | `src/tyres.js` | How the player's car holds the road: grip, locked wheels, slides, rolling over |
+| `src/air.js` | The small panel where one picks time of day and weather |
+| `src/trucks.js` | The two fire engines: shape, paint, lamps and ladder |
 | `src/rides.js` | The types one can drive: weight, engine, grip, size and camera of each |
 | `src/skids.js` | The black marks of the player's sliding tyres |
 | `src/touch.js` | Touch controls: stick, steering buttons, pedals and buttons that act as keys, looking round by dragging, and the layout for phones |
@@ -106,10 +113,10 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/magasin.js` | Magasin: facade, clock (real time), signs, poster, flags |
 | `src/cabin.js` | What one sees through the windows of cars and buses: seats, driver, passengers |
 | `src/bicycle.js`, `src/bicycle-plan.js` | The bicycles, ridden and parked; where saddle, pedals and grips are, shared with the riders |
-| `src/life.js`, `src/people.js`, `src/cars.js` | traffic with ambulances and police, cyclists, pedestrians who stop, chat, phone and carry umbrellas, delivery vans |
+| `src/life.js`, `src/people.js`, `src/cars.js` | traffic with ambulances, police and fire engines, cyclists, pedestrians who stop, chat, phone and carry umbrellas, delivery vans |
 | `src/fade.js` | How people and cars fade in |
 | `src/weather.js` | Weather and wear, all generated: grey sky, rain, wet ground that mirrors the houses, puddles, dirt, curtains, fallen leaves. The clear sky with its clouds is here too. **V** switches overcast, rain, clear, and clear with wet roads |
-| `src/look.js` | The finished picture: ambient occlusion, bloom, tone mapping and grading, drawn on top of the scene in high dynamic range |
+| `src/look.js` | The finished picture: ambient occlusion, bloom, an eye that adapts to the light, tone mapping and grading, drawn on top of the scene in high dynamic range |
 | `src/lean.js` | Half-size textures for phones and the Low preset |
 | `src/loading.js` | Counts finished shaders for the start screen and waits for the first picture |
 | `src/gpu-memory.js` | The memory figures in the graphics panel, worked out only while it is open |
@@ -169,7 +176,7 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/wind.js` | One shared wind with gusts: trees, flags, awnings, water, rain and loose leaves |
 | `src/spill.js` | The light of shops and lamps on the ground at night, drawn once by a worker |
 | `src/skyline.js` | Small things on the roofs: chimney pots, aerials, vents, roof windows, chimney smoke |
-| `src/repairs.js` | Patches, trenches, sunken setts, skid marks and holes, which the car also feels |
+| `src/repairs.js` | Patches, trenches, sunken setts, skid marks and holes, which the car also feels, and the wear along the lanes |
 | `src/wet.js` | Spray behind cars, and lamps smeared across wet asphalt |
 | `src/birds.js` | Pigeons and gulls that fly up when somebody comes close |
 | `src/main.js` | light, driving, camera, HUD |

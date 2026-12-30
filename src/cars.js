@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FADE } from './fade.js';
 import { soften } from './light.js';
+import { TRUCKS, truckArt, truckExtras, truckSolid } from './trucks.js';
 import { cabinUniforms, EYE, INTERIOR } from './cabin.js';
 
 // x forward, y up, z right. ws/rw: windscreen and rear window as [x at base, x at roof]; f/b: axle positions
@@ -16,9 +17,10 @@ const T = {
   saloon: { L: 4.72, W: 1.85, H: 1.44, belt: .94, cowl: .95, nose: .72, deck: 1.03, f: 1.45, b: -1.43, r: .34, ws: [1.06, .1], rw: [-1.78, -.72], style: 3, ev: 1 },
   suv:    { L: 4.46, W: 1.86, H: 1.64, belt: 1.07, cowl: 1.09, nose: .92, deck: 1.1, f: 1.33, b: -1.35, r: .36, ws: [.98, .16], rw: [-2.06, -1.62], style: 4, spoiler: 1, clad: 1, rails: 1 },
   van:    { L: 4.95, W: 1.95, H: 1.94, belt: 1.12, cowl: 1.16, nose: .95, deck: 1.2, f: 1.55, b: -1.5, r: .34, ws: [1.62, .92], rw: [-2.44, -2.36], style: 5, van: 1, clad: 1 },
-  ambu:   { L: 5.7, W: 2.0, H: 2.5, belt: 1.27, cowl: 1.31, nose: 1.07, deck: 1.36, f: 1.92, b: -1.72, r: .36, ws: [1.98, 1.08], rw: [-2.8, -2.7], style: 5, van: 1, clad: 1, amb: 1 },
-  poli:   { L: 4.5, W: 1.86, H: 1.64, belt: 1.07, cowl: 1.09, nose: .94, deck: 1.1, f: 1.35, b: -1.35, r: .36, ws: [.98, .16], rw: [-2.08, -1.7], style: 4, spoiler: 1, clad: 1, pol: 1 },
-  bus:    { L: 12, W: 2.55, H: 3.08, belt: 1.15, f: 3.3, b: -2.75, r: .48, bus: 1 },
+  ambu:   { L: 5.7, W: 2.0, H: 2.5, belt: 1.27, cowl: 1.31, nose: 1.07, deck: 1.36, f: 1.92, b: -1.72, r: .36, ws: [1.98, 1.08], rw: [-2.8, -2.7], style: 5, van: 1, clad: 1, amb: 1, blues: [[.86, .45, 2.56, 1.5], [-2.58, .45, 2.52, 1.1]] },
+  poli:   { L: 4.5, W: 1.86, H: 1.64, belt: 1.07, cowl: 1.09, nose: .94, deck: 1.1, f: 1.35, b: -1.35, r: .36, ws: [.98, .16], rw: [-2.08, -1.7], style: 4, spoiler: 1, clad: 1, pol: 1, blues: [[-.42, .34, 1.7, 1.25]] },
+  bus:    { L: 12, W: 2.55, H: 3.08, belt: 1.15, f: 3.3, b: -2.75, r: .48, bus: 1, big: 1 },
+  ...TRUCKS,
 };
 const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, ss = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); };
 const smax = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0); return Math.max(a, b) + h * h / (4 * k); }, smin = (a, b, k) => -smax(-a, -b, k);
@@ -26,6 +28,7 @@ const cabinZ = (t, x, y) => { const u = y - t.belt; return t.W / 2 - .07 - u * (
 const line = ([x0, x1], y0, y1) => y => x0 + (x1 - x0) * (y - y0) / (y1 - y0);
 
 function solid(t) {
+  if (t.truck) return truckSolid(t);
   const h = t.L / 2, w = t.W / 2;
   // a bus: the front bows out below the windscreen and leans back above it, the corners are round, the flanks draw in towards the ends and the roof, which carries two low housings
   if (t.bus) return (x, y, z) => {
@@ -83,8 +86,8 @@ const tag = (g, k) => { if (!g.index) g.setIndex([...Array(g.attributes.position
 const bar = (w, h, d, x, y, z, k) => tag(new THREE.BoxGeometry(w, h, d).translate(x, y, z), k);
 function extras(t, fine) {
   const out = [], w = t.W / 2, R = t.r + .062;
-  for (const ax of [t.f, t.b]) for (const s of [-1, 1]) { const d = t.bus ? .4 : .2, c = new THREE.CylinderGeometry(R + .012, R + .012, d, fine ? 24 : 12, 1, true, 1.45, 3.383).rotateX(Math.PI / 2).translate(ax, t.r, s * (w - (t.bus ? .1 : .21) - d / 2)), n = c.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); const x = c.index.array; for (let i = 0; i < x.length; i += 3) [x[i], x[i + 1]] = [x[i + 1], x[i]]; out.push(tag(c, 2), bar(2 * R, R + .1, .02, ax, t.r + R / 2 - .03, s * (w - (t.bus ? .1 : .21) - d), 2)); }
-  out.push(bar(t.L - .7, .05, t.W - .75, 0, t.bus ? .33 : .22, 0, 2));
+  for (const ax of [t.f, t.b]) for (const s of [-1, 1]) { const d = t.big ? .4 : .2, c = new THREE.CylinderGeometry(R + .012, R + .012, d, fine ? 24 : 12, 1, true, 1.45, 3.383).rotateX(Math.PI / 2).translate(ax, t.r, s * (w - (t.big ? .1 : .21) - d / 2)), n = c.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); const x = c.index.array; for (let i = 0; i < x.length; i += 3) [x[i], x[i + 1]] = [x[i + 1], x[i]]; out.push(tag(c, 2), bar(2 * R, R + .1, .02, ax, t.r + R / 2 - .03, s * (w - (t.big ? .1 : .21) - d), 2)); }
+  out.push(bar(t.L - .7, .05, t.W - .75, 0, t.big ? .33 : .22, 0, 2)); if (t.truck) return out.concat(truckExtras(t, fine, tag, bar));
   for (const s of [-1, 1]) if (t.bus) { // mirrors that hang down from arms at the upper corners, and a rim round each wheel arch
       const arm = new THREE.CatmullRomCurve3([[5.42, 2.6, 1.08], [5.75, 2.68, 1.28], [6.02, 2.66, 1.38], [6.08, 2.5, 1.4]].map(([x, y, z]) => new THREE.Vector3(x, y, z * s))); out.push(tag(new THREE.TubeGeometry(arm, fine ? 12 : 4, .024, fine ? 7 : 4), 2), tag(new THREE.CapsuleGeometry(.09, .26, fine ? 5 : 2, fine ? 14 : 7).scale(.75, 1, 1.05).translate(6.08, 2.24, s * 1.41), 2), bar(.006, .3, .15, 6.0, 2.25, s * 1.41, 3));
       for (const ax of [t.f, t.b]) out.push(tag(new THREE.TorusGeometry(R + .018, .026, fine ? 6 : 3, fine ? 28 : 12, Math.PI + .5).rotateZ(-.25).translate(ax, t.r, s * (w - .012)), 1)); } else {
@@ -100,7 +103,7 @@ function extras(t, fine) {
 
 // ---------- the sheet ----------
 // Danish plates since 2009: white with a thin red line inside the edge, a blue field with the stars and DK, two letters and five figures. The numbers are made up.
-const NUMBERS = ['BK 27 614', 'CV 41 903', 'DE 60 258', 'EH 19 472', 'CR 83 156', 'DM 35 790', 'AZ 52 318', 'DB 28 604'], PW = .504, PH = .12, numberOf = t => NUMBERS[t.bus ? 6 : t.pol ? 7 : t.style], paperOf = t => t.bus ? '#f0b820' : '#f4f4f1' /* those that carry people for money have yellow ones */;
+const NUMBERS = ['BK 27 614', 'CV 41 903', 'DE 60 258', 'EH 19 472', 'CR 83 156', 'DM 35 790', 'AZ 52 318', 'DB 28 604', 'DN 22 481', 'CZ 70 936'], PW = .504, PH = .12, numberOf = t => NUMBERS[t.truck ? 8 + t.no : t.bus ? 6 : t.pol ? 7 : t.style], paperOf = t => t.bus ? '#f0b820' : '#f4f4f1' /* those that carry people for money have yellow ones */;
 function plateArt(g, text, X = 0, Y = 0, paper = '#f4f4f1') { // centred, metres, y down
   const box = (x, y, w, h, r, c) => { g.fillStyle = c; g.beginPath(); g.roundRect(X + x, Y + y, w, h, r); g.fill(); }, a = PW / 2, b = PH / 2; box(-a, -b, PW, PH, .012, '#f4f4f1'); box(-a + .0035, -b + .0035, PW - .007, PH - .007, .009, '#d8281f'); box(-a + .0085, -b + .0085, PW - .017, PH - .017, .005, paper);
   box(-a + .0085, -b + .0085, .037, PH - .017, .003, '#1456c4'); const cx = X - a + .027, cy = Y - b + .041; g.fillStyle = '#f7cf2e'; for (let i = 0; i < 12; i++) { const t = i / 6 * Math.PI, x = cx + Math.cos(t) * .0125, y = cy + Math.sin(t) * .0125; g.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? .0011 : .0027, u = k / 5 * Math.PI - Math.PI / 2; g.lineTo(x + Math.cos(u) * r, y + Math.sin(u) * r); } g.fill(); }
@@ -113,7 +116,7 @@ export function plates(model) {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 244; const g = c.getContext('2d'); g.scale(1024 / PW, 244 / PH); plateArt(g, numberOf(model.t), PW / 2, PH / 2, paperOf(model.t)); const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
   const mat = reflect(new THREE.MeshStandardMaterial({ map, roughness: .4 }), .6), body = new THREE.Mesh(model.near, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), ray = new THREE.Raycaster(); return model.t.plates.map((y, i) => { const s = i ? -1 : 1, at = (h, z) => { ray.set(new THREE.Vector3(s * 5, h, z), new THREE.Vector3(-s, 0, 0)); return s * (ray.intersectObject(body)[0]?.point.x ?? 0); }, lo = Math.max(at(y - PH / 2, 0), at(y - PH / 2, .2)), hi = Math.max(at(y + PH / 2, 0), at(y + PH / 2, .2)), m = new THREE.Mesh(new THREE.BoxGeometry(PW, PH, .006), [0, 1, 2, 3, 5].reduce((l, k) => (l[k] = new THREE.MeshStandardMaterial({ color: 0xe8e8e4, roughness: .5 }), l), Object.assign([], { 4: mat }))); m.rotation.order = 'YXZ'; m.rotation.set(-Math.atan2(lo - hi, PH), s * Math.PI / 2, 0); m.position.set(s * ((lo + hi) / 2 + .006), y, 0); return m; });
 }
-const SPAN = t => t.bus ? [12.4, 3.3, 3] : t.amb ? [6.1, 2.8, 2.3] : [5.2, 2.1, 2.1], rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
+const SPAN = t => t.truck ? [t.L + .4, 3.4, 2.9] : t.bus ? [12.4, 3.3, 3] : t.amb ? [6.1, 2.8, 2.3] : [5.2, 2.1, 2.1], rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
 const dressSheet = (q, srgb) => { if (srgb) q.colorSpace = THREE.SRGBColorSpace; q.anisotropy = 8; return q; };
 function sheet(t, px) {
   const [SX, SY, SZ] = SPAN(t), W = Math.round((SX + SZ) * px), H = Math.round(3 * SY * px), make = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c.getContext('2d'); }, C = make(), M = make();
@@ -209,7 +212,7 @@ function sheet(t, px) {
       both(box(-.4, 2.6, .8, .26, .04), '#0a0a08', SHINY); for (const s of [-1, 1]) for (const [y, c, m] of [[1.38, '#d3161c', LAMP], [1.2, '#d97a1e', SHINY], [1.02, '#d3161c', LAMP], [.84, '#e6e3da', SHINY]]) { both(g => { g.beginPath(); g.arc(s * 1.09, y, .078, 0, 7); }, '#17191b', SHINY); both(g => { g.beginPath(); g.arc(s * 1.09, y, .064, 0, 7); }, c, m); } plate(.56); });
     top(() => { for (const [x, l] of [[-4.45, 3.1], [.85, 1.7]]) { gap([[x, -.62], [x + l, -.62]]); gap([[x, .62], [x + l, .62]]); for (let i = 0; i < 7; i++) stroke(path([[x + .3 + i * .16, -.42], [x + .3 + i * .16, .42]]), 'rgba(0,0,0,.55)', .04, TRIM); } for (const x of [-.5, 3.6]) stroke(g => { g.beginPath(); g.roundRect(x, -.4, .7, .8, .08); }, 'rgba(0,0,0,.4)', .02, 'rgba(120,0,0,.6)'); });
   }
-  if (t.bus) busArt(); else carArt();
+  if (t.truck) truckArt(t, { right, left, top, front, rear, both, box, poly, path, stroke, gap, text, clip, plate, blue, GLASS, TRIM, SHINY, LAMP }); else if (t.bus) busArt(); else carArt();
   const tex = (g, srgb) => dressSheet(new THREE.CanvasTexture(g.canvas), srgb);
   return { color: tex(C, 1), mask: tex(M), size: new THREE.Vector4(SX, SY, SZ, 0) };
 }
@@ -227,7 +230,7 @@ export function busSigns(lines) {
   const t = kept(new THREE.CanvasTexture(make()), make); t.format = THREE.RedFormat; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; SIGNS.value = t; ROWS.value = n;
 }
 export function bodyMaterial(t, art, night, { lit = 1 } = {}) {
-  const u = { ...cabinUniforms(t), isBus: { value: !!t.bus }, emergency: { value: !!(t.amb || t.pol) }, sheetC: { value: art.color }, sheetM: { value: art.mask }, span: { value: art.size }, night, signs: SIGNS, rows: ROWS, lit: { value: lit }, brake: { value: 0 }, axles: { value: new THREE.Vector4(t.f, t.b, t.r, t.r + .062) }, inner: { value: t.W / 2 - (t.bus ? .6 : .42) }, dents: table, mine: { value: 0 } /* its row of dents (dents.js), where the car is not one of a fleet */, says: { value: 0 } /* and its sign or blue lamps */, belt: { value: t.belt } };
+  const u = { ...cabinUniforms(t), isBus: { value: !!t.bus }, emergency: { value: !!(t.amb || t.pol || t.blue) }, sheetC: { value: art.color }, sheetM: { value: art.mask }, span: { value: art.size }, night, signs: SIGNS, rows: ROWS, lit: { value: lit }, brake: { value: 0 }, axles: { value: new THREE.Vector4(t.f, t.b, t.r, t.r + .062) }, inner: { value: t.W / 2 - (t.big ? .6 : .42) }, dents: table, mine: { value: 0 } /* its row of dents (dents.js), where the car is not one of a fleet */, says: { value: 0 } /* and its sign or blue lamps */, belt: { value: t.belt } };
   const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .5, metalness: 0, specularIntensity: .35, clearcoat: 1, clearcoatRoughness: .03, side: THREE.DoubleSide }); made.push(m); m.userData.u = u; if (lean.on) m.defines.NO_CABIN = 1; // for all types alike, so that they still share one shader
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
@@ -252,12 +255,13 @@ ${FADE('vExtra.x')}
   vec2 uv = vec2(q.x / tot.x, 1. - q.y / tot.y); vec2 gx = dFdx(vP.xy + vP.zz) / tot, gy = dFdy(vP.xy + vP.zz) / tot;
   if (abs(n.z) <= .62 && abs(n.x) <= .3) uv.y = 1. - (3. * span.y - abs(vP.z)) / tot.y; // the sheet holds one half of the roof, the other is its mirror image
   kCol = textureGrad(sheetC, uv, gx, gy).rgb; kMask = textureGrad(sheetM, uv, gx, gy).rgb;
-  if (vK > .5) { kCol = vK > 2.5 ? vec3(.5) : vec3(.012); kMask = vK < 1.5 ? vec3(1., 0., 0.) : vK > 2.5 ? vec3(0., 1., 0.) : vec3(0.); }
+  if (vK > 4.5) { kCol = vK > 5.5 ? vec3(.62, .68, .03) : vec3(.36, .37, .38); kMask = vec3(0., .4, 0.); }
+  else if (vK > .5) { kCol = vK > 2.5 ? vec3(.5) : vec3(.012); kMask = vK < 1.5 ? vec3(1., 0., 0.) : vK > 2.5 ? vec3(0., 1., 0.) : vec3(0.); }
   if (isBus && vK < .5 && vP.y > 2.48) { // the lit signs: line and destination in front and on the sides, the line alone behind. x runs from 0 to 1 as one reads
     vec3 r = n.x > .3 && vP.x > 5. && vP.y < 2.86 ? vec3((1. - vP.z) / 2., (vP.y - 2.5) / .32, 0.) : n.x < -.3 && vP.x < -5. ? vec3((vP.z + .35) / .7, (vP.y - 2.62) / .22, 1.) : abs(n.z) > .62 && abs(vP.x - 4.28) < .75 ? vec3(n.z > 0. ? (vP.x - 3.53) / 1.5 : (5.03 - vP.x) / 1.5, (vP.y - 2.65) / .22, 0.) : vec3(-1.);
     vec2 w = r.z > .5 ? vec2(448. + 192. * r.x, 1.) : vec2(448. * r.x, 1.); float on = textureGrad(signs, vec2(w.x / 640., 1. - (vExtra.y - clamp(r.y, .03, .97)) / rows), dFdx(vec2(vP.x + vP.z, 0.)) * .5, dFdy(vec2(0., vP.y)) * 4. / rows).r; vec2 bulb = vec2(abs(n.z) > .62 ? vP.x : vP.z, vP.y) / .0155; float dots = mix(1.35 - 1.5 * smoothstep(.25, .5, length(fract(bulb) - .5)), 1., smoothstep(.25, .6, max(fwidth(bulb.x), fwidth(bulb.y)))); // made of small lamps
     if (r.x > 0. && r.x < 1. && r.y > 0. && r.y < 1.) { kCol = mix(vec3(.004), vec3(1., .36, .04), vExtra.y > .5 ? on * dots : 0.); kMask = vec3(0., .5, mix(1., .4, night)); } }
-  if (emergency && vK > 3.5) { kCol = vec3(.05, .20, .62); kMask = vec3(0., 1., 1.); }
+  if (emergency && vK > 3.5 && vK < 4.5) { kCol = vec3(.05, .20, .62); kMask = vec3(0., 1., 1.); }
   float pane0 = vK < .5 && (isBus || vP.y > belt + .01 && vP.y < cabinBox.z && !(vP.x < 0. && vP.y < belt + .12 && abs(vP.z) > inner + .18)) ? smoothstep(.85, .97, kMask.g) * step(kMask.r + kMask.b, .3) : 0.; // panes, not lamps
   if (vRow > .5) { int row = int(vRow + .5); // damage: dents.js
     if (vK < .5) { vec4 g0 = dentAt(row, 18), g1 = dentAt(row, 19), g2 = dentAt(row, 20); int bit = vP.x > 0. ? (vP.z > 0. ? 1 : 2) : (vP.z > 0. ? 4 : 8); bool pane = kMask.g > .7 && kMask.r < .3 && kMask.b < .3 && vP.y > belt - .04;
@@ -287,7 +291,7 @@ if (emergency && kMask.b > .5 && kMask.r < .5 && kCol.b > 2.2 * kCol.r) { float 
 { float side = vTurn > 1.5 ? abs(vP.z) : vP.z * vTurn, there = step(.5, abs(vTurn)) * step(inner + .16, side), rep = step(.62, abs(normalize(vO).z)) * (isBus ? step(abs(vP.x + 5.775 - 1.21 * clamp(floor((vP.x + 5.775) / 1.21 + .5), 0., 9.)), .058) * step(abs(vP.y - .385), .027) : step(abs(vP.x - axles.x + .6), .08) * step(abs(vP.y - .74), .028)) * step(vK, .5); float on = there * max(step(.3, kMask.b) * (1. - kMask.r) * (isBus ? step(vP.y, 2.4) : 1.) /* not its sign */, rep) * (1. - dead); totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(1., .22, .0) * mix(2.4, 3.2, night), on); diffuseColor.rgb *= 1. - on; } // blinkers (2: both sides): the outer end of the lamps, and a small one behind the front wheel; on a bus ten along the side`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat *= max(kMask.r, kMask.g); material.clearcoatF0 = mix(material.clearcoatF0, vec3(.17), kTint); material.clearcoatRoughness = mix(.02, .03, kMask.r);');
   };
-  m.customProgramCacheKey = () => 'car18';
+  m.customProgramCacheKey = () => 'car19';
   // its shadow has the same dents, or they would lie in the dark of the whole car
   const k = m.userData.shadow = new THREE.MeshDepthMaterial(); k.onBeforeCompile = s => { Object.assign(s.uniforms, { dents: table, axles: u.axles, mine: u.mine }); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 extra; uniform float mine;\n${BATTER}`).replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float row = extra.z + mine; if (row > .5) { vec3 n = vec3(0., 1., 0.); batter(int(row + .5), position, transformed, n); } }'); }; k.customProgramCacheKey = () => 'carshadow'; return m;
 }
@@ -308,14 +312,14 @@ function wheelModel(r, style, fine) { // outer face towards +z
   return mergeGeometries(l);
 }
 export function carModel(name, cells, px) {
-  const t = T[name], f = solid(t), art = sheet(t, px), body = (c, fine) => mergeGeometries([mesh(t, f, c), ...extras(t, fine)]), z = t.W / 2 - (t.bus ? .2 : .125);
-  const light = () => { const l = []; for (const x of [t.f, t.b]) for (const s of [-1, 1]) l.push(tint(new THREE.CylinderGeometry(t.r, t.r, .2, 9).rotateX(Math.PI / 2).translate(x, t.r, s * z), '#1a1b1c'), tint(new THREE.CircleGeometry(t.r * .66, 8).rotateY(s < 0 ? Math.PI : 0).translate(x, t.r, s * (z + .104)), '#8d9295')); return mergeGeometries(l); }, four = fine => { const w = wheelModel(t.r, t.bus ? 6 : t.style, fine), l = []; for (const x of [t.f, t.b]) for (const s of [-1, 1]) l.push(w.clone().rotateZ(x + s).rotateY(s < 0 ? Math.PI : 0).translate(x, t.r, s * z)); return mergeGeometries(l); };
-  return { t, art, near: body(cells[0], true), far: body(cells[1], false), dot: body(cells[2], false), wheels: [four(true), four(false), light()], wheel: wheelModel(t.r, t.style, true), r: t.r, z };
+  const t = T[name], f = solid(t), art = sheet(t, px), body = (c, fine) => mergeGeometries([mesh(t, f, c), ...extras(t, fine)]), z = t.W / 2 - (t.big ? .2 : .125);
+  const light = () => { const l = []; for (const x of [t.f, t.b]) for (const s of [-1, 1]) l.push(tint(new THREE.CylinderGeometry(t.r, t.r, .2, 9).rotateX(Math.PI / 2).translate(x, t.r, s * z), '#1a1b1c'), tint(new THREE.CircleGeometry(t.r * .66, 8).rotateY(s < 0 ? Math.PI : 0).translate(x, t.r, s * (z + .104)), '#8d9295')); return mergeGeometries(l); }, four = fine => { const w = wheelModel(t.r, t.big ? 6 : t.style, fine), l = []; for (const x of [t.f, t.b]) for (const s of [-1, 1]) l.push(w.clone().rotateZ(x + s).rotateY(s < 0 ? Math.PI : 0).translate(x, t.r, s * z)); return mergeGeometries(l); };
+  return { t, art, near: body(cells[0], true), far: body(cells[1], false), dot: body(cells[2], false), wheels: [four(true), four(false), light()], wheel: wheelModel(t.r, t.big ? 6 : t.style, true), r: t.r, z };
 }
 // The models take most of a second, so a worker makes them (build.js): shapes as plain arrays and the paint sheets as pictures. carsFrom() puts them together again
 export async function makeCars() {
   const plain = g => ({ a: Object.fromEntries(Object.entries(g.attributes).map(([k, v]) => [k, [v.array, v.itemSize, v.normalized]])), i: g.index?.array }), pic = t => createImageBitmap(t.image, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...smaller(t.image.width, t.image.height) }), out = {};
-  for (const n of ['small', 'hatch', 'estate', 'saloon', 'suv', 'van', 'ambu', 'poli', 'bus']) { const { art, near, far, dot, wheels, wheel, ...rest } = carModel(n, n === 'bus' ? [.09, .2, .42] : n === 'ambu' ? [.055, .13, .26] : [n === 'hatch' ? .034 : .042, .1, .21], n === 'hatch' ? 280 : n === 'bus' ? 133 : n === 'ambu' ? 170 : 200); out[n] = { ...rest, size: art.size.toArray(), color: await pic(art.color), mask: await pic(art.mask), geo: [near, far, dot, ...wheels, wheel].map(plain) }; }
+  for (const n of ['small', 'hatch', 'estate', 'saloon', 'suv', 'van', 'ambu', 'poli', 'bus', 'fire', 'ladder']) { const { art, near, far, dot, wheels, wheel, ...rest } = carModel(n, T[n].truck ? [.085, .2, .4] : n === 'bus' ? [.09, .2, .42] : n === 'ambu' ? [.055, .13, .26] : [n === 'hatch' ? .034 : .042, .1, .21], n === 'hatch' ? 280 : T[n].truck ? 125 : n === 'bus' ? 133 : n === 'ambu' ? 170 : 200); out[n] = { ...rest, size: art.size.toArray(), color: await pic(art.color), mask: await pic(art.mask), geo: [near, far, dot, ...wheels, wheel].map(plain) }; }
   return out;
 }
 // new paint sheets for cars that are there already, after a lost graphics card

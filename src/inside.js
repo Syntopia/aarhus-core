@@ -6,6 +6,7 @@
 //   inn: { scene, free(x, y, z), floor(x, y, z) in the town's metres, doors: what hides the view from outside, one per door, bright, dispose(), leaves?(p, z) }
 // A ledge is a place in the open the map does not know, such as a ramp or a roof: { id, free(x, y), height(x, y), on(x, y, z, vx, vy), off?(x, y, vx, vy), way?(x, y, vx, vy) → [house, spot] or where in the street, gate?: { at, turn, half, spot }: a lift up to it, spots?, tend?(on, dt, camera, env): once per picture }
 import * as THREE from 'three';
+import { mood } from './look.js';
 
 const EYE = 1.68, NEAR = 45, FAR = 160;
 export const along = (d, x, y) => { const c = Math.cos(d.turn), s = Math.sin(d.turn), a = x - d.at[0], b = y - d.at[1]; return [a * c + b * s, b * c - a * s]; }; // metres in through a door, and to its left
@@ -86,6 +87,6 @@ export function insides(env, houses, ledges = []) {
     // led: somebody else moves one (clips.js)
     step(dt, on, led) { const q = home, [x0, y0] = was; if (p.indoors !== world || !led && Math.hypot(p.x - x0, p.y - y0) > 2.5) { out(false); return false; } if (!busy && !led) walker.walk(dt, on); was = [p.x, p.y]; z = q.inn.floor(p.x, p.y, z); q.house.tick?.(q.inn, dt, p, z, through, s => enter(q, s)); q.sound.tick(audio(), dt, q.inn, p, z, S.sound);
       if (!busy && !led) { const door = q.house.doors.find(d => { const [a, b] = along(d, p.x, p.y); return a < d.deep - .05 && a > d.deep - 3 && Math.abs(b) < d.half + .3 && Math.abs(z - d.sill) < 1; }), to = door || q.inn.leaves?.(p, z); if (to) through(() => out(to)); } return true; },
-    show(camera) { home.house.light(home.inn, sky()); home.house.look?.(home.inn, env); home.inn.see?.(camera); renderer.toneMappingExposure = home.house.eye?.(home.inn) ?? 1; post.render(home.inn.scene, camera); },
+    show(camera) { home.house.light(home.inn, sky()); home.house.look?.(home.inn, env); home.inn.see?.(camera); renderer.toneMappingExposure = home.house.eye?.(home.inn) ?? 1; const { key } = mood, k = key.value; key.value = 0; post.render(home.inn.scene, camera); key.value = k; },
   };
 }

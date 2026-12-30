@@ -92,7 +92,7 @@ export function physics({ scene, world, city, grid, S, phone, alive, stops }) {
     for (const p of dirty) for (const m of p.meshes) m.instanceMatrix.needsUpdate = true; dirty.clear();
     settling = news ? .2 : settling - dt;
     if (busy && (asked += dt) > 5) return fault('no answer'); if (busy || !close && settling < 0) { if (!close) saved = 0; return; }
-    const others = []; if (loose.size) for (const a of alive.agents.cars) if (a.p && !a.hit && Math.hypot(a.x - camera.position.x, a.y + camera.position.z) < 60 && [...loose].some(t => t.parts.some(o => Math.hypot(o.p[0] - a.x, -o.p[2] - a.y) < 9))) { const t = alive.types[a.type].t; a.pid ??= ++count; others.push([a.pid, a.x, world.lift(a.x, a.y, a.up), -a.y, a.h, t.L / 2, t.W / 2, a.type === 'bus' ? 3 : 1.5]); }
+    const others = []; if (loose.size) for (const a of alive.agents.cars) if (a.p && !a.hit && Math.hypot(a.x - camera.position.x, a.y + camera.position.z) < 60 && [...loose].some(t => t.parts.some(o => Math.hypot(o.p[0] - a.x, -o.p[2] - a.y) < 9))) { const t = alive.types[a.type].t; a.pid ??= ++count; others.push([a.pid, a.x, world.lift(a.x, a.y, a.up), -a.y, a.h, t.L / 2, t.W / 2, t.big ? 3 : 1.5]); }
     busy = true; asked = 0; work.postMessage({ dt: Math.max(.004, saved), player: d && { kind: type, car: d.ride?.type, at: [d.x, world.height(d.x, d.y, d.up), -d.y, d.h] }, movers: others, add, drop, gone, ground }, ground.flatMap(g => [g.sd.buffer, g.kd.buffer])); saved = 0; add = []; drop = []; gone = []; ground = [];
   }
   // what the hits took from the pusher's speed since last asked: [east, south]

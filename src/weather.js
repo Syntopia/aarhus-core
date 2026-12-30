@@ -80,11 +80,11 @@ export function weatherizeAll(root, skip) { root.traverse(o => { for (const m of
 
 // ---------- a low grey sky ----------
 export function greySky() {
-  const u = { top: W.wTop, low: W.wLow, wTime: W.wTime, veil: { value: 1 } }, m = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: u,
+  const u = { top: W.wTop, low: W.wLow, wTime: W.wTime, veil: { value: 1 }, shine: { value: 1 } /* as bright as a cloudy sky really is, for the eye only: what mirrors it has long been tuned to less */ }, m = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: u,
     vertexShader: 'varying vec3 vD;void main(){vD=position;vec4 q=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);\n#ifdef USE_REVERSED_DEPTH_BUFFER\ngl_Position=vec4(q.xy,q.w*1e-7,q.w);\n#else\ngl_Position=vec4(q.xy,q.w*.999999,q.w);\n#endif\n}', // endlessly far away, wherever the camera is
-    fragmentShader: `varying vec3 vD;uniform vec3 top,low;uniform float wTime,veil;${NOISE}
+    fragmentShader: `varying vec3 vD;uniform vec3 top,low;uniform float wTime,veil,shine;${NOISE}
 void main(){vec3 d=normalize(vD);float y=max(d.y,0.);vec2 p=d.xz/(y+.16)*1.5+wTime*.006;p+=vn(p*.7)*.8;float n=0.,a=.5;for(int i=0;i<5;i++){n+=a*vn(p);p=p*2.03+17.;a*=.5;}
-float m=smoothstep(.25,.75,n);vec3 c=mix(low,top,smoothstep(0.,.65,y));c*=mix(1.,.72+.5*m,smoothstep(.02,.22,y));gl_FragColor=vec4(c,smoothstep(0.,1.,veil*1.5-.5*smoothstep(.3,.7,n)));
+float m=smoothstep(.25,.75,n);vec3 c=mix(low,top,smoothstep(0.,.65,y));c*=mix(1.,.72+.5*m,smoothstep(.02,.22,y));gl_FragColor=vec4(c*shine,smoothstep(0.,1.,veil*1.5-.5*smoothstep(.3,.7,n)));
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` })); m.scale.setScalar(2300); m.frustumCulled = false; m.renderOrder = 2; return m;

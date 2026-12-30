@@ -30,3 +30,18 @@ export function turned(pen, c, rows, n, a, col, lay = L.metal) {
 }
 // a window laid on a wall instead of cut into it, for gables the roof draws
 export function laidOn(k, u, w, y0, y1, frame, { cols = 2, rows = 3, o = .02 } = {}) { const F = hex(frame); k.pane(u - w / 2, u + w / 2, y0, y1, o, 1); for (let i = 0; i <= cols; i++) k.box(u - w / 2 + w * i / cols - .03, u - w / 2 + w * i / cols + .03, y0, y1, 0, o + .05, F); for (let j = 0; j <= rows; j++) k.box(u - w / 2, u + w / 2, y0 + (y1 - y0) * j / rows - .03, y0 + (y1 - y0) * j / rows + .03, 0, o + .05, F); }
+// a group of n narrow windows between posts of stone, one row above another, with panels between the rows. rows: [[y0, y1], ...] from below; o: what each window takes. Call it before k.wall
+export function lights(k, u, n, w, gap, rows, stone, { frame = '#eceae2', cols = 2, bars = 3, out = .14, sill = .2, head = .28, lay = L.stone, deep = .3, lit = 1, panel } = {}) {
+  const W = n * w + (n + 1) * gap, a = u - W / 2, y0 = rows[0][0], y1 = rows.at(-1)[1]; rows.forEach(([p, q], j) => { for (let i = 0; i < n; i++) k.win(a + gap + w / 2 + i * (w + gap), w, p, q, { cols, rows: Array.isArray(bars) ? bars[j] : bars, frame, deep, lit, bar: .045 }); if (rows[j + 1]) { k.box(a, a + W, q, rows[j + 1][0], 0, out * .5, stone, lay); panel?.(a, W, q, rows[j + 1][0], j); } });
+  for (let i = 0; i <= n; i++) k.box(a + i * (w + gap), a + i * (w + gap) + gap, y0, y1, 0, out, stone, lay); k.box(a - .12, a + W + .12, y0 - sill, y0, 0, out + .1, stone, lay); k.box(a - .08, a + W + .08, y1, y1 + head, 0, out + .06, stone, lay); return W;
+}
+// panes that lie in a slope: k is the wall below, h the height where the slope meets it, sl how steeply it climbs; from u0 to u1 along the wall and d0 to d1 metres in from it, n fields wide and m high
+export function rooflight(t, k, h, sl, u0, u1, d0, d1, { n = 4, m = 1, frame = '#8f9694', glass = '#a9bcc0', out = .12, th = .07 } = {}) {
+  const P = (u, d, o = out) => [...k.plan(u, -d), h + sl * d + o], Q = (u, d, o) => { const p = P(u, d, o); return V(p, t.z + p[2]); }, F = hex(frame); face(t.pen, Q(u0, d0), Q(u1, d0), Q(u1, d1), Q(u0, d1), hex(glass), L.smooth);
+  for (let i = 0; i <= n; i++) { const u = u0 + (u1 - u0) * i / n; t.bar(P(u, d0), P(u, d1), th, th, F, L.metal); } for (let j = 0; j <= m; j++) { const d = d0 + (d1 - d0) * j / m; t.bar(P(u0, d), P(u1, d), th, th, F, L.metal); }
+  for (const [a, b, c, d] of [[u0, d0, u1, d0], [u1, d0, u1, d1], [u1, d1, u0, d1], [u0, d1, u0, d0]]) face(t.pen, Q(a, b, -.05), Q(c, d, -.05), Q(c, d), Q(a, b), F, L.metal);
+}
+// a rail of upright bars along points [x, y, height]
+export function rail(t, pts, { h = 1.05, step = 1.5, col = '#8b9193', bars = 3 } = {}) {
+  for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], b = pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(1, Math.round(l / step)), at = (s, o) => [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s, a[2] + (b[2] - a[2]) * s + o]; for (let j = 0; j <= n; j++) t.rod(at(j / n, 0), at(j / n, h), .025, col, 4); for (let j = 1; j <= bars; j++) t.rod(at(0, h * j / bars), at(1, h * j / bars), j === bars ? .03 : .014, col, 4); }
+}

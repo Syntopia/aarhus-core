@@ -1,0 +1,19 @@
+// Marselisborg Gymnasium (1898): three wings on a spine, plastered in pale rose with white corners and bands, white windows in small panes, low grey hipped roofs.
+// The outline is OpenStreetMap's. The front is judged from the one open picture there is, on Mapillary (CC BY-SA); there is no aerial photo here. By rule: heights, the other sides, the roofs, and that the picture's front is that of the middle wing.
+import { L, tools, C, frame, rect, rise } from './kit.js';
+
+const ROSE = C('#d3b7a2'), WHITE = C('#e9e6dd'), FOOT = C('#8f8b84'), SLATE = '#6b7073', FR = '#efede6', E = 8.6;
+const RING = [[-411.5, -1912.2], [-370.6, -1902.8], [-378, -1870.3], [-405.8, -1876.6], [-406.2, -1875], [-401, -1873.8], [-403.4, -1863.5], [-406, -1864.1], [-406.8, -1860.4], [-412.3, -1861.6], [-415.9, -1845.7], [-375.3, -1836.4], [-377.9, -1824.9], [-418.6, -1834.2], [-420, -1828], [-417.5, -1827.5], [-420, -1816.5], [-423.9, -1817.4], [-428.2, -1798.6], [-398.5, -1791.8], [-401.2, -1780.1], [-396.3, -1779], [-398.1, -1770.9], [-447.6, -1782.3], [-438.8, -1820.9], [-440.6, -1821.3], [-438.1, -1832.3], [-430.3, -1830.6], [-428.8, -1837.2], [-431.1, -1837.8], [-428.5, -1848.9], [-427, -1848.6], [-422.4, -1868.8], [-424, -1869.1], [-421.4, -1880.6], [-417.1, -1879.6], [-414.7, -1890.1], [-416.5, -1890.5]];
+export default function* (w) {
+  const t = tools(w, Math.max(...RING.map(p => rise(...p)))), f = frame(RING[0], .226), roof = { col: SLATE, lay: L.slate, over: .5, trim: '#dedbd2' };
+  t.round(RING, (k, i) => { const front = i === 10, m = k.L * .6, o = { floors: 2, h: 3.9, y0: .5, sill: 1, w: 1.35, wh: 2.1, bay: 3, cols: 3, rows: 3, frame: FR, deep: .16, bar: .05, trim: '#e9e6dd', tw: .1 };
+    if (k.L > 3) { if (front) { t.rows(k, { ...o, to: m - 1.4 }); t.rows(k, { ...o, from: m + 1.4 }); k.win(m, 1.35, 5.4, 7.5, { cols: 3, rows: 3, frame: FR, deep: .16, bar: .05, trim: '#e9e6dd', tw: .1 }); k.win(m, 1.7, .1, 3.2, { cols: 2, rows: 3, frame: '#3a322c', deep: .35 }); } else t.rows(k, o); }
+    { const p = k.plan(k.L / 2), low = t.z - rise(p[0], p[1]); if (low > 1.6 && k.L > 3) { const n = Math.max(1, Math.round((k.L - 1) / 3)); for (let i = 0; i < n; i++) k.win(.5 + (k.L - 1) * (i + .5) / n, 1.2, Math.max(-low + .3, -2.1), -.7, { cols: 3, rows: 1, frame: FR, deep: .2, bar: .05 }); } } // where the ground falls away the cellar has windows
+    k.wall([0, k.L, -6, E], ROSE, L.plaster); k.box(0, k.L, .1, .55, 0, .06, FOOT, L.plaster); k.box(0, k.L, 4.35, 4.6, 0, .07, WHITE, L.plaster); k.box(0, k.L, E - .35, E, 0, .3, WHITE, L.plaster);
+    if (k.L > 3) for (const s of [0, 1]) for (let y = .55, j = 0; y < E - .5; y += .42, j++) if (y < 4.2 || y > 4.6) { const l = j % 2 ? .7 : .45; k.box(s ? k.L - l : 0, s ? k.L : l, y, y + .38, 0, .04, WHITE, L.plaster); }
+    if (front) { k.box(m - 1.5, m + 1.5, 3.4, 3.6, 0, 1.4, FOOT, L.metal); { const p = k.plan(m, 3), low = Math.max(0, t.z - rise(p[0], p[1])), n = Math.ceil(low / .17); k.box(m - 1.6, m + 1.6, -low - .8, .1, 0, 1.6, FOOT, L.granite); for (let i = 1; i <= n; i++) k.box(m - 1.6, m + 1.6, -low - .8, .1 - i * .17, 1.6 + (i - 1) * .3, 1.6 + i * .3, FOOT, L.granite); } t.text(k, 'MARSELISBORG GYMNASIUM', m, 4.87, .34, { ink: '#4a453f', o: .05 }); } });
+  t.top(RING, E - .02, { col: '#6b7073', edge: 0 }); t.pitch([f(-1, 24), f(10.6, 24), f(10.6, 122), f(-1, 122)].map((p, i, a) => a[(i + 1) % 4]), E, E + 2.7, { ...roof, over: .2 }); yield;
+  t.pitch(rect(f, 0, 42, 0, 33.4), E, E + 4.6, { ...roof, hip: 14 }); t.pitch(rect(f, 10.6, 52.3, 65.8, 77.6), E, E + 3.2, { ...roof, hip: 6 }); t.pitch(rect(f, -6, 44.7, 114.5, 134.7), E, E + 4, { ...roof, hip: 9 });
+  for (const [u, v] of [[14, 20], [28, 20], [24, 73], [40, 73], [10, 126], [32, 126]]) t.stack(f(u, v), E + 1.5, E + 5.6, { a: f.a, w: 1.1, d: .7, col: '#a05a45', lay: L.brick });
+  yield;
+}

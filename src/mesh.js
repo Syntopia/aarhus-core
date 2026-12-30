@@ -160,11 +160,12 @@ if(lay>-.5){
   if(lay>2.5&&lay<3.5&&tint.g>tint.r*1.35&&tint.g>tint.b*1.05)col=copper(vUvw,max(gStep.x,gStep.y),gRough)*(.55+1.1*tint.g);
   float open=wOpen(vWp),wet=wWet*open;
   if(abs(vWn.y)<.5){float d=vn(vec2((vWp.x+vWp.z)*.35,vUp*.16+vD.y*9.))*.7+vn(vec2((vWp.x-vWp.z)*2.2,vUp*.3))*.3;col*=.8+.34*d;col*=mix(.62,1.,smoothstep(-.1,1.5,vUp+d*.7));
+    float big=vn(vec2((vWp.x+vWp.z)*.13+vD.y*3.,vUp*.11+vD.y));if(vD.y>-1.5){col*=mix(vec3(.90,.93,.97),vec3(1.08,1.05,.99),big);gRough=clamp(gRough+.22*(big-.5)+.16*(d-.5),.2,1.);} // broad soft differences, warmer and cooler, duller and smoother
     // rain streaks, soot under sills, pale salts on brick, green at the foot
     float u=vUvw.x,y=vUp,r=smoothstep(.5,.82,vn(vec2(u*2.7,y*.10+vD.y)))*(.4+.6*vn(vec2(u*8.,y*.35)));float hard=lay>2.5&&lay<3.5||lay>6.5?.45:1.;if(vD.y<-1.5){hard=.14;col*=.82+.36*vn(vec2(u*.11,y*1.7))*.6+.2*vn(vec2(u*.4,y*6.));}if(wG(vWp.xz)>1.)hard*=.4;hard*=mix(1.,.45,smoothstep(.62,.78,min(tint.r,tint.b)));/* the hills' houses are cleaner */col*=1.-.42*r*hard;
-    float g=vG.x*smoothstep(.2,.75,vn(vec2(u*6.5,y*.25+vD.y)))*vG.x;col=mix(col,col*vec3(.46,.45,.42),.85*g);
+    float g=vG.x*smoothstep(.2,.75,vn(vec2(u*6.5,y*.25+vD.y)))*vG.x;col=mix(col,col*vec3(.40,.39,.365),.92*g);
     if(lay<.5)col=mix(col,vec3(.42,.40,.37),.13*smoothstep(.55,.85,vn(vec2(u*.9+vD.y,y*1.3))*.5+vn(vec2(u*4.1,y*5.3))*.5));
-    if(y>-.2){float m=smoothstep(1.,0.,y+vn(vec2(u*1.4,vD.y))*1.1-.25)*smoothstep(.3,.7,vn(vec2(u*3.,y*4.)));col=mix(col,col*.35+vec3(.018,.022,.009),.65*m);col*=1.-.38*wet*smoothstep(1.3,.1,y+.8*vn(vec2(u*2.,3.)));}
+    if(y>-.2){float m=smoothstep(1.,0.,y+vn(vec2(u*1.4,vD.y))*1.1-.25)*smoothstep(.3,.7,vn(vec2(u*3.,y*4.)));col=mix(col,col*.35+vec3(.018,.022,.009),.72*m);col*=1.-.26*smoothstep(.55,.05,y+.35*vn(vec2(u*5.,vD.y))); /* splashed from the pavement */col*=1.-.38*wet*smoothstep(1.3,.1,y+.8*vn(vec2(u*2.,3.)));}
     col*=1.-wet*(.10+.18*vn(vec2(u*.5,y*.12+5.)));gRough=mix(gRough,min(gRough,.5),wet*.6);}
   else if(vWn.y>.3){
     if(lay>3.5&&lay<5.5){float m=vn(vWp.xz*.45)*.6+vn(vWp.xz*2.6)*.4;col=mix(col,vec3(.075,.085,.035),.34*smoothstep(.56,.8,m));col*=.72+.42*vn(vec2(vUvw.x*1.7,vUvw.y*.16));}
@@ -178,7 +179,10 @@ if(lay>-.5){
     else if(abs(lay-11.)>.5){vec2 c=floor(vWp.xz*2.4),o=fract(vWp.xz*2.4)-.5-(vec2(h21(c),h21(c+4.))-.5)*.7;col*=1.-.45*step(.66,h21(c+9.))*smoothstep(.06,.035,length(o)); // chewing gum
       col=mix(col,vec3(.05,.062,.022),s.g*.75*(1.-gNear*.62)*smoothstep(.35,.65,vn(vWp.xz*.6)));}
     if(vD.y<-9.5&&vWn.y>.5){float ty=floor((-vD.y-10.)/10.),tn=clamp((-vD.y-10.-ty*10.)/9.,0.,1.),px=max(gStep.x,gStep.y),more=0.;vec2 z=vG.zw*6.375,m=vG.xy*z,q=min(m,z-m),c=vG.xy*2.-1.;float e=min(q.x,q.y)+(vn(vWp.xz*2.3)-.5)*.05+(vn(vWp.xz*11.)-.5)*.03,r=1.-length(c)+(vn(vWp.xz*2.1)-.5)*.3;
-      if(ty<1.5){float k=smoothstep(.02,.045,e),w=max(.022,px);col=mix(col,col*mix(.62,1.3,tn)*(.9+.2*vn(vWp.xz*17.))*(1.-.16*vn(vWp.xz*1.7)),k);col*=1.-.6*smoothstep(w*1.6,w*.5,abs(e-.05))*min(1.,.03/w);gRough+=.05*k*(1.-wet);more=ty>.5?.5*smoothstep(.12,.3,e)*smoothstep(.45,.7,vn(vWp.xz*.8)):0.;} // a patch or a trench, sealed round the edge
+      if(ty>4.5){float code=floor(tn*8.),deep=mod(code,2.),end=floor(code*.5),v=abs(c.y)*z.y*.5,along=vG.x*z.x; // worn by the traffic: two polished tracks, grease between them
+        float f=smoothstep(z.y*.5,z.y*.5-.3,v)*(mod(end,2.)>.5?smoothstep(0.,7.,along):1.)*(end>1.5?smoothstep(0.,7.,z.x-along):1.)*(.62+.38*deep)*(.55+.75*vn(vWp.xz*.23));float t=smoothstep(.40,.10,abs(v-.76)+(vn(vWp.xz*1.9)-.5)*.14),o=smoothstep(.42,.04,v+(vn(vWp.xz*2.7)-.5)*.2);
+        col*=1.-f*(.23*t+.34*o*(.6+.7*vn(vWp.xz*.9)));gRough-=f*(.22*t+.12*o)*(1.-wet);gNor.xy*=1.-.5*t*f;gFilm+=.16*f*t*wet;}
+      else if(ty<1.5){float k=smoothstep(.02,.045,e),w=max(.022,px);col=mix(col,col*mix(.62,1.3,tn)*(.9+.2*vn(vWp.xz*17.))*(1.-.16*vn(vWp.xz*1.7)),k);col*=1.-.6*smoothstep(w*1.6,w*.5,abs(e-.05))*min(1.,.03/w);gRough+=.05*k*(1.-wet);more=ty>.5?.5*smoothstep(.12,.3,e)*smoothstep(.45,.7,vn(vWp.xz*.8)):0.;} // a patch or a trench, sealed round the edge
       else if(ty<2.5){float k=smoothstep(0.,.6,r);col*=1.-.24*k;col=mix(col,vec3(.055,.062,.028),.5*s.g*k);more=smoothstep(.22,.5,r);} // setts that have sunk: soil and moss in the joints, and water stands there
       else if(ty<3.5)col*=1.-.55*tn*smoothstep(1.,.45,abs(c.y))*smoothstep(-1.,-.3,c.x)*smoothstep(1.,.5,c.x)*(.55+.45*vn(vWp.xz*23.)); // rubber
       else{float k=smoothstep(.05,.2,r);col=mix(col,vec3(.115,.105,.092)*(.5+.9*vn(vWp.xz*38.)),k);col*=1.-.5*smoothstep(.12,.02,abs(r-.1));more=smoothstep(.2,.4,r);} // hole

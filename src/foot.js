@@ -1,5 +1,6 @@
 // Without the car: walking at eye height, and flying. Both look round with the mouse (click first; drag also works) or the left and right arrows.
 // Positions as everywhere: x east, y north, h = heading (0 = east, a quarter turn = north), z = height of the eye.
+import { along, large } from './rides.js';
 import { both, level } from './levels.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), EYE = 1.68;
 
@@ -51,7 +52,7 @@ export function foot({ world, hits, solid, frame, car, cars, wrecks, step, canva
       const out = (bx, by, r) => { const dx = p.x - bx, dy = p.y - by, d = Math.hypot(dx, dy) || .001; if (d < r) { p.x += dx / d * (r - d); p.y += dy / d * (r - d); } };
       for (let i = 0; i < 2; i++) { const d = here.dist(p.x, p.y, p.up); if (d < .35) { const g = here.grad(p.x, p.y, p.up), m = Math.min(.5, .35 - d); p.x += g[0] * m; p.y += g[1] * m; } }
       if (!p.indoors) { things(p.x, p.y, .28, out); if (!!car.up === !!p.up || !both(car.x, car.y) && !both(p.x, p.y)) /* not when one is on the bridge and the other below */ { const R = car.ride, l = R ? R.half - .7 : 1.25, w = R ? R.wide + .32 : 1.15, n = Math.ceil(l / 1.3); for (let i = -n; i <= n; i++) out(car.x + Math.cos(car.h) * l * i / n, car.y + Math.sin(car.h) * l * i / n, w); }
-      for (const a of cars.concat(wrecks())) if (a.p && Math.hypot(a.x - p.x, a.y - p.y) < 8 && !!a.up === !!p.up) for (const u of a.type === 'bus' ? [-4.6, -2.3, 0, 2.3, 4.6] : [-1.2, 0, 1.2]) out(a.x + Math.cos(a.h) * u, a.y + Math.sin(a.h) * u, a.type === 'bus' ? 1.6 : 1.2); }
+      for (const a of cars.concat(wrecks())) if (a.p && Math.hypot(a.x - p.x, a.y - p.y) < 8 && !!a.up === !!p.up) for (const u of along(a.type)) out(a.x + Math.cos(a.h) * u, a.y + Math.sin(a.h) * u, large(a.type) ? 1.6 : 1.2); }
       // Count only ground actually covered, after walls and traffic push us
       // back. Lengthening strides keep the camera and footfalls together.
       const speed = Math.hypot(p.vx, p.vy);

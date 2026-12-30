@@ -2,8 +2,8 @@
 // Metres, y up, from the middle of its foot. Weights are judged. What stands on the ground must be 10 cm thick or more, or it sinks in a little.
 const table = [[5, 'cyl', .015, .34, 0, .735, 0], [1.5, 'cyl', .35, .035, 0, .37, 0], [9, 'cyl', .05, .21, 0, .051, 0]];
 // a car: body and cabin, and a ball at each wheel that skids over kerbs. t: its measures in cars.js
-export const carShape = (t, mass) => { const low = t.r * .7, mid = t.bus ? t.H - .3 : t.belt, w = t.W / 2 - .03; return [[mass * .8, 'box', t.L / 2 - .04, (mid - low) / 2, w, 0, (mid + low) / 2, 0], ...t.bus ? [] : [[mass * .06, 'box', t.L * (t.van ? .4 : .26), (t.H - mid) / 2, w - .14, -t.L * (t.van ? .08 : .07), (t.H + mid) / 2, 0]], ...[t.f, t.b].flatMap(x => [1, -1].map(s => [mass * .035, 'ball', t.r, x, t.r, s * (w - .1)]))]; };
-export const WEIGHTS = { small: 1000, hatch: 1250, estate: 1450, saloon: 1550, suv: 1700, van: 2000, ambu: 2900, poli: 1850, bus: 11000 };
+export const carShape = (t, mass) => { const low = t.r * .7, mid = t.big ? t.H - .3 : t.belt, w = t.W / 2 - .03; return [[mass * .8, 'box', t.L / 2 - .04, (mid - low) / 2, w, 0, (mid + low) / 2, 0], ...t.big ? [] : [[mass * .06, 'box', t.L * (t.van ? .4 : .26), (t.H - mid) / 2, w - .14, -t.L * (t.van ? .08 : .07), (t.H + mid) / 2, 0]], ...[t.f, t.b].flatMap(x => [1, -1].map(s => [mass * .035, 'ball', t.r, x, t.r, s * (w - .1)]))]; };
+export const WEIGHTS = { small: 1000, hatch: 1250, estate: 1450, saloon: 1550, suv: 1700, van: 2000, ambu: 2900, poli: 1850, bus: 11000, fire: 13500, ladder: 15000 };
 // half length and half width on the ground, to tell when somebody is about to touch it
 export const FEET = { bike: [.9, .3], rider: [.9, .35], walker: [.3, .3], table: [.35, .35], parasol: [.35, .35], folding: [.37, .32], chair: [.24, .22], picnic: [.92, .72], bin: [.27, .27], board: [.32, .22], tub: [.24, .24], heater: [.26, .26], closed: [.42, .42], bench: [.92, .34], sign: [.05, .05], stop: [.06, .2], bollard: [.1, .1], name: [.55, .05], planter: [.75, .4] };
 // Do two rectangles touch? [x, y, heading, half length, half width]; dx, dy from the first to the second

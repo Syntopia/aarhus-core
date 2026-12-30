@@ -4,8 +4,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LAYER as L } from './textures.js';
 import { Pen, meshOf, tilesOf } from './mesh.js';
 import { raw, rise, isHigh } from './levels.js';
+import { parkPaint } from './prispark-plan.js';
 import { custom, railing, riverside } from './river.js';
-import { repairs, drawRepairs, dents } from './repairs.js';
+import { repairs, drawRepairs, drawWear, dents } from './repairs.js';
 import { waterMaterial } from './water.js';
 import { W } from './weather.js';
 import { layPlains } from './distant.js';
@@ -35,7 +36,7 @@ function jetties(pen, polys, mine) {
 }
 // the paving, kerbs and paint of one tile: mine(x, y) tells what belongs to it, o is its zero point, list the repairs
 export function layGround(city, list, mine, o) {
-  const pen = new Pen(o);
+  const pen = new Pen(o); drawWear(pen, list, hex(FLOOR.road[2]), mine);
   Object.entries(FLOOR).forEach(([k, [y, lay, c]], i) => flat(pen, city.ground[k] || [], y - i * .0006, lay, hex(c), mine)); // rounding leaves slivers where two kinds overlap: each kind lies a hair lower than the one before
   for (const [a, polys] of city.lanes || []) { const c = Math.cos(a), s = Math.sin(a), i0 = pen.n; flat(pen, polys, 0, L.cobble, hex('#a3a19e'), mine); for (let i = i0; i < pen.n; i++) { const x = pen.P[i * 3], y = -pen.P[i * 3 + 2]; pen.U[i * 2] = -x * s + y * c; pen.U[i * 2 + 1] = x * c + y * s; } } // courses run across each street
   const G = hex('#aaa59b'), dark = hex('#8d8a84');
@@ -60,6 +61,7 @@ export function layGround(city, list, mine, o) {
   for (const [x, y, a, w, long = 2.6] of city.props.crossings) for (let v = -w / 2 + .5; v < w / 2 - .2; v += 1) mark(x - Math.sin(a) * v, y + Math.cos(a) * v, a, long, .5);
   for (const [x, y, a] of city.props.bays || []) for (const o of [-1.27, 1.27]) mark(x - Math.sin(a) * o, y + Math.cos(a) * o, a, 4.7, .1);
   for (const r of city.roads) if (r.d) for (const o of r.d) { let run = 0; const total = r.g.reduce((s, p, i) => i ? s + Math.hypot(p[0] - r.g[i - 1][0], p[1] - r.g[i - 1][1]) : 0, 0); for (let i = 1; i < r.g.length; i++) { const a = r.g[i - 1], b = r.g[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), h = Math.atan2(b[1] - a[1], b[0] - a[0]); for (let u = (6 - run % 6) % 6; u < l; u += 6) { const s = run + u; if (s < 9 || s > total - 9) continue; const e = o + (r.s || 0), near = s < 26 && r.d.length > 1 || s > total - 26 && r.d.length > 1; mark(a[0] + (b[0] - a[0]) * u / l - Math.sin(h) * e, a[1] + (b[1] - a[1]) * u / l + Math.cos(h) * e, h, near ? 6 : 2.4, .12); } run += l; } }
+  if (!city.shore) parkPaint(pen, mine, hex, L.asphalt); // the car park behind Prismet
   // stop lines and turn arrows in front of the signals; u metres forward, v metres to the left
   const sheet = (x, y, a) => { if (!mine(x, y)) return () => {}; const c = Math.cos(a), s = Math.sin(a); return (...q) => { const z = .013 + over(), p = (u, v) => [x + c * u - s * v, z, -(y + s * u + c * v)], [A, B, C, D = C] = q.map(k => p(...k)); pen.quad(A, B, C, D, [0, 1, 0], q.concat(q.length < 4 ? [q[2]] : []).flat(), W, L.asphalt, 0); }; };
   const arrow = (x, y, a, turn) => { const d = sheet(x, y, a), head = (u, v, t) => { const c = Math.cos(t), s = Math.sin(t), k = (m, n) => [u + m * c - n * s, v + m * s + n * c]; d(k(0, -.38), k(1.15, 0), k(0, .38)); }; d([-2.4, -.08], [.4, -.08], [.4, .08], [-2.4, .08]); if (!turn || /through|none/.test(turn)) { d([.4, -.08], [1.2, -.08], [1.2, .08], [.4, .08]); head(1.2, 0, 0); } for (const [t, s] of [['left', 1], ['right', -1]]) if (turn.includes(t)) { const e = /through/.test(turn) ? -1.1 : .24; const q = [[e, 0], [e + .16, 0], [e + .5, .75 * s], [e + .34, .75 * s]]; d(...(s > 0 ? q : [q[3], q[2], q[1], q[0]])); head(e + .42, .75 * s, 1.25 * s); } };

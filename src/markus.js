@@ -1,0 +1,36 @@
+// Sankt Markus Kirke (1935) on its hill above Vesterbro: dark red brick and red tiles, a steep plain gable, a heavy square tower under a low gabled roof with a gilt cross, and wings round a small court.
+// The outline is OpenStreetMap's, the roofs from the aerial photo. The tower, the gable and all heights are judged from five pictures on Wikimedia Commons (RhinoMind, Claus B. Storgaard, Gabriela Avram; CC BY-SA and CC BY) and three on Mapillary (peterleth, CC BY-SA). By rule: the walls round the court, the north side. The steps and the wall of boulders below are left out.
+import { workshop } from './workshop.js';
+import { arch, hex } from './kit.js';
+import { LAYER as L } from './textures.js';
+
+import { frame, rect, rise, tools } from './marks/kit.js';
+import { disc } from './masonry.js';
+
+const BRICK = hex('#7c3f31'), WALL = '#7c3f31', RIB = hex('#6b3529'), TILE = '#a14f36', WHITE = '#ece9df', TRIM = hex('#d5cfc0'), COPPER = '#7fae9c', GOLD = hex('#d8b04a');
+export function* build(city, mat, night) {
+  // u along the nave from the west, v towards the north
+  const shop = workshop(city, night), { pen } = shop, f = frame([-624.56, 512.65], .3195), P = [f(0, 0), f(29, 0), f(0, 15)], Z = Math.max(...P.map(p => rise(...p))), t = tools(shop, Z), K = (a, b, c, d) => t.kit(f(a, b), f(c, d)), roof = { col: TILE, lay: L.pantile, over: .3, verge: .12, trim: '#8a4434', wall: WALL, thick: .16 };
+  const wall = (k, h, y0 = -3) => { k.wall([0, k.L, y0, h], BRICK, L.brick); k.box(0, k.L, y0, .5, 0, .08, RIB, L.brick); }, pane = (k, u, w, y0, y1, o = {}) => k.win(u, w, y0, y1, { cols: 2, rows: Math.round((y1 - y0) / .55), frame: WHITE, trim: '#d5cfc0', tw: .12, tlay: L.stone, deep: .25, bar: .045, ...o });
+  // ---------- the nave: tall windows to the south, a plain gable to the west with the door ----------
+  const N = 29.2, D = 15.7, E = 6.4, T = 16.6;
+  { const k = K(0, 0, N, 0); for (let u = 9.4; u < N - 1.5; u += 3.6) { pane(k, u, 1.25, 1.7, 5.1); k.box(u + 1.55, u + 2.05, -3, 4.9, 0, .55, BRICK, L.brick); k.box(u + 1.5, u + 2.1, 4.9, 5.05, 0, .6, hex(TILE), L.pantile); } wall(k, E); k.box(0, N, E - .35, E, 0, .22, RIB, L.brick); }
+  { const k = K(N, D, 0, D); wall(k, E); }
+  for (const west of [1, 0]) { const k = west ? K(0, D, 0, 0) : K(N, 0, N, D), m = D / 2; if (west) { k.win(m, 2, .15, 2.6, { cols: 2, rows: 1, lit: null, deep: .45 }); k.rect(m - 1.05, m + 1.05, .1, 2.65, -.42, hex('#6f4428'), L.wood); for (let i = -3; i < 4; i++) k.box(m + i * .28 - .015, m + i * .28 + .015, .15, 2.6, -.42, -.39, hex('#4f2f1b'), L.wood); for (const s of [-1, 1]) { const o = disc(m + s * 3.6, 2, .5, 18); k.holes.push([o, .25]); k.pane(m + s * 3.6 - .55, m + s * 3.6 + .55, 1.45, 2.55, -.25, .6); } k.win(m, .95, 4.6, 7.4, { cols: 2, rows: 5, frame: WHITE, trim: '#d5cfc0', tw: .14, tlay: L.stone, deep: .28 }); } else for (const s of [-2.4, 2.4]) pane(k, m + s, 1, 3, 6.4);
+    k.wall([[0, -3], [D, -3], [D, E], [m, T], [0, E]], BRICK, L.brick); if (west) { k.ring([[m - 1.02, .1], [m + 1.02, .1], [m + 1.02, 2.62], [m - 1.02, 2.62]], [[m - 1.35, .1], [m + 1.35, .1], [m + 1.35, 2.95], [m - 1.35, 2.95]], 0, .12, TRIM, L.stone); for (const s of [-1, 1]) { const u = m + s * 3.6; k.ring(disc(u, 2, .5, 18), disc(u, 2, .72, 18), 0, .1, TRIM, L.stone); k.box(u - .03, u + .03, 1.5, 2.5, -.25, -.2, hex(WHITE)); k.box(u - .5, u + .5, 1.97, 2.03, -.25, -.2, hex(WHITE)); } k.ring(arch(m, 5.6, .1, 6.7, 'round'), arch(m, 5.86, .1, 6.7, 'round'), 0, .07, RIB, L.brick); for (let s = 0; s < 2; s++) k.box(m - 1.6 - s * .35, m + 1.6 + s * .35, -1, .12 - s * .16, 0, .8 + s * .4, hex('#8d8a84'), L.granite); } }
+  t.pitch([f(0, 0), f(N, 0), f(N, D), f(0, D)], E, T, { ...roof, bare: [1, 1] });
+  yield;
+  // ---------- the tower at the south-western corner ----------
+  { const g = [0, 6.5, -6.6, .3], H = 25.6, top = 28.2, r = rect(f, ...g), B = 18.4; t.round(r, (k, i) => { const m = k.L / 2; for (const y of [1.6, 9.4]) if (i !== 2 || y > 9) k.win(m, .75, y, y + 1.05, { cols: 2, rows: 2, frame: WHITE, trim: '#d5cfc0', tw: .12, tlay: L.stone, deep: .25 }); k.wall([0, k.L, -3, B], BRICK, L.brick); k.box(0, k.L, B - .02, B + .1, -.25, .03, RIB, L.brick); });
+    const up = rect(f, g[0] + .22, g[1] - .22, g[2] + .22, g[3] - .22); t.round(up, (k, i) => { const m = k.L / 2; for (const s of [-1.35, 1.35]) k.win(m + s, 1.25, 20.4, 24.7, { cols: 1, rows: 1, lit: null, deep: .35 }); for (const s of [-1.35, 1.35]) { k.rect(m + s - .7, m + s + .7, 20.3, 24.8, -.32, hex('#4c5a55'), L.metal); for (let y = 20.5; y < 24.7; y += .3) k.box(m + s - .62, m + s + .62, y, y + .09, -.32, -.2, hex('#5f716a'), L.metal); } const gable = i % 2 === 1; k.wall(gable ? [[0, B], [k.L, B], [k.L, H], [m, top], [0, H]] : [0, k.L, B, H], BRICK, L.brick); for (const s of [-1.35, 1.35]) k.ring([[m + s - .63, 20.4], [m + s + .63, 20.4], [m + s + .63, 24.7], [m + s - .63, 24.7]], [[m + s - .8, 20.23], [m + s + .8, 20.23], [m + s + .8, 24.87], [m + s - .8, 24.87]], 0, .07, TRIM, L.stone); if (gable) { k.box(m - .09, m + .09, 25.1, 27, .02, .12, GOLD, L.metal); k.box(m - .5, m + .5, 26.15, 26.33, .02, .12, GOLD, L.metal); } });
+    t.pitch(up, H, top, { ...roof, over: .12, bare: [1, 1] }); const p = f((g[0] + g[1]) / 2, (g[2] + g[3]) / 2); t.rod([...p, 28.2], [...p, 30.2], .04, '#3a3d3b'); t.bar([...f(3.1, -3), 29.9], [...f(4.1, -3), 29.9], .04, .25, '#c9a44c'); }
+  yield;
+  // ---------- the wing towards the north, the parish rooms and the eastern wing round the court ----------
+  { const E2 = 4.6, low = (a, b, c, d, e, top, o) => { const r = rect(f, a, b, c, d), long = b - a > d - c, q = long ? r : [r[1], r[2], r[3], r[0]]; t.round(r, (k, i) => { const n = Math.max(1, Math.round(k.L / 3.1)); if (!(o?.skip || []).includes(i)) for (let j = 0; j < n; j++) pane(k, k.L * (j + .5) / n, 1.2, 1.1, 2.9); const g = i % 2 === (long ? 1 : 0); k.wall(g ? [[0, -3], [k.L, -3], [k.L, e], [k.L / 2, top], [0, e]] : [0, k.L, -3, e], BRICK, L.brick); }); t.pitch(q, e, top, { ...roof, bare: [1, 1] }); };
+    low(14.6, 22.4, D - 2, 34.3, E2, 10, { skip: [0] }); low(16, 44.3, 25.3, 34.3, E2, 10, { skip: [3] }); low(36.4, 44.3, 11.8, 32, E2, 9.6, { skip: [2] });
+    { const r = [[22, 14], [29.2, 14], [29.2, 9.2], [32.6, 9.2], [32.6, 11.8], [37, 11.8], [37, 15.2], [30.1, 15.2], [30.1, 25.6], [22, 25.6]].map(p => f(...p)); t.round(r, (k, i) => { if (i === 8 || i === 6 || i === 3) for (let j = 0, n = Math.floor(k.L / 2.6); j < n; j++) pane(k, k.L * (j + .5) / n, 1.5, .5, 2.6); k.wall([0, k.L, -3, 3.4], BRICK, L.brick); }); t.top(r, 3.4, { col: '#5b5e60', edge: .1, rim: COPPER }); }
+    // small bays with copper roofs in the court
+    for (const [u, v] of [[25.6, 23], [26.6, 18.4], [24.6, 15.6]]) { const r = rect(f, u - 1.7, u + 1.7, v - 1.6, v + 1.6); t.round(r, k => { k.win(k.L / 2, 2.6, 3.6, 4.4, { cols: 3, rows: 1, frame: WHITE, deep: .1 }); k.wall([0, k.L, 3.3, 4.6], hex('#dfe0da'), L.brick); }); t.tent(r, 4.6, 5.9, { col: COPPER, lay: L.metal, over: .2 }); }
+    for (const [u, y] of [[10.3, 24], [10.3, 30]]) t.dormer(K(14.6, 34.3, 14.6, D), y - D - 5, 6.1, { w: 1.4, h: 1.1, o: -1.3, deep: 1.6, col: COPPER, roof: '#6fa391', round: false }); t.stack(f(20.6, 21), 7, 11.4, { a: f.a, w: .9, d: .7, col: WALL, lay: L.brick }); }
+  yield { ...shop.finish(mat, 64), lamps: [] };
+}
