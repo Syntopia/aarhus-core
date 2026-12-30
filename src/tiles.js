@@ -32,13 +32,14 @@ export function join(core, texts) {
 }
 
 // the grids. at(i, j) is a block: distances (0 to 255: 128 at the wall, 16 to a metre), then kinds
-export async function cells(tiles, [nx], [GW, GH, CELL]) {
-  const NX = Math.ceil(GW / SIDE), NY = Math.ceil(GH / SIDE), packed = (i, j) => tiles[(j >> 1) * nx + (i >> 1)].blocks[(j & 1) * 2 + (i & 1)], open = new Array(NX * NY).fill(null), used = new Float64Array(NX * NY), N = SIDE * SIDE, wall = new Uint8Array(N * 2).fill(1, N);
+export async function cells(tiles, [nx, ny], [GW, GH, CELL]) {
+  // two blocks to a tile each way, also where the inner town ends half way through one: the tile has the rest too, and nobody else does
+  const NX = nx * 2, NY = ny * 2, packed = (i, j) => tiles[(j >> 1) * nx + (i >> 1)].blocks[(j & 1) * 2 + (i & 1)], open = new Array(NX * NY).fill(null), used = new Float64Array(NX * NY), N = SIDE * SIDE, wall = new Uint8Array(N * 2).fill(1, N);
   const more = new Map(), id = (i, j) => (i + 500) * 1000 + j + 500; // blocks of the outer town, by their number; what is not here is a wall
   const extra = (i, j) => { const e = more.get(id(i, j)); if (!e) return wall; e.used = performance.now(); return e.open ||= gunzipSync(new Uint8Array(e.packed)); };
   let li = -1e9, lj = 0, last = wall; const at = (i, j) => { if (i === li && j === lj) return last; if (i < 0 || j < 0 || i >= NX || j >= NY) { li = i; lj = j; return last = extra(i, j); } const k = j * NX + i; used[k] = performance.now(); li = i; lj = j; return last = open[k] ||= gunzipSync(new Uint8Array(packed(i, j))); };
   // at the start the hand-made places ask all over the town, so everything is opened, by the browser and beside the page
-  await Promise.all(open.map(async (_, k) => { open[k] = new Uint8Array(await unzip(packed(k % NX, k / NX | 0)).arrayBuffer()); }));
+  await Promise.all(open.map(async (_, k) => { if (k % NX * SIDE >= GW || (k / NX | 0) * SIDE >= GH) return; /* outside the inner town: when somebody comes */ open[k] = new Uint8Array(await unzip(packed(k % NX, k / NX | 0)).arrayBuffer()); }));
   const raw = (i, j) => at(i >> 9, j >> 9)[(j & 511) * SIDE + (i & 511)];
   return { NX, NY, at, GW, GH, CELL,
     sdf: (i, j) => raw(i, j), kind: (i, j) => at(i >> 9, j >> 9)[N + (j & 511) * SIDE + (i & 511)],

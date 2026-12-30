@@ -34,6 +34,8 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/mindet.js`, `src/sydhavn.js` | Mindet 6; TRÆ with its red bridge, Kulbroen, Kultårnet and the houses beside them |
 | `src/citytower.js`, `src/dlg.js`, `src/domen.js` | Aarhus City Tower with Comwell; De Fem Søstre; the timber dome on Pier 2 |
 | `src/prismet.js` | Prismet on Silkeborgvej: two prisms of blue-green glass on either side of a dark slab, and the low brick house at their foot |
+| `src/named-plan.js`, `src/masonry.js` | Which named houses are built by hand and where; friezes, rose windows, stepped gables and spires they share |
+| `src/mejlborg.js`, `src/toldboden.js`, `src/europahuset.js`, `src/ridehuset.js`, `src/politi.js`, `src/johannes.js` | Mejlborg, the custom house, Europahuset, Ridehuset, the police station and Sankt Johannes Kirke; Sankt Pauls Kirke is `src/marks/pauls.js` |
 | `src/docks.js` | The harbour in the south: crane, tanks, silos, chimneys, containers |
 | `src/shapes.js` | Shapes the four above share: flat faces, columns, beams, pitched roofs |
 | `src/tour.js` | What the Tour is made with: curves, the unrest of the hand, the panel with name and help |
@@ -63,6 +65,8 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/plates.js` | Low street signs on two legs; the plates on the walls are in `src/buildings.js` |
 | `src/places.js` | The special places, markers on the map (the first nine also have a number key), with icon and importance |
 | `src/map.js` | The map: small in the corner; large, zoomable and clickable with a click on it or key P. Markers, groups, names |
+| `src/search.js` | The search field on the large map: narrows places, houses and streets down while one types |
+| `scripts/names.mjs` | The names it searches in, `public/data/names.bin`; run by `npm run outer` |
 | `src/chart.js` | What the map shows: land, water, streets by importance, tracks, trees, houses with shadows |
 | `src/boats.js` | The marina, and the pontoons in Bassin 7: jetties where the photo shows them, boats by rule, rocking when near |
 | `src/terraces.js` | Roof terraces on Aarhus Ø: floors, dividing walls, plants and furniture |
@@ -126,6 +130,9 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/light.js` | Light that knows the city: at the start the graphics card works out how much sky every spot sees and what colour the walls around throw back. Also the light that shops and lamps spill on the street at night |
 | `src/camera.js` | The hand behind the camera: unsteady hand, swing and lean in turns, dolly zoom when speeding up and braking (off by default, slider in the panel) |
 | `src/sound.js` | Web Audio mix for the engine, tyres, brakes, weather, footsteps, cafés, passing traffic, tram and bells. Starts at the first key or click. **M** turns it off |
+| `src/radio.js` | The car radio: button, card with the song's name, playing only in the car |
+| `scripts/radio.mjs`, `scripts/radio-songs.mjs` | Have the radio's songs made by ACE Music; their words and descriptions |
+| `public/radio/` | The songs (AAC, 112 kbit/s), fetched one at a time when the radio is on |
 | `src/street-sound.js` | Four voices shared by the moving train, tram wheels and flange squeal, pedestrian dodges, crossing clicks and harbour. The train and tram share the 4.4 s loop in tracks.mp3. The three reactions in startle.mp3 each occupy 0.48 s. The nearest intact pedestrian signal clicks with its walk phase, using the [Danish click pattern](https://www.retsinformation.dk/eli/lta/2023/426). Speaker locations and ship horn positions are approximations. |
 | `src/traffic-sound.js` | Selects up to four nearby engines by loudness. Pitch follows the change in distance to the listener. Ordinary traffic also has one bicycle freewheel and one bell in `src/ambience.js`. Horns, alarms and sirens run separately. |
 | `src/samples.js` | Makes short audio loops in memory, including separate sounds for rain on paving and the car roof |

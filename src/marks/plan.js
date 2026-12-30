@@ -5,6 +5,7 @@ export const MARKS = [
   { id: 'ceres', name: 'Ceres Corner', at: [-1161, 25], r: 60, far: 620, own: [464065150] },
   { id: 'ingerslev', name: 'Ingerslevs Boulevard', at: [-690, -1262], r: 200, far: 420, own: [] },
   { id: 'lukas', name: 'Sankt Lukas Kirke', at: [-836, -1240], r: 45, far: 900, own: [109264590, 109264589] },
+  { id: 'pauls', name: 'Sankt Pauls Kirke', at: [-221, -1108], r: 40, far: 900, own: [51264500, 1216733901, 1216733902, 1216999590] },
   { id: 'vandtaarn', name: 'Vandtårnet ved Ringgadebroen', at: [-1400, -1000], r: 35, far: 700, own: [90494971, 90494964] },
   { id: 'friheden', name: 'Tivoli Friheden', at: [-566, -2150], r: 180, far: 900, own: [223246188, 145039512, 915944805, 915944807, 1378266724, 1378266723] },
   { id: 'stadion', name: 'Aarhus Stadion', at: [-680, -2650], r: 150, far: 900, own: [618628988] },

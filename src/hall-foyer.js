@@ -72,7 +72,7 @@ export function build() {
   for (const [i, [u, w, z]] of [[1.7, -21.6, 4.1], [2, -23.5, 3.5], [2.2, 7.4, 3.4], [22.5, 15.6, 2.6]].entries()) { tub(h, u, w, 0, .5, .5, '#6a6963'); palm(h, u, w, .4, z, i + 5, { n: 17, len: 1.9 }); }
   h.people.push({ z: 0, way: [[2, 0], [9, -1], [9.4, -14], [9, -24]] }, { z: 0, way: [[8.6, 17], [8.9, 1], [17.5, -12]] }, [7, -25.1, 0, -PI / 2], [9.6, -25.1, 0, -1.4], [8.2, -28.3, 0, PI / 2], [6.6, 4.7, 0, PI / 2, 'sit'], [4.6, 3.8, 0, .6], [18.9, -5.4, 0, 0], [22.3, -5.8, 0, PI], { z: B1, way: [[22.5, -24], [22, 4]] }, { z: B2, way: [[21, 14], [21, -6]] }, [16.2, 2, B1, PI], [16.3, 3.1, B1, 3.4], [8, -27.3, B1, PI / 2], [9.2, -27.3, B1, 1.9]); for (const [u, w, i] of [[5.4, 10.6, 0], [5.4, 10.6, 1], [7, 14, 2], [6, -41.5, 0], [6.8, -38, 2]]) { const a = i * 2.1 + w; h.people.push([u + .8 * cos(a), w + .8 * sin(a), 0, a + PI, 'sit']); }
   h.ceiling([[IN - .2, W0], [D, W0], [D, W1], [IN - .2, W1]], H + .3, 0, '#ffffff', { to: h.lid });
-  return h.done({ box: [.1, D - .1, W0 + .1, W1 - .1, .1, H - .1], step: 1.8, view: [-7, -11, 3.5] });
+  return h.done({ box: [.1, D - .1, W0 + .1, W1 - .1, .1, H - .1], step: 1.8, view: [-.7, -3, 1.65, 0] /* the last: the height of the square outside */ });
 }
 export const art = () => sheet(AT, 1024, ({ on, g }) => {
   for (const [n, t] of [['hall', 'STORE SAL'], ['wc', 'LILLE SAL']]) on(n, (w, H) => { g.fillStyle = '#2b2725'; g.fillRect(0, 0, w, H); g.fillStyle = '#f1ece0'; g.font = '700 110px Helvetica, Arial'; g.textAlign = 'center'; g.fillText(t, w / 2, 120); });

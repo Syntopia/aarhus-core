@@ -328,6 +328,10 @@ test('the published tiles make a whole town', async () => {
   const read = f => fs.readFileSync(new URL(`../public/data/${f}.bin`, import.meta.url)), core = JSON.parse(zlib.gunzipSync(read('core'))), [nx, ny] = core.tiles;
   const tiles = Array.from({ length: nx * ny }, (_, k) => { const b = read(`tiles/${k % nx}_${k / nx | 0}`); let at = 20; const [text, ...blocks] = Array.from({ length: 5 }, (_, i) => b.subarray(at, at += b.readUInt32LE(i * 4))); assert.equal(at, b.length); return { text, blocks }; }), city = join(core, tiles.map(t => JSON.parse(zlib.gunzipSync(t.text))));
   for (const l of [city.buildings, ...Object.values(city.props), ...Object.values(city.ground)]) if (Array.isArray(l)) assert.ok(!l.includes(undefined)); assert.ok(city.buildings.every(b => Number.isFinite(b.H) && b.H > 0)); const g = await cells(tiles, core.tiles, city.grid); assert.equal(g.at(0, 0).length, 524288);
+  // no invisible walls: every street one can drive has room on it, right up to where the outer town's own tiles begin
+  const [X0, Y0] = core.frame, o = JSON.parse(zlib.gunzipSync(read('outer'))); for (const k of o.wards) { const [i, j] = (Array.isArray(k) ? k : String(k).split(/[_,]/)).map(Number); if (i >= 0 && j >= 0 && i < nx && j < ny) continue; const b = read(`wards/${i}_${j}`), blocks = []; let at = 20; for (let q = 0; q < 5; q++) { const l = b.readUInt32LE(q * 4); if (q) blocks.push(b.subarray(at, at + l)); at += l; } if (i >= -1 && j >= -1 && i <= nx && j <= ny) await g.add(i, j, blocks); }
+  const there = new Set(o.wards.map(String)), shut = []; let asked = 0; for (const k of o.wards) { const [i, j] = (Array.isArray(k) ? k : String(k).split(/[_,]/)).map(Number); if (i < -1 || j < -1 || i > nx || j > ny) continue; const b = read(`wards/${i}_${j}`), t = JSON.parse(zlib.gunzipSync(b.subarray(20, 20 + b.readUInt32LE(0)))); for (const r of t.roads || []) if (/^(primary|secondary|tertiary|residential|unclassified)$/.test(r.k)) for (const [x, y] of r.g) { const u = Math.floor((x - X0) / core.grid[2]), v = Math.floor((y - Y0) / core.grid[2]); const ti = u >> 10, tj = v >> 10; if (ti < -1 || tj < -1 || ti > nx || tj > ny || !there.has(ti + ',' + tj)) continue; asked++; if (!g.has(u >> 9, v >> 9) || g.sdf(u, v) === 0) shut.push([r.n, Math.round(x), Math.round(y)]); } }
+  assert.ok(asked > 1000, 'asked ' + asked); assert.deepEqual(shut.slice(0, 5), [], shut.length + ' places in streets are walls');
 });
 test('every tile of the outer town is there, whole, and its shop names are on the sheet', async () => {
   const read = f => fs.readFileSync(new URL(`../public/data/${f}`, import.meta.url)), o = JSON.parse(zlib.gunzipSync(read('outer.bin'))), words = new Set(o.words), far = JSON.parse(zlib.gunzipSync(read('far.bin'))), [nx, ny] = JSON.parse(zlib.gunzipSync(read('core.bin'))).tiles;
@@ -342,6 +346,12 @@ test('Viby Ringvej passes above Åhavevej: two levels where they cross, one on t
   const { over } = await import('../src/over.js'); let ramp = null; for (const [, kind, , ...g] of city.hills.over.decks) for (let i = 0; i < g.length && !ramp; i += 3) if (!kind && g[i + 2] > .8 && g[i + 2] < 1.6) ramp = [g[i], g[i + 1]]; assert.equal(L.level(...ramp, false), true); for (let a = -1000; a < 1500; a += 50) for (let b = -800; b < 1800; b += 50) assert.equal(over(a, b), 0);
   // nobody leaves a deck through its side, and a ramp has no step
   for (const [, , , ...g] of city.hills.over.decks) for (let i = 3; i < g.length; i += 3) { const l = Math.hypot(g[i] - g[i - 3], g[i + 1] - g[i - 2]); if (l > 2) assert.ok(Math.abs(g[i + 2] - g[i - 1]) / l < .45, `steep at ${g[i]}, ${g[i + 1]}`); }
+});
+test('the land seen from afar never lies over a street or the ground beside it', async () => {
+  const L = await import('../src/levels.js'), { widen } = await import('../src/tiles.js'), F = await import('../src/far.js'), open = f => JSON.parse(zlib.gunzipSync(fs.readFileSync(new URL('../public/data/' + f, import.meta.url)))), city = widen(open('core.bin'), open('outer.bin')); L.setHills(city.hills); const [X0, Y0] = city.frame; let seen = 0, worst = -9, where;
+  for (const d of F.unfold(open('far.bin'))) { if (Math.abs(X0 + d.i * 512 + 256) > 3000) continue; const { land, o } = F.layView({ k: d.k, x: X0 + d.i * 512, y: Y0 + d.j * 512, d }, city); if (!land) continue; assert.ok(land.position.every(Number.isFinite), `no numbers in tile ${d.k}`); const at = k => [land.position[k * 3] + o[0], -(land.position[k * 3 + 2] + o[1]), land.position[k * 3 + 1]];
+    for (let i = 0; i < land.index.length; i += 3) { const T = [0, 1, 2].map(k => at(land.index[i + k])); if ([0, 1].some(c => Math.abs(Math.max(...T.map(p => p[c])) - Math.min(...T.map(p => p[c])) - 32) > .01)) continue; /* the squares only, not streets and water */ for (const [a, b] of [[.33, .33], [.5, .5], [.5, 0], [0, .5], [.2, .6], [.6, .2]]) { const m = [0, 1, 2].map(k => T[0][k] * a + T[1][k] * b + T[2][k] * (1 - a - b)), up = m[2] - L.rise(m[0], m[1]); seen++; if (up > worst) { worst = up; where = m; } } } }
+  assert.ok(seen > 50000, seen); assert.ok(worst < 0, `${worst} m above the ground at ${where}`);
 });
 test('no house stands both in the inner town and in a tile of the outer one', () => {
   const read = f => fs.readFileSync(new URL(`../public/data/${f}`, import.meta.url)), first = f => { const b = read(f); return JSON.parse(zlib.gunzipSync(b.subarray(20, 20 + b.readUInt32LE(0)))); }, line = b => b.w.map(w => [w[0], w[1]]), low = l => l.filter(b => b.w?.length > 2 && !(b.y > .5)).map(b => ({ c: b.c, p: line(b) }));
@@ -536,6 +546,10 @@ test('the map of the outer town is drawn a tile at a time, so the game does not 
   finally { globalThis.Path2D = had; }
   const code = fs.readFileSync(new URL('../src/map.js', import.meta.url), 'utf8'); assert.match(code, /later\(\(\) => make\(t\)\)/);
 });
+test('every song on the car radio is there, with the name it was made under', async () => {
+  const { SONGS } = await import('../src/radio.js'), made = (await import('../scripts/radio-songs.mjs')).SONGS; assert.deepEqual(SONGS, made.map(s => [s.id, s.title, s.genre]));
+  for (const [id] of SONGS) { const n = fs.statSync(new URL(`../public/radio/${id}.m4a`, import.meta.url)).size; assert.ok(n > 1e6 && n < 4e6, id + ' ' + n); }
+});
 test('without rooms behind them the windows are still lit at night', () => {
   const code = fs.readFileSync(new URL('../src/rooms.js', import.meta.url), 'utf8'), lit = code.slice(code.indexOf('#ifndef NO_ROOMS')); assert.ok(lit.indexOf('#endif') < lit.indexOf('wNight);}}'), 'the plain light stays when the rooms are left out of the shader');
 });
@@ -545,4 +559,11 @@ test('bicycles have the parts the shader looks for, and chandeliers stay clear o
   for (const plain of [false, true]) { const g = bicycle(plain), part = g.attributes.part, p = g.attributes.position, have = new Set(); for (let i = 0; i < part.count; i++) have.add(part.getX(i)); assert.deepEqual([...have].sort((a, b) => a - b), [0, 1, 2, 3, 4, 10, 20, 33, 43, 50]);
     for (const z of [-1, 1]) for (const [x, y, w] of BIKE.grips(z)) { let d = 9; for (let i = 0; i < p.count; i++) if (part.getX(i) === 3) d = Math.min(d, Math.hypot(p.getX(i) - x, p.getY(i) - y, p.getZ(i) - w)); assert.ok(d < .03, 'the bars end where the hands take hold'); } }
   const s = new Stuff(null); chandelier(s); let r = 0; for (let i = 0; i < s.P.length; i += 3) r = Math.max(r, Math.hypot(s.P[i], s.P[i + 2])); assert.ok(r < .9 && s.P.every(Number.isFinite), 'the camera flies past 0.9 m from the middle');
+});
+
+test('the search on the map finds places, houses and streets, with and without Danish letters', async () => {
+  const { entries, search } = await import('../src/search.js'), { PLACES } = await import('../src/places.js'), { gunzipSync } = await import('node:zlib'), all = entries(PLACES, JSON.parse(gunzipSync(fs.readFileSync(new URL('../public/data/names.bin', import.meta.url))))), first = t => { const { hits } = search(all, t); return hits.length ? hits[0].kind + ' ' + hits[0].name : ''; };
+  assert.equal(first('mejl'), 'place Mejlborg'); assert.equal(first('Vestergade'), 'street Vestergade'); assert.equal(first('skt pauls'), 'place Sankt Pauls Kirke'); assert.equal(first('europahus'), 'house Europahuset'); for (const t of ['sønder alle', 'sonder alle', 'soender allé']) assert.equal(first(t), 'street Sønder Allé');
+  assert.ok(search(all, 'rådhus').total > 1); assert.deepEqual(search(all, 'radhus').hits.map(e => e.name), search(all, 'raadhus').hits.map(e => e.name)); assert.equal(search(all, '  ').total, 0); assert.equal(search(all, 'zzz').total, 0); assert.equal(search(all, 'vej').hits.length, 30);
+  assert.equal(all.filter(e => e.name === 'Mejlborg').length, 1, 'a place is not there twice'); for (const e of all) assert.ok(Number.isFinite(e.x + e.y), e.name);
 });

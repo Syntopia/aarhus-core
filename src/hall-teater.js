@@ -72,7 +72,7 @@ export function build() {
 
   // an evening's audience
   h.people.push(...house, [2, 4.7, 0, .1], [3.7, -4.9, 0, 1.0], [4.2, -4.1, 0, -2.1], { z: 0, way: [[2.4, -5.5], [2.2, 5.6]] }, { z: 4, way: [[1.6, -5], [1.6, 5]] }, [4.2, 3, 4, 2.6]);
-  return h.done({ box: [0, 27.6, -HW, HW, -.5, 13], step: 1.2, view: [-6, 0, 7], day: .9 });
+  return h.done({ box: [0, 27.6, -HW, HW, -.5, 13], step: 1.2, view: [-1.2, 0, 1.65, -.65], day: .9 });
 }
 
 // The ornaments are our own: leaves, scrolls and birds by rule, in the manner of the house, not a copy of its reliefs.

@@ -17,6 +17,7 @@ import { birds } from './birds.js';
 import { box, cyl, rod, merge, C as paint } from './props.js';
 import { pass } from './dents.js';
 import { far as further, lean as light } from './lean.js';
+import { WALLS } from './rail-plan.js';
 const hyp = (a, b) => Math.sqrt(a * a + b * b); // Math.hypot is slow and leaves waste behind
 const key = p => p[0] + ',' + p[1];
 function network(roads, ok) { // pieces of road between junctions
@@ -66,6 +67,8 @@ export function life(city, world, types, solid, night) {
   // the cars that stand by the street, by squares of 16 m
   const stood = new Map(), square = (x, y) => Math.floor(x / 16) + ',' + Math.floor(y / 16), stand16 = t => { const k = square(t.x, t.y); stood.has(k) ? stood.get(k).add(t) : stood.set(k, new Set([t])); }, unstand = t => { const k = square(t.x, t.y), l = stood.get(k); if (l?.delete(t) && !l.size) stood.delete(k); }, about = (x, y, n) => { const l = []; for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) for (const t of stood.get(square(x + i * 16, y + j * 16)) || []) l.push(t); return l; };
   const parkedCars = room(city.props.cars), berths = parkedCars => { const later = []; parkedCars.forEach((c, i) => { if (!c) return; const ok = takes(c, 1); if (ok === null) later.push(i); else if (!ok) parkedCars[i] = null; }); for (const i of later) if (!takes(parkedCars[i])) parkedCars[i] = null; return parkedCars; }; berths(parkedCars);
+  // the walls below the bridge over Spanien narrow the street as parked cars do, for good
+  const walls = WALLS.flatMap(([a, b, r]) => { const l = hyp(b[0] - a[0], b[1] - a[1]), n = Math.ceil(l / 4), h = Math.atan2(b[1] - a[1], b[0] - a[0]); return Array.from({ length: n }, (_, i) => ({ x: a[0] + (b[0] - a[0]) * (i + .5) / n, y: a[1] + (b[1] - a[1]) * (i + .5) / n, h, L: l / n, W: r * 2 })); }), walled = l => { for (const o of l) takes([o.x, o.y, o.h], 0, true, o); }; walled(walls);
   // the same seen by who drives there: metres free to the left (a, negative) and right (b), the narrowest over the next few metres
   const gap = (p, d, s, on) => { width.a = -99; width.b = 99; const n = p.free.length - 1; for (let m = -4; m <= on; m += 2) { const q = p.free[Math.max(0, Math.min(n, Math.round((d > 0 ? s + m : p.L - s - m) / 2)))]; width.a = Math.max(width.a, d > 0 ? q.a : -q.b); width.b = Math.min(width.b, d > 0 ? q.b : -q.a); } return width; };
   // parked cars stand still
@@ -259,7 +262,7 @@ export function life(city, world, types, solid, night) {
   // ---------- cars that stand where the map has none: left by the player, or shoved there. The street is narrower beside them, and the traffic steers round ----------
   const around = new Map(), rings = (m, see) => { const R = m.ride?.rings; if (!R || R.length === 1) return see(m.x, m.y, m.wide ?? 1.6); for (const u of R) see(m.x + Math.cos(m.h) * u, m.y + Math.sin(m.h) * u, m.ride.ring); };
   // what is free beside the line of a street is worked out again round (x, y), from all that stands there
-  const refit = (x, y) => { for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (const q of beside.get(slot(x + i * 6, y + j * 6)) || []) { q.a = -q.p.w / 2; q.b = q.p.w / 2; } for (const t of about(x, y, 2)) if (!t.up && !agents.left.includes(t)) takes([t.x, t.y, t.a], 0, true, t.heavy.bus && t.heavy); for (const o of agents.around) if (hyp(o.x - x, o.y - y) < 32) takes([o.x, o.y, o.h], 0, true, o); };
+  const refit = (x, y) => { for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (const q of beside.get(slot(x + i * 6, y + j * 6)) || []) { q.a = -q.p.w / 2; q.b = q.p.w / 2; } walled(walls.filter(o => hyp(o.x - x, o.y - y) < 32)); for (const t of about(x, y, 2)) if (!t.up && !agents.left.includes(t)) takes([t.x, t.y, t.a], 0, true, t.heavy.bus && t.heavy); for (const o of agents.around) if (hyp(o.x - x, o.y - y) < 32) takes([o.x, o.y, o.h], 0, true, o); };
   let heeded = 0; const heed = (dt, me) => { if ((heeded -= dt) > 0) return; heeded = .4; const now = new Map(); if (me.car && Math.abs(me.car.v) < .1) now.set(me.car, [me.car, me.car.ride]); for (const t of agents.left) now.set(t, [t.at || { x: t.x, y: t.y, h: t.a }, t.heavy, t.up]); for (const w of agents.wrecks) if (w.item && !now.has(w.item)) now.set(w.item, [w, w.item.heavy]);
     const redo = []; for (const [k, o] of around) if (!now.has(k)) { around.delete(k); redo.push([o.x, o.y]); }
     for (const [k, [p, t, up]] of now) { const o = around.get(k); if (o && hyp(o.x - p.x, o.y - p.y) < .35 && Math.abs(wrap(o.h - p.h)) < .15) continue; if (o) redo.push([o.x, o.y]); around.set(k, { x: p.x, y: p.y, h: p.h, up: up ?? !!p.up, L: t.L, W: t.W, bus: t.L > 6 }); redo.push([p.x, p.y]); }

@@ -4,6 +4,7 @@
 //   public/data/far.bin         plain houses, main streets, woods and water of all tiles: what one sees from afar, and the map
 //   public/data/outer.bin       outline, frame and the lie of the land: needed at the start
 // `node scripts/outer.mjs 3,-2 4,-2` makes only these tiles (and leaves the files of the others), --all makes every one again.
+import { names as allNames } from './names.mjs';
 import * as plan from '../src/marks/plan.js';
 import fs from 'node:fs'; import os from 'node:os'; import zlib from 'node:zlib'; import crypto from 'node:crypto';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
@@ -119,6 +120,7 @@ if (isMainThread) {
   const farOut = far.map(([i, j, c]) => { const at = [origin[0] + i * SIDE, origin[1] + j * SIDE], rel = r => r.map(p => [p[0] - at[0], p[1] - at[1]]), soft = (k, least, e) => (c.ground[k] || []).filter(p => Math.abs(area(p[0])) > least).map(p => steps(rel(slim(p[0], e))));
     return { i, j, h: c.buildings.filter(b => b.a > 45 && !b.open && b.gone !== 1 /* 2: built by hand once one is near, but on the map and seen from afar all the same */).map(b => [Math.round((b.H + (b.roof?.v ? Math.min(3, (b.RH || 3)) * .5 : 0)) * 2), b.look === 'estate' ? 3 : b.look === 'hall' || b.look === 'office' ? 5 : b.id % 3 === 0 ? 1 : 0, steps(rel(slim(b.r[0], .8)))]), g: soft('green', 400, 1.5), f: soft('field', 400, 1.5), w: soft('water', 60, 1), t: c.props.trees.filter((_, n) => n % 3 === 0).flatMap(p => [Math.round(p[0] - at[0]), Math.round(p[1] - at[1])]), r: c.roads.filter(r => !/footway|path|cycleway|track|steps/.test(r.k) && !(r.k === 'service' && !r.n)).map(r => [r.n, Math.round(r.w * 2), /primary|trunk|motorway/.test(r.k) ? 2 : /secondary|tertiary/.test(r.k) ? 1 : 0, steps(rel(slim(r.g, .8)))]) }; });
   const F = gz(JSON.stringify(farOut)); fs.writeFileSync('public/data/far.bin', F);
+  const NA = allNames([...city.buildings, ...far.flatMap(t => t[2].buildings)], [...city.roads, ...far.flatMap(t => t[2].roads)]), NB = gz(JSON.stringify(NA)); fs.writeFileSync('public/data/names.bin', NB); say('names to search for', NA.h.length, 'houses', NA.s.length, 'streets', (NB.length / 1e3 | 0) + ' KB');
   const v = hills.v.map(e => Math.round(e * 20)), H = { ...hills, v: v.map((e, q) => e - (q % hills.w ? v[q - 1] : 0)) }, O = gz(JSON.stringify({ area: total.map(fromC).map(R), words: [...words.keys()].sort(), sea: sea.map(p => p.map(R)), wards: names, hills: H, bounds: [i0, j0, i1, j1] })); fs.writeFileSync('public/data/outer.bin', O);
   say('far view', (F.length / 1e3 | 0) + ' KB, outline and land', (O.length / 1e3 | 0) + ' KB');
 }

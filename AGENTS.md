@@ -12,7 +12,7 @@ A browser driving game in the real Aarhus: old town, Aarhus Ø, Øgaderne, Trøj
 - Number plates look Danish. One-way streets carry "Ensrettet" signs.
 - Streets that pass over each other must not meet at grade. Sankt Clemens Bro lies above Åboulevarden: see `src/levels.js`.
 - Do not model from Google Street View; its terms do not allow it.
-- Never print, log, commit or ship the key in `.env.local`. Only use it when the user has said so.
+- Never print, log, commit or ship the keys in `.env.local`. Only use it when the user has said so.
 
 ## Coordinates
 
@@ -57,6 +57,7 @@ Built 27 December 2026. The town of before is the **inner** one, read whole at t
 - Files: `public/data/wards/x_y.bin` (one tile), `far.bin` (plain houses, main streets, woods and water of all: the view from afar and the map; 0.7 MB after the start), `outer.bin` (outline, terrain, sea, shop names, raised streets; 0.13 MB at the start). `scripts/ward.mjs` makes a tile, with rules for villas, terraced houses, flats, estates, halls and offices (`SUBURB` in `src/buildings.js`).
 - To extend: another rectangle in `OUT` in `scripts/outer.mjs`, its boxes in `scripts/fetch-osm.sh`, and `DEM` in `scripts/fetch-terrain.mjs` if it reaches further. Nothing is added to the start but terrain.
 - In the game `src/wards.js` keeps two rings round whoever is followed: `near` (all of a tile) and `sight` (far view), both in `SPAN` in main.js. A tile comes in parts (`PARTS`), each joining in a picture of its own. **Whatever must know of a tile needs an add and a remove**: grids, maps, walls for flying, houses, plain houses, street things, streets, parked cars, lights, loose things. Fly away and back and compare counts (`world.block.length`, `homes.all.length`): they must be the same.
+- The inner town ends half way through its last tiles in the north and east. Their files hold the grids of the whole tile, and `cells` in `src/tiles.js` must read two blocks to a tile. Until 30 December 2026 it left out the last row and column, so an invisible wall 256 m deep lay across Randersvej and every other street at y 1939. `npm test` checks that no street is a wall.
 - `city` holds only the inner town. For streets out there use `abroad` in main.js or `outer.street`, which also knows tiles that are not loaded.
 - Anything that moves the player far goes through `travel` in main.js: it waits for the tiles and shows a short line. A tile that is missing counts as a wall.
 - A house belongs to the inner town by **place** (`seen` in `scripts/outer.mjs`), not only by its number: the inner builder cuts some into parts and steps with numbers of their own. Without that, 222 stood in both, some with their walls flickering through each other. `npm test` checks.
@@ -79,6 +80,7 @@ Built 27 December 2026 after the user's pictures in `data/references/` (referenc
 - The water tower on Randersvej and Archouse, once Unity Aarhus (`randersvej.js`, 28 December 2026), are after five pictures from the user. Archouse steps down from 28 to 7 storeys: `SPLIT` has its pieces and `STEPS` their storeys, which the tiles and the far view follow too. The school beside them is yellow by `TAGS`.
 - A football match is played on Aarhus Stadion (28 December 2026). `src/football.js` is the game as plain numbers (runs in node, `npm test`), `src/match.js` draws it: players moved by the shader, ball, nets, score, and people on the seats who rise at a goal. Only while somebody can see into the bowl. It is AGF against Brøndby and begins at 2 to 0, as the user asked; the kits are those the user named for the match of 22 March 2026: AGF white, dark blue, dark blue; Brøndby blue with a yellow pattern, blue, yellow. How the pattern runs is by rule. No club badges or advertisements; there is no sound of it. The pitch lies several metres above the ground of the map, so mind a camera's height there. What moves at a landmark goes to `taa.js` through `extra.folk`.
 - City Vest (`cityvest.js`, 28 December 2026) is after four photos from the user: light concrete, a frame tower, the coloured wall with its name. The ground falls 9 m along it. The eastern and northern fronts are by rule.
+- The far view's land is squares of 32 m, which cut across hollows: until 30 December 2026 it buried Strandvejen by 1.2 m and touched some twenty other streets. `sink` in `src/far.js` lowers each corner until the squares round it lie below the real ground; `npm test` checks.
 - The far view and the map leave out only houses with `gone: 1`, so that landmarks drawn by a module show there too.
 - **The outer town's tiles lay no rails inside the inner town** (`ctx.town` in `ward.mjs`): `src/railway.js` does, down in the cutting. Until 28 December 2026 both did, and tracks lay across Bruuns Bro. `npm test` checks.
 - Skejby hospital (`auh.js`): the white ward blocks are two long stepped outlines (`OVER`) on top of the brick wings, from the aerial photo. Its two bridges to the Forum stand on one pier each in the tiles (`SPLIT`), so one can pass below.
@@ -148,8 +150,10 @@ Built 27 December 2026 after the user's pictures in `data/references/` (referenc
 - Round houses in the harbour count as silos (`silo` in build-data): `gone: 2`, drawn without windows. The harbour is asphalt (`QUAYS`), the rail yard `ballast`.
 - Measured: outlines, tracks, platforms, bridges, roofs of the station, the glass roofs on Bruuns Galleri. Judged from the user's photos: facades, train hall, signs. By rule or guessed: containers, huts, lamps, the trains' look and timetable, tank heights without a number in the map. The inside of the shopping centre is not modelled.
 - The aerial photo covers x −600 to 550 and y above about −840, and that part has been compared: roof colours, the round car park with its open middle, car parks (`southern` in build-data; the bus station and the station square are kept out), trees and scrub (`south` and `shore` in `crowns.json`). Godsbanen west of that and the rest of the harbour have not. The photo shows building sites at Frederiks Hus, RØST and by the round car park; what stands there now is from OpenStreetMap.
-- Google Earth and Street View pictures were given for this area; they were not modelled from. That holds for those of the two bridges over Spanien too (30 December 2026).
-- The bridge over Spanien is one deck for all tracks (`DECK` in `src/rail-plan.js`), the freight line's beside it 7.4 m wide (`SPURHALF`). Outlines are OpenStreetMap's, checked on the aerial photo. By rule: concrete, thickness, railings, columns. Until 30 December 2026 only the tram's two tracks had something below them, and the freight track's sleepers hung in the air.
+- Google Earth and Street View pictures were given for this area; they were not modelled from. That holds for those of the two bridges over Spanien too (30 December 2026). Mapillary has open pictures of both (CC BY-SA, panorama of 4 April 2025 at 56.150865, 10.210257); reference only.
+- The two bridges over Spanien were rebuilt on 30 December 2026 after open pictures on Mapillary (peterleth, 4 April 2025). The northern one is one deck for all tracks (`DECK` in `src/rail-plan.js`): closed concrete with a high edge, and below it from the west a passage for people, one lane, and the broad way beside a row of columns. The freight line's is 7.4 m wide (`SPURHALF`), slender, on pairs of round columns.
+- What stands below them is `WALLS`, `COLUMNS` and `PAIRS` in `src/rail-plan.js`, read by `src/railway.js`, by build-data (so that people keep clear) and by `src/life.js` (`walled`: the walls narrow the street for cars and bikes). After a change there run `npm run data`. Outlines are OpenStreetMap's, checked on the aerial photo; heights, thickness, sheet piles, boards and lamps are judged or by rule. The road signs on the northern side are one drawn sheet (`signs`), after the same pictures.
+- On 30 December 2026, before and after at two places there: 23.9 and 20.5 ms, then 23.4 and 20.2. With the road signs since added: 22.8 and 19.5. In about 500 s of traffic nobody went through a wall. When testing, keep the player off the roadway: the cars wait for whoever stands there.
 
 ### Things OpenStreetMap does
 
@@ -221,7 +225,7 @@ Read positions and storey heights from `data/city.json` rather than typing them.
 - A new room: `src/hall-<id>.js` with `build()` that returns `h.done(…)`, a line in `HOUSES` in `src/hall-work.js`, one in `HALLS`, and three in `src/places.js` (`AREAS`, `LOOK`, `INSIDE`).
 - Coordinates: u in through the door, w to the left, z up from `base`. A wall from a to b is seen from its left. A hole lower than 1.9 m still stops people; give `stop: false` and use `h.stop` where a wall is made of two pieces.
 - Light: `bake` in `src/hall-shapes.js` follows 48 rays from each point of a grid through two bounces, once for the sky and once for the lamps. The hour only changes their colours. `glow` and `bright` in `HALLS` set how strong they are.
-- The town behind the glass is a cube picture of the real one, taken when one comes in or the sky changes. So a window far from that point (`view`) shows it slightly shifted.
+- The town behind the glass is a cube picture of the real one, taken when one comes in or the sky changes. So a window far from that point (`view`) shows it slightly shifted. A fourth number in `view` is the height of level ground outside: then the shader (`far` in `src/hall-room.js`) finds the spot of the ground one would really see, the picture is taken from the eye's height, and again when one goes up or down 1.8 m (about 0.13 s). The foyer, the theatre and the town hall have it since 30 December 2026; before that the ground seemed to lie several metres too low. `byDoor` is a second place for whoever stands near the entrance.
 - Measured: outlines, storey heights and doors as in the map. From photos seen online (sources in each file; none is kept): materials, colours, stairs, galleries, lamps. By rule or guessed: furniture, books, pictures (our own drawings), visitors, rooms behind closed doors. Vor Frue Kirke has three churches; only the crypt can be entered. The merchant's rooms in Møntmestergården put a parlour and a grocer's shop from different houses of the museum side by side.
 - Dokk1's door is up on the terrace. `src/ledge.js` makes the terrace and all four fans of steps walkable; the street below stays as it was. Floors there are worked out on a grid the first time one steps up (about 25 ms).
 - Salling Rooftop is in the open town, not a scene: a ledge like the ring of ARoS. The lift stands in Søndergade by Starbucks (its place there is made up) and in the glass pavilion on the roof. A ledge's `gate` is such a lift. Outline and height are from OpenStreetMap, which puts the roof at 20 m. `src/rooftop-plan.js` has all levels (`DECK` 20.62, `HIGH` 24.2, `LOOK` 25.1) and what one can stand on, `src/rooftop.js` the look: seat boxes of timber, a tiled plaza, stage, terraces, lookout stair, pines. The plan was redone on 27 December 2026 after the user's photos; positions are judged. It is fetched last of all and its guests exist only while somebody is near.
@@ -254,6 +258,17 @@ Built 28 December 2026 after pictures from the user (reference only).
 - Lighthouse and its wings in `src/oe.js` were redone the same day after two pictures: white bands that branch and join, glass balconies, bluish glass. The outline of each storey is the map's; how the bands branch is by rule.
 - `paneMesh(glass, coat)` in `src/rooms.js` gives a pane a coating: colour and how much it mirrors.
 - Panes that stand back from a facade need a face above and at the sides, or one sees the sky through the slit (TRÆ, `wide` in `src/sydhavn.js`).
+
+### Seven named houses
+
+Built 30 December 2026 after open pictures on Wikimedia Commons and Mapillary (reference only): Mejlborg, Toldboden, Europahuset, Ridehuset, the police station (`politi.js`), Sankt Johannes Kirke, and in the outer town Sankt Pauls Kirke (`src/marks/pauls.js`).
+
+- `src/named-plan.js` says which houses the first six draw and where they are; main.js fetches them with `raise` once all houses stand, and their plain stand-ins show until then. `src/masonry.js` has what they share: round-arched friezes, rose windows, stepped gables, turned spires.
+- A pitched roof with `verge: 0` lies in the plane of its own gable and flickers: use .03. Where a gable has a window, let the roof end .6 m behind it, or its own gable stands behind the glass.
+- Toldboden's tower starts 6 m up, on a low part between the wings. That part needs its own walls: until 30 December 2026 it had only a roof, and one looked in below the tower.
+- Sankt Pauls Kirke stands on ground that climbs 2.5 m; the front decides its height, and the parish hall has its own.
+- Measured: outlines, and heights where OpenStreetMap has them. Judged: the rest of what a picture shows. By rule: sides no picture shows. The coat of arms at the police station is left out.
+- Same day, 1400 × 800, before and after in turn, twice, at five of them: 35.3 to 37.0 ms and 35.6 to 37.9.
 
 ### Navitas
 
@@ -515,6 +530,16 @@ Built 28 December 2026 after a photo of a bus from the user.
 - By rule: who sits where, clothes, hair. No company name or logo.
 - Same day, 1400 × 800, before and after in turn at six places: 18.8 to 42.0 and 19.0 to 41.1 ms; Low 7.3 to 12.5 and 6.5 to 12.1. Filling the picture with a bus's side: 1.6 and 4.3 ms.
 
+### The car radio (`src/radio.js`)
+
+Built 30 December 2026 at the user's wish: `N` turns it on and off, `J` is the next song, and it has a button at the top and two in the phone's menu.
+
+- Nine songs, `coastroad` first (the user's wish). The user chose them by ear on 30 December 2026, taking out twenty others. Seven more are written but not made (`NEXT` in `scripts/radio-songs.mjs`): mariachi, two of minimalism, a solo piano, a jazz ballad and two Nordic piano pieces with hymn-like tunes, all instrumental. The daily quota on Hugging Face ran out after about seventeen songs in a day. New ones have English words or none. Have at most two made at once: with three, one ran out of time in the queue. Words and descriptions are ours, in `scripts/radio-songs.mjs`; `node scripts/radio.mjs <id> [seed]` has one made by ACE Music V1 Flash on Hugging Face (about a minute; it uses the user's GPU quota and `HF_TOKEN` in `.env.local`, under the same rule as the other key: only when the user has said so) and packs it with macOS' `afconvert`. The untouched files are in `data/radio`, the packed ones in `public/radio`.
+- Its licence claims no rights in the songs. No singer or artist may be named or imitated. The credit "ACE Music" stands under Help and in the README; keep it.
+- It is off at the start, and nothing is fetched before somebody turns it on; then one song as it plays. So `figures.mjs` leaves the songs out of the megabytes on the start screen.
+- It plays only in the car, not in the Tour, and goes on where it was. It is an ordinary `<audio>` element outside the game's own mix; `S.sound` sets its strength too. A browser wants a real press first: a test needs Chrome's `--autoplay-policy=no-user-gesture-required`.
+- `SONGS` stands in both files; `npm test` compares them and looks for the files.
+
 ### Bicycles
 
 Built 28 December 2026 after two pictures from the user.
@@ -612,10 +637,13 @@ Space jumps while walking (`leap` in `src/foot.js`): about half a metre, once fo
 Three modes, `E` walk (or into the car beside one), `X` fly, `C` changes the camera in the car. `src/foot.js` holds walking and flying, `src/places.js` the special places (the first nine have a number key) and `src/map.js` the map: small in the corner, large when clicked or with `P`.
 
 - Driving and walking collide with the distance map (`world.dist`) and round obstacles (`world.block`). Flying uses `solids()`, which knows the height of each house.
+- In the car a drag with the mouse turns the camera round it, or the head in the windscreen view, and it glides back when let go (`glance` in main.js, 30 December 2026, the user's wish). Not on touch, where swipes were rejected.
 - `who()` in main.js is whoever is being followed: car, walker or flyer. Use it, not `me`, for anything around the player. `me` is always the car.
 - On the large map a click goes to the nearest street within reach: `goal` in main.js, in the car only streets with room for it, and on the level the street belongs to (Sankt Clemens Bro). The places are markers there. The map is drawn from `city.ground` as vectors when it rests, and stretched from the last picture while it moves; a new kind of ground needs a colour in `GROUND` in `src/chart.js`.
 - `src/chart.js` draws the town (`plan`) and the open land, sea and plain houses round it (`around`). Shadows follow the real heights of the houses. `NAMES` lists the buildings that get the landmarks' colour, beside the places marked `solid` in `src/places.js`.
 - A new place needs a line in `LOOK` in `src/places.js`: icon, importance (1 to 3: how soon its name shows) and perhaps `solid`. Without one it is a plain dot. Markers that would cover each other become one with a number; a click on it zooms in (`group`, `press` in `src/map.js`).
+- The search field (`src/search.js`, 30 December 2026, the user's wish) looks through the places, 637 houses and 1273 streets with a name in OpenStreetMap, in the whole town. `public/data/names.bin` (23 KB, `scripts/names.mjs`, made by `npm run outer`) is fetched when somebody turns to the field, not at the start. While something is typed, only what was found keeps its marker. Arrow keys show a result on the map, Enter or a click goes there; Cmd or Ctrl and F turns to the field. å, æ and ø may be written aa, ae, oe or a, ae, o, and skt finds Sankt. Addresses are not in it.
+- Two fingers zoom the large map, also when they come down on markers, and Safari's own page zoom is held back there (30 December 2026).
 - The large names of the parts of town (`PARTS` in `src/map.js`) are placed by eye.
 - A place has a point to stand at and a point to look at. In the car one lands on the nearest road, so a place on a promenade can be up to 90 m off.
 

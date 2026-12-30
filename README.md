@@ -39,5 +39,8 @@ The code is [MIT](LICENSE). Data and people have their own licences:
 - Heights: Aarhus Kommune, 3D-bymodel 2006, CC0. The terrain of the outer town: [Mapterhorn](https://mapterhorn.com), CC BY 4.0, made from Danmarks Højdemodel, © Klimadatastyrelsen.
 - Roof colours, trees and courtyards: read from the GeoDanmark orthophoto, Klimadatastyrelsen. The photo is not included.
 - About 40 facade colours: read from [Panoramax](https://panoramax.fr) street photos, CC BY-SA 4.0. No photo is included.
+- The two railway bridges over Spanien: modelled by hand after street photos on [Mapillary](https://www.mapillary.com) by peterleth, CC BY-SA 4.0. No photo is included.
+- Mejlborg, Toldboden, Europahuset, Ridehuset, the police station, Sankt Pauls Kirke and Sankt Johannes Kirke: modelled by hand after photos on [Wikimedia Commons](https://commons.wikimedia.org) by RhinoMind, Gardar Rurak, Villy Fink Isaksen, Kenny Arne Lang Antonsen, Stan Shebs and Carsten Wiehe, CC BY-SA 3.0 and 4.0, and on Mapillary by beer119, tryl, peterleth, jenspeterhansen and railorama, CC BY-SA 4.0. No photo is included.
 - People: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT ([licence](public/people/LICENSE.md)). Their poses when they stand, talk and phone: read from [Mixamo](https://www.mixamo.com) clips, © Adobe; the clips are not included.
+- Songs on the car radio: written for the game and made with [ACE Music](https://acemusic.ai) (ACE Music v1 Flash). They are computer-made; no real singer is heard or imitated.
 - Drawn with [three.js](https://threejs.org), MIT. Physics by [Rapier](https://rapier.rs), Apache 2.0.
