@@ -148,7 +148,8 @@ Built 27 December 2026 after the user's pictures in `data/references/` (referenc
 - Round houses in the harbour count as silos (`silo` in build-data): `gone: 2`, drawn without windows. The harbour is asphalt (`QUAYS`), the rail yard `ballast`.
 - Measured: outlines, tracks, platforms, bridges, roofs of the station, the glass roofs on Bruuns Galleri. Judged from the user's photos: facades, train hall, signs. By rule or guessed: containers, huts, lamps, the trains' look and timetable, tank heights without a number in the map. The inside of the shopping centre is not modelled.
 - The aerial photo covers x −600 to 550 and y above about −840, and that part has been compared: roof colours, the round car park with its open middle, car parks (`southern` in build-data; the bus station and the station square are kept out), trees and scrub (`south` and `shore` in `crowns.json`). Godsbanen west of that and the rest of the harbour have not. The photo shows building sites at Frederiks Hus, RØST and by the round car park; what stands there now is from OpenStreetMap.
-- Google Earth and Street View pictures were given for this area; they were not modelled from.
+- Google Earth and Street View pictures were given for this area; they were not modelled from. That holds for those of the two bridges over Spanien too (30 December 2026).
+- The bridge over Spanien is one deck for all tracks (`DECK` in `src/rail-plan.js`), the freight line's beside it 7.4 m wide (`SPURHALF`). Outlines are OpenStreetMap's, checked on the aerial photo. By rule: concrete, thickness, railings, columns. Until 30 December 2026 only the tram's two tracks had something below them, and the freight track's sleepers hung in the air.
 
 ### Things OpenStreetMap does
 
@@ -209,6 +210,11 @@ Read positions and storey heights from `data/city.json` rather than typing them.
 - To look at it: `scripts/aros-look.js` (`await a.into(); a.at(s, t, height, to s, to t, to height); a.tone(3)`). To test every door, stair and floor: `scripts/aros-walk.js`.
 - On 26 December 2026, 1512 × 770: 6 to 8 ms per picture inside, 24 in the ring, 26 to 28 in the town beside it. The start of the game grew by 12 KB gzipped for both insides; ARoS itself is 58 KB, fetched near its door.
 
+### ARoS from outside, and the view out of it
+
+- What one sees through ARoS' glass from the street is a simple copy of the hall in `src/aros.js`, with the curves, floors, bridges and stair of `src/aros-plan.js`. Change a storey there and both follow. Everything must stay behind the glass, and its roof needs beams that show from below.
+- The town behind the glass inside is taken from the height of the floor one stands on, anew at each floor (`look` in `src/aros-door.js`). Until 30 December 2026 it was always from 13 m up, which felt far too high at the entrance.
+
 ### The other rooms, Dokk1's terrace and Salling Rooftop
 
 - `src/halls.js` is the table of seven rooms: Rådhuset, Aarhus Teater, the tropical house, Dokk1, Musikhuset, Sankt Nikolaj (the crypt church below Vor Frue Kirke) and Møntmestergården in Den Gamle By. All share one shader, one worker and one kind of light; the cathedral and ARoS are older and have their own.
@@ -221,7 +227,7 @@ Read positions and storey heights from `data/city.json` rather than typing them.
 - Salling Rooftop is in the open town, not a scene: a ledge like the ring of ARoS. The lift stands in Søndergade by Starbucks (its place there is made up) and in the glass pavilion on the roof. A ledge's `gate` is such a lift. Outline and height are from OpenStreetMap, which puts the roof at 20 m. `src/rooftop-plan.js` has all levels (`DECK` 20.62, `HIGH` 24.2, `LOOK` 25.1) and what one can stand on, `src/rooftop.js` the look: seat boxes of timber, a tiled plaza, stage, terraces, lookout stair, pines. The plan was redone on 27 December 2026 after the user's photos; positions are judged. It is fetched last of all and its guests exist only while somebody is near.
 - The narrow walk that juts out over Søndergade is `BRIDGE` in `src/rooftop-plan.js`: 3 m wide, boards with gaps on dark steel, clear frameless sides, and one square pane only at the far end. After two photos from the user; its length (7.4 m) is judged.
 - Dokk1 (`src/hall-dokk.js`, 27 December 2026) is after nine photos from the user: the ramp of four parts climbs towards the harbour with the stair along its side, the hall with Gongen lies above it, information desks below the copper globes. Furniture and shelves are placed by rule.
-- Musikhuset's foyer (`src/hall-foyer.js`) is after five photos from the user: the glass stands upright to the eaves and only the strip above leans in, as outside; closed white balconies on two storeys, PH's lamps in rows. Storey heights, stair, bar and the lamps' exact places are judged. The side arms and the newer lower foyer are left out.
+- Musikhuset's foyer (`src/hall-foyer.js`) was rebuilt on 30 December 2026 after a plan of the house and a photo from the user, beside the five of before: 25 m deep, bar and long balcony at the right-hand end as one comes in, a stair in the middle, stage and piano to the left. The glass stands upright to the eaves and only the strip above leans in, as outside; PH's lamps hang in rows. Measured from the plan: depth, where bar and stair lie. Judged: storey heights, the lamps' exact places. The side arms and the newer lower foyer are left out.
 - `eye` in `src/halls.js` is how much light is let in: the mean light where one stands is brought down to .62, over about half a second, never up. Do not brighten a room by raising `glow` until it clips; the town hall was blown out that way. The panes behind a room's doors are drawn too, so that one does not look out into nothing.
 - In every room the scan for overlapping faces (`z.scan({ scene: dev.nave.inn.scene })`) left only specks on 27 December 2026. Put boxes that stand on a wall 2 to 3 cm into it.
 - The theatre's auditorium (`src/hall-teater.js`) is after four photos from the user (27 December 2026): gold-brown damask, two fronts of cream and gold relief on thin white columns, crystal lamps in each bay, brown leather seats, dark doors, a dark disc with swans in the ceiling, a closed gold curtain. The ornaments are our own, by rule. There is no third ornamented front: above the upper tier are only walls and the control box.
@@ -241,6 +247,13 @@ Built 28 December 2026 after pictures from the user (reference only).
 - `growth` in `src/hedge.js` puts leaves on roofs, walls and tubs.
 - Measured: outlines, the bridges' lines, the dome's circle and height. Judged: the rest of what a picture shows. By rule: sides no picture shows. Each file's first lines say which. The user also sent Google Earth pictures of the pier and De Fem Søstre; they were not modelled from. Only Kulbroen and its bridges can be walked on; the dome and City Tower's terrace cannot be entered.
 - On 28 December 2026, phone settings, last commit and this in turn, twice: station 10.3 and 13.4 ms, then 10.4 and 10.6; Sankt Clemens Bro 10.2 and 10.8, then 10.1 and 10.2; at the dome 7.6 and 7.6, then 8.5 and 7.7; at City Vest 8.8 and 9.2, then 10.8 and 9.0. Computer settings were only compared at the station, before City Vest and the dome: no difference.
+
+### Prismet and Lighthouse
+
+- `src/prismet.js` (30 December 2026) is after three pictures from the user: two glass prisms on a dark core, sloping glass roofs, the low brick house beside them. Outlines and the dark core's height from the map, the roofs' fall from the aerial photo; storeys, bays and colours judged; the northern side and what stands on the roofs by rule. No tenant's sign.
+- Lighthouse and its wings in `src/oe.js` were redone the same day after two pictures: white bands that branch and join, glass balconies, bluish glass. The outline of each storey is the map's; how the bands branch is by rule.
+- `paneMesh(glass, coat)` in `src/rooms.js` gives a pane a coating: colour and how much it mirrors.
+- Panes that stand back from a facade need a face above and at the sides, or one sees the sky through the slit (TRÆ, `wide` in `src/sydhavn.js`).
 
 ### Navitas
 

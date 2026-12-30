@@ -78,7 +78,7 @@ import { cathedral } from './church.js';
 import { aros as museumInside, LEDGES } from './aros-door.js';
 import { HALLS } from './halls.js';
 import { SALLING } from './rooftop-plan.js';
-import { CITY, DLG, DOME, DOMES, HARBOUR, KULBRO, PIER, SOUTH } from './sydhavn-plan.js';
+import { CITY, DLG, DOME, DOMES, HARBOUR, KULBRO, PIER, PRISM, SOUTH } from './sydhavn-plan.js';
 import { DOKK } from './ledge.js';
 import { ROUGH, paving, sound } from './sound.js';
 import { panel, remembered } from './panel.js';
@@ -225,7 +225,7 @@ async function start() {
   world.kind = (x, y) => cells.kind(Math.floor((x - X0) / CELL), Math.floor((y - Y0) / CELL));
   await stage('Building the station district', .44, 4, 5);
   const south = [[railway, 520], [station, 560], [bruun, 900], [docks, 1500]].map(([make, near]) => { const far = near * further; const g = make(city, mat, night, world); scene.add(g.group); world.block.push(...g.block); g.far = far; return g; }), trains = south[0];
-  for (const b of city.buildings) if (HARBOUR.includes(b.id) || SOUTH.includes(b.id) || CITY.includes(b.id) || PIER.includes(b.id) || DOMES.includes(b.id)) { b.skip = () => true; b.noRoof = true; } // drawn by mindet.js, sydhavn.js, citytower.js, dlg.js and domen.js, which come once the town stands
+  for (const b of city.buildings) if (HARBOUR.includes(b.id) || SOUTH.includes(b.id) || CITY.includes(b.id) || PIER.includes(b.id) || DOMES.includes(b.id) || PRISM.includes(b.id)) { b.skip = () => true; b.noRoof = true; } // drawn by mindet.js, sydhavn.js, citytower.js, dlg.js, domen.js and prismet.js, which come once the town stands
   if (city.hills.over) for (const m of overpasses(city.hills.over, mat)) scene.add(m); // raised streets of the outer town
   const posts = signposts(city, letters.at, night); world.block.push(...posts.block);
   const tops = roofs(city, mat); scene.add(tops.group); const maps = townMaps({ renderer, city, cells, walls: new Map(city.buildings.map((b, i) => [b, wallColour(b, i)])), K: SPAN.K, daylight: lean.on ? 96 : undefined });
@@ -469,9 +469,9 @@ async function start() {
   // Salling's roof terrace: fetched last, built in small steps
   let terrace = null; everyHouse.then(() => import('./rooftop.js')).then(m => { const work = m.build(city, mat, night), next = () => { const { value: g, done } = work.next(); if (!done) return afterStart(next); weatherizeAll(g.group, mat); lightAll(g.group); g.group.updateMatrixWorld(true); post.warm(g.group, scene, camera).then(() => arrive(() => { scene.add(g.group); keep(g.group); terrace = g; SALLING.tend = m.guests(); pack(); })); }; afterStart(next); });
   // Mindet and Sydhavnskvarteret. Until each has arrived the plain houses stand there
-  const coming = new Set([HARBOUR, SOUTH, CITY, PIER, DOMES]); plain.wait((x, z) => coming.has(HARBOUR) && Math.hypot(x - 485, z - 553) < 110 || coming.has(PIER) && Math.hypot(x - 630, z - 480) < 130 || coming.has(CITY) && Math.hypot(x - 110, z - 620) < 60 || coming.has(SOUTH) && Math.hypot(x - 245, z - 760) < 170);
+  const coming = new Set([HARBOUR, SOUTH, CITY, PIER, DOMES, PRISM]); plain.wait((x, z) => coming.has(HARBOUR) && Math.hypot(x - 485, z - 553) < 110 || coming.has(PIER) && Math.hypot(x - 630, z - 480) < 130 || coming.has(CITY) && Math.hypot(x - 110, z - 620) < 60 || coming.has(SOUTH) && Math.hypot(x - 245, z - 760) < 170 || coming.has(PRISM) && Math.hypot(x + 945, z + 200) < 90);
   const raise = (load, ids) => everyHouse.then(load).then(m => { const work = m.build(city, mat, night, { folk: () => alive.cast }), next = () => { const { value: g } = work.next(); if (!g) return afterStart(next); weatherizeAll(g.group, mat); lightAll(g.group); g.group.updateMatrixWorld(true); post.warm(g.group, scene, camera).then(() => arrive(() => { scene.add(g.group); keep(g.group); g.far = 700; for (const o of g.group.children) { o.geometry.boundingBox || o.geometry.computeBoundingBox(); if (o.geometry.boundingBox.max.y > 45) o.userData.near = 6000; } /* the towers are seen from all over town */ south.push(g); world.block.push(...g.block); hits.add(g.block); things.lights.push(...g.lamps); coming.delete(ids); if (g.guests) KULBRO.tend = g.guests; pack(); })); }; afterStart(next); }).catch(e => console.warn('A quarter could not be built', e));
-  raise(() => import('./mindet.js'), HARBOUR); raise(() => import('./sydhavn.js'), SOUTH); raise(() => import('./citytower.js'), CITY); raise(() => import('./dlg.js'), PIER); raise(() => import('./domen.js'), DOMES);
+  raise(() => import('./mindet.js'), HARBOUR); raise(() => import('./sydhavn.js'), SOUTH); raise(() => import('./citytower.js'), CITY); raise(() => import('./dlg.js'), PIER); raise(() => import('./domen.js'), DOMES); raise(() => import('./prismet.js'), PRISM);
   // the light of shops and lamps on the ground, block by block (townmaps.js), as soon as the shops near by are known
   const allLight = everyHouse.then(() => { alive.shops(); audio.hearShops(); team.lamps(lampsOf()); maps.lamps((i, j, x0, y1) => team.spill({ i, j, x0, y1, w: 256, h: 256, ...outer?.shine(x0, y1), shops: SHOPS.filter(s => Math.abs(s[0] - x0 - 128) < 190 && Math.abs(s[1] - y1 - 128) < 190) }, d => arrive(() => maps.glow(d.i, d.j, d.d)))); }); Promise.all([allLight, folk]).then(team.rest);
   const nearTiles = under.size;

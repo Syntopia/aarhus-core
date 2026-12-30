@@ -33,6 +33,7 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/sydhavn-plan.js` | The southern harbour quarter: which houses are drawn by hand, and where one can walk on Kulbroen |
 | `src/mindet.js`, `src/sydhavn.js` | Mindet 6; TRÆ with its red bridge, Kulbroen, Kultårnet and the houses beside them |
 | `src/citytower.js`, `src/dlg.js`, `src/domen.js` | Aarhus City Tower with Comwell; De Fem Søstre; the timber dome on Pier 2 |
+| `src/prismet.js` | Prismet on Silkeborgvej: two prisms of blue-green glass on either side of a dark slab, and the low brick house at their foot |
 | `src/docks.js` | The harbour in the south: crane, tanks, silos, chimneys, containers |
 | `src/shapes.js` | Shapes the four above share: flat faces, columns, beams, pitched roofs |
 | `src/tour.js` | What the Tour is made with: curves, the unrest of the hand, the panel with name and help |

@@ -59,7 +59,11 @@ export const deckDist = (x, y) => { let d = 1e9; for (const [a, b] of rails) d =
 
 // raised track: banks one cannot drive through, and the bridges one can drive under
 export const SPUR = [[147.1, -588], [156.1, -589.7], [165.8, -591.6], [179.2, -595.5], [190.6, -599.6], [204.1, -605.5], [218.3, -613.8], [230.9, -621.9], [255.5, -638.1], [267.4, -646.8], [277.2, -655.8], [288.1, -666.6], [296.6, -676.9], [306.1, -689.7], [312.2, -699.7], [319.2, -713.3], [325, -726.8], [328.7, -736.4], [332.5, -755], [335, -780], [334.5, -801], [331, -830], [326, -850], [318, -872]], SPUREND = 18; // points up to SPUREND are a bridge
-export const SPAN = [158, 196]; // the tram's bridge over Spanien, between these x
+export const SPAN = [158, 196]; // the bridge over Spanien, between these x: where nothing is blocked in the map
+// one deck for all tracks, as the map has it: south-west, north-west, north-east, south-east. The bank ends at the lines across its ends
+export const DECK = [[157, -569.7], [160.4, -553.1], [194.7, -543.1], [190.8, -558.9]], SPURHALF = 3.7;
+const past = (a, b, x, y) => (b[1] - a[1]) * (x - a[0]) - (b[0] - a[0]) * (y - a[1]) > 0;
+export const inSpan = (x, y) => y > -580 && past(DECK[0], DECK[1], x, y) && past(DECK[2], DECK[3], x, y);
 // what is built by hand here: everything whose middle lies inside this outline
 export const BLOCK = [[-265.5, -652], [-190, -628], [-170, -620], [-134, -612], [-134, -594], [-115.5, -589.5], [-107, -622], [-128, -628], [-139, -640], [-130, -693], [-148, -703], [-85, -698], [-68, -713], [-66, -732], [-98, -741], [-109, -800], [-143, -826], [-226, -848], [-228, -770], [-250, -768], [-256, -739], [-264.5, -667]];
 // the top of a rail, .2 above the ballast; where the track comes back to the street it sinks into it

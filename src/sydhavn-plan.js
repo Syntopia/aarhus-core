@@ -10,6 +10,7 @@ export const HOFN = { metal: 1256629996, base: 1481415249, red: 1256629994, towe
 export const ROST = { arcade: [1256630003, 1256630004, 1256630005, 1256630009], ribs: [1256630008, 1256630006, 1256630007] };
 export const MINDET = { tower: 1256623314, wing: 1256623313, knee: 231555284, bridge: 349249854 };
 export const TOWER = { south: 257154279, north: 257154276, low: 408282624 }, CITY = Object.values(TOWER); // Aarhus City Tower with Comwell, and the low house at its foot
+export const PRISM = [1010369847, 1010369848, 1010369849, 1010369850, 1010369851, 1010369852]; // Prismet on Silkeborgvej, drawn by src/prismet.js
 // De Fem Søstre (DLG): s along the quay from the south-western corner, t inland. Where the sisters, the tower and the silo begin; `tall`: its tall parts, which the map does not know, for whoever flies
 export const DLG = { sisters: 231558123, behind: 250485134, e: [.9475, .3198], at: (s, t) => [541.95 + .9475 * s - .3198 * t, -540.66 + .3198 * s + .9475 * t], SISTERS: 24.6, TOWER: 80.1, SILO: 90.6, END: 135.5, high: 41.5, greyHigh: 39.5, grey: [[691.03, -492.26], [710.89, -485.27], [696.01, -445.28], [676.15, -452.27]], stacks: [[616.5, -498.4], [704.5, -468.2]] }, PIER = [DLG.sisters, DLG.behind];
 DLG.tall = [[DLG.TOWER, DLG.SILO, 24, DLG.high], [DLG.SILO, DLG.END, 25, 36.5]].map(([a, b, t, H]) => ({ r: [[DLG.at(a, 0), DLG.at(b, 0), DLG.at(b, t), DLG.at(a, t)]], H })).concat({ r: [DLG.grey], H: DLG.greyHigh }).map(b => ({ ...b, y: 0, roof: { flat: 1 } }));

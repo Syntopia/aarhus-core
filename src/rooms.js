@@ -107,9 +107,17 @@ if(uRooms>.5)c=room(l*z,d,z,k,sd,fp,1./(cs*far));else
 vec3 lamp=mix(vec3(1.,.70,.40),vec3(1.,.88,.72),h11(sd*3.7));float day=(home?.13:shop?.50-.25*dim:.24)*mix(1.,.6,1.-min(wLit,1.));c*=mix(vec3(day),lamp*(home?.34:.46-.16*dim)*(home||!shop?mix(.03,1.,on):mix(.25,1.,on)),wNight);
 c=mix(c,cu.rgb*lamp*(.5+.25*l.y)*on*wNight,cu.a);
 // each pane sits a little differently in its frame, and old glass is not quite flat
-float f0=dark||k==${ROOM.office}?.30:h11(floor(sd)*.37+n.x)>.72?.20:.075,F=f0+(1.-f0)*pow(1.-cs,5.);vec2 w=(vec2(h11(floor(l.x*2.)+sd),h11(floor(l.y*2.)+sd*1.9))-.5)*.035+(vec2(vn(l*z*1.7+sd),vn(l*z*1.7+sd+7.))-.5)*(home?.022:.008);vec3 r=reflect(v,normalize(n+side*w.x+vec3(0.,w.y,0.)));
+float f0=dark||k==${ROOM.office}?.30:h11(floor(sd)*.37+n.x)>.72?.20:.075;
+#ifdef COAT
+f0=COAT.a;
+#endif
+float F=f0+(1.-f0)*pow(1.-cs,5.);vec2 w=(vec2(h11(floor(l.x*2.)+sd),h11(floor(l.y*2.)+sd*1.9))-.5)*.035+(vec2(vn(l*z*1.7+sd),vn(l*z*1.7+sd+7.))-.5)*(home?.022:.008);vec3 r=reflect(v,normalize(n+side*w.x+vec3(0.,w.y,0.)));
 vec2 smash=uBrokeN>0?smashed(p,n,side,l*z,z,fp):vec2(0.);if(smash.x>.99)return c*1.05;F*=1.-smash.x;c=mix(c,mix(vec3(dot(wLow+wTop,vec3(.33))),wLow+wTop,.25)*.42*vec3(.94,1.,.97)+wNight*lamp*.12,smash.y*.85);
-return c*(1.-F)+paneTown(p+n*(.4+max(0.,.4-(texture2D(wField,wUv(p.xz+n.xz*.4)).r*15.94-8.))),r)*min(F*uGlass,1.);}
+c=c*(1.-F)+paneTown(p+n*(.4+max(0.,.4-(texture2D(wField,wUv(p.xz+n.xz*.4)).r*15.94-8.))),r)*min(F*uGlass,1.);
+#ifdef COAT
+c*=COAT.rgb;
+#endif
+return c;}
 `;
 export async function cutGoods() { // runs in a worker (build.js)
   const pix = async f => { const i = await createImageBitmap(await (await fetch(asset(f))).blob()), g = new OffscreenCanvas(i.width, i.height).getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0); return g; };
@@ -120,10 +128,11 @@ export async function cutGoods() { // runs in a worker (build.js)
 export function setGoods(out) { const cell = lean.on ? CELL / lean.k : CELL, t = new THREE.DataArrayTexture(out, cell, cell, N); t.onUpdate = () => { free(t.image.data); t.image.data = null; t.source.dataReady = false; }; /* the copy in ordinary memory is let go */ t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true; R.uGoods.value = t; }
 // a mesh of panes for the hand-made houses: [4 corners, normal, seed 0..1 (above .58 = lamp lit at night), size for curtains or 0,0, kind of room; MIRROR = dark glass only]
 export const MIRROR = -1;
-export function paneMesh(glass) {
+// coat: glass with a mirroring coat, [red, green, blue, how much it mirrors seen straight on]
+export function paneMesh(glass, coat) {
     for (const [a, b, , , n, , z = [0, 0], room] of glass) if (room >= 0 && room !== ROOM.home && !z[0] && a[1] < 2.2 && Math.hypot(a[0] - b[0], a[2] - b[2]) > .8) SHOPS.push([a[0], -a[2], b[0], -b[2], n[0], -n[2], room, a[1] > 1]);
     const g = new THREE.BufferGeometry(), P = [], N = [], K = [], I = [], Q = [], S = [], len = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
     glass.forEach(([a, b, c, d, n, k, z = [0, 0], room], i) => { const w = len(a, b), h = len(b, c); for (const p of [[0, 0], [1, 0], [1, 1], [0, 1]]) { Q.push(...p, ...z); S.push(w, h, room ?? (z[0] ? ROOM.home : ROOM.office)); } P.push(...a, ...b, ...c, ...d); for (let q = 0; q < 4; q++) { N.push(...n); K.push(k); } I.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); }); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('aLit', new THREE.Float32BufferAttribute(K, 1)); g.setAttribute('aQ', new THREE.Float32BufferAttribute(Q, 4)); g.setAttribute('aS', new THREE.Float32BufferAttribute(S, 3)); g.setIndex(I);
-    const m = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: .06, metalness: 0 }); m.onBeforeCompile = s => { Object.assign(s.uniforms, W, R); s.vertexShader = 'attribute float aLit;attribute vec4 aQ;attribute vec3 aS;flat varying float vLit;varying vec4 vQ;flat varying vec3 vS;varying vec3 vPw,vNw;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit=aLit;vQ=aQ;vS=aS;vPw=(modelMatrix*vec4(position,1.)).xyz;vNw=normal;');
+    const m = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: .06, metalness: 0 }); if (coat) m.defines.COAT = `vec4(${coat.map(v => v.toFixed(3))})`; m.onBeforeCompile = s => { Object.assign(s.uniforms, W, R); s.vertexShader = 'attribute float aLit;attribute vec4 aQ;attribute vec3 aS;flat varying float vLit;varying vec4 vQ;flat varying vec3 vS;varying vec3 vPw,vNw;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit=aLit;vQ=aQ;vS=aS;vPw=(modelMatrix*vec4(position,1.)).xyz;vNw=normal;');
       s.fragmentShader = 'precision highp sampler2DArray;flat varying float vLit;varying vec4 vQ;flat varying vec3 vS;varying vec3 vPw,vNw;vec4 cu;' + NOISE + WET + CURTAIN + ROOMS + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ncu=vQ.z>.01?curtain(vQ.xy,vQ.zw,vLit*61.):vec4(0.);diffuseColor.rgb=cu.rgb*.42*cu.a;').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectSpecular*=0.;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=pane(vPw,normalize(vNw),vQ.xy,vS.xy,int(floor(vS.z+.5)),vLit*97.,step(.58,vLit),cu,sqrt(length(dFdx(vPw))*length(dFdy(vPw))));').replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a=2.; // what is seen lies behind the pane, see taa.js'); }; const q = new THREE.Mesh(g, m); q.receiveShadow = true; return q;
 }
