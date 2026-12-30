@@ -55,7 +55,7 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/tyres.js` | How the player's car holds the road: grip, locked wheels, slides, rolling over |
 | `src/rides.js` | The types one can drive: weight, engine, grip, size and camera of each |
 | `src/skids.js` | The black marks of the player's sliding tyres |
-| `src/touch.js` | Touch controls: stick, pedals and buttons that act as keys, looking round by dragging, and the layout for phones |
+| `src/touch.js` | Touch controls: stick, steering buttons, pedals and buttons that act as keys, looking round by dragging, and the layout for phones |
 | `src/watch.js` | Records frame times, events and errors; the frame graph (key F: line, graph, off) |
 | `src/report.js` | The bug report (key B or Report): text, marks on the picture and reference pictures, saved as a zip |
 | `src/signals.js` | Traffic lights: phases, lamps, and the answers cars, bikes, trams and people get |

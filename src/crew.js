@@ -26,7 +26,7 @@ export function crew(town, told = () => {}) {
   // A worker that is gone is replaced, and the new one goes on with what was not answered. What it was busy with gets one more try
   const died = (m, e) => { log(e); stop(m); const t = m.todo[0]; if (t && ++t.tries > 1) { m.todo.shift(); giveUp(t, e); } if (m.todo.length && !m.w) { begin(m); for (const t of m.todo) post(m, t); } if (m === land) watch(); };
 
-  let land = null; land = hire(); const paint = hire(), walls = big ? [hire(), hire()] : [lean.level ? paint : hire()] /* one fewer where memory ran out */, folk = big ? hire() : paint, garage = big ? hire() : paint, texts = town.tiles.map(t => t.text);
+  let later = null, land = null; land = hire(); const paint = hire(), walls = big ? [hire(), hire()] : [lean.level ? paint : hire()] /* one fewer where memory ran out */, folk = big ? hire() : paint, garage = big ? hire() : paint, texts = town.tiles.map(t => t.text);
   for (const m of [land, ...walls]) ask(m, 'town', { core: town.core, outer: town.outer, texts }); ask(paint, 'surfaces'); ask(folk, 'goods'); ask(garage, 'cars');
   // When nobody has asked for a house or for light for a while, `land` is sent home too: it sits on some 150 MB. The next job hires it anew. And one that does not answer for a minute is taken for dead
   const watch = () => { clearTimeout(timer); if (rested && land.w) timer = land.todo.length ? setTimeout(() => died(land, new Error('A worker stopped: no answer')), 60000) : setTimeout(() => stop(land), 8000); };
@@ -38,9 +38,9 @@ export function crew(town, told = () => {}) {
     ground(order, each) { heard.soil = each; const p = once('ground'); ask(land, 'ground', order); return p; },
     distant(changes) { const p = once('distant'); ask(walls[0], 'distant', changes); /* the houses wait for these, and `land` is busy with the ground */ return p; },
     // each: one of them, or { name, error }
-    people(cast, each) { heard.people = each; if (folk === paint) ask(paint, 'people', cast); else { ask(folk, 'people', cast.filter((_, i) => i % 8 < 5)); ask(paint, 'people', cast.filter((_, i) => i % 8 >= 5)); } },
+    people(cast, each) { heard.people = each; if (lean.level) later = cast; /* the game starts without them, so they come after the houses */ else if (folk === paint) ask(paint, 'people', cast); else { ask(folk, 'people', cast.filter((_, i) => i % 8 < 5)); ask(paint, 'people', cast.filter((_, i) => i % 8 >= 5)); } },
     // list: { key, list, near } nearest first, all known now. Later ones go one by one through house(). each: a tile, or { key, error }
-    houses(data, list, each) { heard.house = each; for (const m of [land, ...walls]) ask(m, 'houses', data); const who = [...walls, ...walls, land]; list.forEach((t, i) => ask(who[i % who.length], 'house', t)); },
+    houses(data, list, each) { heard.house = each; for (const m of [land, ...walls]) ask(m, 'houses', data); const who = [...walls, ...walls, land]; list.forEach((t, i) => ask(who[i % who.length], 'house', t)); if (later) { ask(paint, 'people', later); later = null; } },
     house(job) { ask(land, 'house', job); },
     lamps(data) { ask(land, 'lamps', data); }, spill(at, each) { heard.spill = each; ask(land, 'spill', at); },
     // a tile of the outer town: its text, and the number its first house gets. Then come its pieces (ward-lay.js); each: { k, part, … } or { k, error }. far: all tiles as seen from afar; view: the shapes of one of them (far.js)

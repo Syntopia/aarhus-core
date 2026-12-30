@@ -546,8 +546,3 @@ test('bicycles have the parts the shader looks for, and chandeliers stay clear o
     for (const z of [-1, 1]) for (const [x, y, w] of BIKE.grips(z)) { let d = 9; for (let i = 0; i < p.count; i++) if (part.getX(i) === 3) d = Math.min(d, Math.hypot(p.getX(i) - x, p.getY(i) - y, p.getZ(i) - w)); assert.ok(d < .03, 'the bars end where the hands take hold'); } }
   const s = new Stuff(null); chandelier(s); let r = 0; for (let i = 0; i < s.P.length; i += 3) r = Math.max(r, Math.hypot(s.P[i], s.P[i + 2])); assert.ok(r < .9 && s.P.every(Number.isFinite), 'the camera flies past 0.9 m from the middle');
 });
-
-test('the wheel on a phone takes long swipes, stays where it is left, and steers gently near the middle', async () => {
-  const { turned, lock } = await import('../src/touch.js'); let at = 0; for (let i = 0; i < 10; i++) at = turned(at, 10);
-  assert.ok(Math.abs(at - .357) < .01, `100 points turn it ${at}`); assert.ok(lock(at) < .28); assert.equal(turned(at, 0), at); assert.equal(turned(.9, 500), 1); assert.equal(turned(-.9, -500), -1); assert.equal(lock(.02), 0); assert.equal(lock(1), 1); assert.equal(lock(-1), -1);
-});
