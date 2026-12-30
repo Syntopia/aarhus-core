@@ -1,4 +1,4 @@
-// Twenty-seven named places of the inner town that are built by hand once the town stands: which houses of the map each draws, its middle, and how far it reaches. `tall` is what flying should meet and the map does not know.
+// The named places of the inner town that are built by hand once the town stands: which houses of the map each draws, its middle, and how far it reaches. `tall` is what flying should meet and the map does not know.
 const run = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 export const NAMED = {
   mejlborg: { ids: [636008744], at: [477, 664], r: 50 },
@@ -14,10 +14,18 @@ export const NAMED = {
   kloster: { ids: [...run(268090389, 268090397), 1009083724, 1009083729], at: [-155, 248], r: 45 },
   brandstation: { ids: [269125302, 269125303, 269125304, 269125305, 269125306, 269125307, 269125310, 269125311, 269125313, 269125315, 269125317, 269125318, ...run(269125320, 269125323)], at: [-289, 596], r: 30 },
   pakhus: { ids: [231431314], at: [357, -126], r: 27 },
-  godsbanen: { ids: [...run(1414633030, 1414633035), 1414825209, ...run(1415139959, 1415139961), 1415145399, ...run(1415156214, 1415156236)], at: [-822, -258], r: 100 },
+  godsbanen: { ids: [...run(1414633030, 1414633035), 1414825209, ...run(1415139959, 1415139961), 1415145399, ...run(1415156214, 1415156236), 1539385516], at: [-822, -258], r: 100 },
+  ix: { ids: [...run(1009323584, 1009323595), ...run(1009323598, 1009323617), 1009323619, 1009323624, 915644682, 369650858, 1029405020, 1029405021, 1029405022, 1029405023, 1029405026, 1432564321, ...run(1432564323, 1432564326), 1432564329, 1432564341, 1432564342, 110585640, 110585658, 1027362729, ...run(1225688526, 1225688532)], at: [-972, -458], r: 120 }, // Institut for (X) and the car park behind it
   voxhall: { ids: [87686132, 51266014], at: [-567, -8], r: 55 },
   kunsthal: { ids: [107356030, 540489860], at: [-341, -106], r: 32 },
-  turbinehallen: { ids: [1137512706, 1137512708, 1137512709, 1137512710], at: [325, -575], r: 85 },
+  aarch: { ids: [1009362974, 1009362975, 1009362976, 1009362977, 302567782, 302567783, 12711955], at: [-930, -375], r: 95 }, // Arkitektskolen, A-Huset, C-Huset, ONSITE
+  koen: { ids: [112587646], at: [242, 143], r: 30 },
+  folkestedet: { ids: [110589771], at: [-855, -98], r: 42 },
+  kaserne: { ids: [40285819, 41310906, 41321498], at: [-625, 1284], r: 68 },
+  klint: { ids: [13245436400, 13245436401, 13245436402, 13245436403, 13245436404, 13245436405, 13245436406, 13245436407, 63602586205, 63602586206, 63602586207, 63602586208, 63602586209], at: [740, 1357], r: 70 }, // Klintegården
+  kommune: { ids: [1416509858, 1416509859, 1416509860, 1416509862, 1416509863, 1416509864, 1416509865, 1416509869, 1416509870, 1416509871, 1416509872, 1416509873, 1416509874, 1416509875, 1416509881, 1416509883, 1416509884, 1416509885, 1416927554, 1416927555, 1416927556, 1416927557, 1416927558, 1416927559, 1416509861, 1416509866, 1416509867, 1416509868, 1416509876, 1416509877, 1416509878, 1416509879, 1416509880, 1416509882], at: [75, 1240], r: 85 }, // Kommunehospitalet
+  turbinehallen: { ids: [87284526, 1137512706, 1137512708, 1137512709, 1137512710], at: [340, -567], r: 95 },
+  filmhus: { ids: [1158386288, 1158386290, 1158386291, 1158386292, 1225673429, 1225673430], at: [354, -624], r: 45 }, // the concrete house with the stairs in Filmbyen (filmhus-plan.js)
   jaegergaarden: { ids: [17356097], at: [-10, -798], r: 52 },
   samso: { ids: [...run(360649300, 360649309), 90114036], at: [-326, 684], r: 50 },
   museer: { ids: [41313296, 231422702, 231422703, 1009135749, ...run(1009135751, 1009135756)], at: [-285, 1160], r: 150 },
@@ -30,4 +38,4 @@ export const NAMED = {
   johannes: { ids: run(1416507083, 1416507104), at: [167, 1461], r: 40 },
 };
 const ring = (x, y, r) => [Array.from({ length: 8 }, (_, i) => [x + r * Math.cos(i * Math.PI / 4), y + r * Math.sin(i * Math.PI / 4)])];
-export const TALL = [[486.6, 693.1, 3, 31], [360.9, -37, 4.5, 21], [243.5, -467.4, 6, 28.3], [-135.2, 235.5, 1.8, 32], [-619.4, 510.5, 4.6, 28], [-783.2, -209.3, 2, 22], [-10.4, -798, 26, 17.4], [298, -585, 8, 15.4]].map(([x, y, r, H]) => ({ r: ring(x, y, r), H, y: 0, roof: { flat: 1 } })); // the towers of Mejlborg, Toldboden and the baths, the spire of Vor Frue Kirke, the tower of Sankt Markus Kirke, the turret of Godsbanen, Jægergården and the brick house by Turbinehallen
+export const TALL = [[486.6, 693.1, 3, 31], [360.9, -37, 4.5, 21], [243.5, -467.4, 6, 28.3], [-135.2, 235.5, 1.8, 32], [-619.4, 510.5, 4.6, 28], [-783.2, -209.3, 2, 24], [-840.6, -290, 5, 14.5], [-797.2, -238.5, 4, 9], [-10.4, -798, 26, 17.4], [298, -585, 8, 15.4], [-912.5, -423.7, 3, 11], [-909, -437, 4, 5.4], [-1039, -523, 5, 6]].map(([x, y, r, H]) => ({ r: ring(x, y, r), H, y: 0, roof: { flat: 1 } })); // the towers of Mejlborg, Toldboden and the baths, the spire of Vor Frue Kirke, the tower of Sankt Markus Kirke, the turret of Godsbanen, Jægergården, the brick house by Turbinehallen, the tower and two of the houses at Institut for (X)

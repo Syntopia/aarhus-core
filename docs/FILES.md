@@ -30,12 +30,17 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/railway.js` | Tracks, platforms, stairs, bridges and trains at Aarhus H, and the raised tracks over Spanien |
 | `src/station.js` | Aarhus H: front with clock (real time) and neon wings, round corner, hall across the tracks, train hall |
 | `src/bruun.js` | Bruuns Galleri, EY-Huset and the steel rings |
+| `src/filmhus.js`, `src/filmhus-plan.js` | The concrete house in Filmbyen with its rusty boxes, and its measures: the stairs one can walk up and the gravel car park |
 | `src/sydhavn-plan.js` | The southern harbour quarter: which houses are drawn by hand, and where one can walk on Kulbroen |
 | `src/mindet.js`, `src/sydhavn.js` | Mindet 6; TRÆ with its red bridge, Kulbroen, Kultårnet and the houses beside them |
 | `src/citytower.js`, `src/dlg.js`, `src/domen.js` | Aarhus City Tower with Comwell; De Fem Søstre; the timber dome on Pier 2 |
 | `src/prismet.js` | Prismet on Silkeborgvej: two prisms of blue-green glass on either side of a dark slab, and the low brick house at their foot |
 | `src/named-plan.js`, `src/masonry.js` | Which named houses are built by hand and where; friezes, rose windows, stepped gables and spires they share |
 | `src/smykkeskrinet.js`, `src/retten.js`, `src/ceres.js`, `src/scandinavian.js`, `src/badeanstalt.js`, `src/kloster.js`, `src/brandstation.js` | Smykkeskrinet, the court house, Ceres Panorama, Scandinavian Center, the public baths, Vor Frue Kloster with its church, and the fire station |
+| `src/aarch.js` | Arkitektskolen beside Institut for (X), with A-Huset, C-Huset and ONSITE |
+| `src/koen.js`, `src/folkestedet.js`, `src/kaserne.js`, `src/kommune.js`, `src/klintegaarden.js` | KØN, Folkestedet, Langelandsgades Kaserne, Kommunehospitalet and Klintegården |
+| `src/marks/kro.js`, `christian.js`, `moellevang.js`, `hasle-kirke.js`, `aaby-kirke.js`, `thors.js`, `ballehage.js`, `kampen.js`, `frederikshoej.js` | Sjette Frederiks Kro, Christianskirken, Møllevangskirken, Hasle Kirke, Gammel Åby Kirke, Thors Mølle, Ballehage Søbad, Villa Kampen and Frederikshøj |
+| `src/ix.js` | Institut for (X) behind Godsbanen: the containers, the pond, the strings of lamps, and the car park P-hus Nord |
 | `src/pakhus.js`, `src/voxhall.js`, `src/kunsthal.js`, `src/godsbanen.js`, `src/turbinehallen.js`, `src/jaegergaarden.js`, `src/samso.js`, `src/museer.js`, `src/klostervangen.js`, `src/markus.js` | Pakhus 13, VoxHall and Atlas, Kunsthal Aarhus, Godsbanen, Turbinehallen, Jægergården, Samsøgades Skole, the two museums in the university park, Klostervangen and Sankt Markus Kirke; Langenæs is `src/marks/langenaes.js` |
 | `src/katedral.js`, `src/dgi.js`, `src/statsbib.js` | Aarhus Katedralskole, DGI-huset and Statsbiblioteket; Marselisborg Gymnasium and Hasle Vandtårn are `src/marks/margym.js` and `src/marks/hasle.js` |
 | `src/prispark-plan.js`, `src/prispark.js` | The car park behind Prismet: its paint, bays and walls as numbers (shared with the map builder); what stands up on it |

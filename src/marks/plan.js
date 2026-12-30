@@ -9,6 +9,15 @@ export const MARKS = [
   { id: 'langenaes', name: 'Langenæs', at: [-1530, -1360], r: 215, far: 1200, own: [90377834, 8832511, 90425292] },
   { id: 'margym', name: 'Marselisborg Gymnasium', at: [-410, -1845], r: 80, far: 700, own: [348344140] },
   { id: 'hasle', name: 'Hasle Vandtårn', at: [-3207, 1532], r: 20, far: 1600, own: [87444691] },
+  { id: 'kro', name: 'Sjette Frederiks Kro', at: [1400, 2364], r: 40, far: 700, own: [89495351, 89495353] },
+  { id: 'christian', name: 'Christianskirken', at: [-748, 2412], r: 55, far: 1000, own: [123916881, 975313135, 1301938788, 1301938789, 1301938790, 1301938791, 1301938792, 1301938793, 1301938794, 1303050959, 1303050960, 1303050961] },
+  { id: 'moellevang', name: 'Møllevangskirken', at: [-1553, 1074], r: 45, far: 1000, own: [279081419, 279081437] },
+  { id: 'hasle-kirke', name: 'Hasle Kirke', at: [-2868, 1530], r: 60, far: 800, own: [87203187] },
+  { id: 'aaby-kirke', name: 'Gammel Åby Kirke', at: [-2794, -1153], r: 35, far: 1000, own: [262497115] },
+  { id: 'thors', name: 'Thors Mølle', at: [365, -3785], r: 45, far: 500, own: [146078606] },
+  { id: 'ballehage', name: 'Ballehage Søbad', at: [1112, -3910], r: 65, far: 700, own: [423910267, 423910268, 423910269] },
+  { id: 'kampen', name: 'Villa Kampen', at: [21, -2269], r: 30, far: 700, own: [517329999] },
+  { id: 'frederikshoej', name: 'Frederikshøj', at: [90, -3475], r: 50, far: 600, own: [160655418, 160655431] },
   // filling stations: all by tank.js. `minor`: not counted among the landmarks
   { id: 'tank-ring', with: 'tank', minor: 1, name: 'The filling station on Nordre Ringgade', at: [528, 2109], r: 24, far: 450, own: [406846189] },
   { id: 'tank-randers', with: 'tank', minor: 1, name: 'The filling station on Randersvej', at: [-444, 2565], r: 24, far: 450, own: [345304824] },
@@ -59,7 +68,7 @@ export const SPLIT = { 181807531: [[[530.9, 2092.9], [542.8, 2089.8], [544.1, 20
 // How many storeys the pieces of such a house have, where they differ: Archouse on Randersvej steps down
 export const STEPS = { 938804799: [28, 19, 15, 13, 11, 9, 7] };
 // What the pictures show of the houses round a landmark and the map does not say: a box, a kind of house, its tags
-export const TAGS = [[[500, 2085, 560, 2120], /yes/, { height: '4.4', 'building:levels': '1', 'roof:shape': 'flat', 'building:colour': '#d6d5ce' }] /* the shop of the filling station on Nordre Ringgade */, [[-2580, 3480, -1870, 4260], /hospital/, { 'building:colour': '#9a6048', 'building:levels': '3' }], [[-4556, -56, -4499, 17], /yes/, { 'building:colour': '#8a5a48', 'building:levels': '2', 'roof:shape': 'flat' }] /* the parish wings by Gellerup Kirke */, [[-4550, -278, -4430, -70], /yes/, { 'building:colour': '#d6d5ce', height: '10.2', 'roof:shape': 'flat' }] /* City Vest: the plain one seen from afar */, [[-4500, -305, -4455, -278], /yes/, { 'building:colour': '#c9cbc9', height: '3.6', 'roof:shape': 'flat' }] /* its petrol station */, [[-760, 2940, -675, 3060], /school|yes/, { 'building:colour': '#c4a566', 'roof:shape': 'flat', 'building:levels': '2' }] /* the yellow school by the water tower on Randersvej */];
+export const TAGS = [[[-1572, 1101, -1563, 1108], /church/, { height: '23', 'building:levels': '7', 'roof:shape': 'flat', 'building:colour': '#92503c' }] /* the tower of Møllevangskirken */, [[500, 2085, 560, 2120], /yes/, { height: '4.4', 'building:levels': '1', 'roof:shape': 'flat', 'building:colour': '#d6d5ce' }] /* the shop of the filling station on Nordre Ringgade */, [[-2580, 3480, -1870, 4260], /hospital/, { 'building:colour': '#9a6048', 'building:levels': '3' }], [[-4556, -56, -4499, 17], /yes/, { 'building:colour': '#8a5a48', 'building:levels': '2', 'roof:shape': 'flat' }] /* the parish wings by Gellerup Kirke */, [[-4550, -278, -4430, -70], /yes/, { 'building:colour': '#d6d5ce', height: '10.2', 'roof:shape': 'flat' }] /* City Vest: the plain one seen from afar */, [[-4500, -305, -4455, -278], /yes/, { 'building:colour': '#c9cbc9', height: '3.6', 'roof:shape': 'flat' }] /* its petrol station */, [[-760, 2940, -675, 3060], /school|yes/, { 'building:colour': '#c4a566', 'roof:shape': 'flat', 'building:levels': '2' }] /* the yellow school by the water tower on Randersvej */];
 // Water's edge that is a quay or stones, though grass or sand lies behind it
 export const HARD = [[400, -2060, 740, -1840]];
 export const OWN = new Set(MARKS.flatMap(m => m.own));

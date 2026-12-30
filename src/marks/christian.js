@@ -1,0 +1,23 @@
+// Christianskirken (Aage Nielsen, 1958): one great roof of tiles that nearly reaches the ground, and beside its front a slender tower whose bells hang open under a small gable.
+// Outlines, the tower's height and which parts have which roof are OpenStreetMap's. The front and the belfry are judged from two pictures on Wikimedia Commons (Nico-dk, RhinoMind, CC BY-SA). By rule: the parish house, the chapel, the back.
+import { L, frame, rect, tools, C, V, face, rise } from './kit.js';
+
+const BRICK = '#8c4a3c', TILE = '#9c5642', WHITE = '#e9e6dd', DARK = '#6b362b';
+export default function* (w) {
+  const f = frame([-759.6, 2406.1], -.2734), z = Math.max(...[[0, 0], [39, 0], [39, 20], [0, 20], [-20, 0]].map(p => rise(...f(...p)))) + .1, t = tools(w, z), K = (a, b, c, d) => t.kit(f(a, b), f(c, d)), B = C(BRICK), low = -3;
+  // ---------- the nave ----------
+  const W = 39.3, lo = -2, hi = 21.4, m = (lo + hi) / 2, E = 2.2, R = 14.4;
+  { const k = K(W, lo, W, hi), c = m - lo; k.win(c, 4.4, .05, 2.75, { cols: 4, rows: 1, frame: '#3b3733', deep: .55, lit: .9, bar: .09 }); for (const u of [15.4, 16.5, 17.6]) k.win(u, .5, 1.4, 1.9, { cols: 1, rows: 1, frame: WHITE, deep: .2 }); k.wall([[0, low], [k.L, low], [k.L, E], [c, R], [0, E]], B, L.brick); k.ring([[c - 2.2, .05], [c + 2.2, .05], [c + 2.2, 2.75], [c - 2.2, 2.75]], [[c - 2.65, -.1], [c + 2.65, -.1], [c + 2.65, 3.2], [c - 2.65, 3.2]], 0, .3, C(WHITE), L.plaster); // a pattern of darker bricks
+    for (let y = 3.8, j = 0; y < R - 1; y += .8, j++) for (let u = (j % 2) * .8 + .4; u < k.L; u += 1.6) if (y < E + (R - E) * (1 - Math.abs(u - c) / c) - .7) k.box(u - .3, u + .3, y, y + .16, 0, .02, C(DARK), L.brick); k.box(c - 5, c + 5, low, -.02, 0, 3, C('#a59f94'), L.slab); }
+  { const k = K(0, hi, 0, lo), c = k.L / 2; k.win(c, 2.2, 8.6, 11, { cols: 3, rows: 3, frame: WHITE, deep: .3 }); k.wall([[0, low], [k.L, low], [k.L, E], [c, R], [0, E]], B, L.brick); }
+  for (const k of [K(0, lo, W, lo), K(W, hi, 0, hi)]) { for (let u = 2.2; u < W - 1; u += 3.2) k.win(u, 1.6, .7, 1.7, { cols: 2, rows: 1, frame: WHITE, deep: .2 }); k.wall([0, W, low, E], B, L.brick); }
+  t.pitch(rect(f, 0, W, lo, hi), E, R, { col: TILE, over: .45, verge: .2, bare: [1, 1], trim: '#5b4a40' });
+  yield;
+  // ---------- the tower: six sides, its top cut to a gable, open where the bells hang ----------
+  { const P = [[28.7, 17.6], [33, 16.5], [37.1, 17.6], [37.1, 21.6], [32.9, 22.7], [28.7, 21.6]], n = 19.6, H = 32, y = v => H - Math.abs(v - n) * 1.45, r = P.map(p => f(...p)), base = Math.min(...r.map(p => rise(...p))) - z - .5; t.round(r, (k, i) => { const a = P[i], b = P[(i + 1) % 6]; if (i === 2 || i === 5) { const c = k.L / 2; k.holes.push([[[c - 1.15, H - 9.2], [c + 1.15, H - 9.2], [c + 1.15, H - 3], [c, H - 1.4], [c - 1.15, H - 3]], 1.5]); for (let j = 0; j < 4; j++) k.win(c, .3, base + 7 + j * 4.2, base + 8 + j * 4.2, { cols: 1, rows: 1, frame: DARK, deep: .3 }); k.wall([[0, base], [k.L, base], [k.L, y(b[1])], [c, H], [0, y(a[1])]], B, L.brick); k.rect(c - 1.2, c + 1.2, H - 9.3, H - 1.3, -1.5, C('#211d1b'), L.smooth); for (let j = 0; j < 3; j++) { const p = k.plan(c, -.75), h = H - 4.4 - j * 1.75; t.post(p, h, h + .75, .56, '#6d6a4c', L.metal, .3, 10); t.bar([...k.plan(c - 1.15, -.75), h + .85], [...k.plan(c + 1.15, -.75), h + .85], .14, .16, '#4a4642'); } k.box(c - 1.15, c + 1.15, H - 9.2, H - 8.2, -.2, -.1, C(WHITE), L.metal); } else k.wall([[0, base], [k.L, base], [k.L, y(b[1])], [0, y(a[1])]], B, L.brick); });
+    const h = (p, o = .06) => V(f(...p), z + y(p[1]) + o), a = [28.5, n], b = [37.3, n]; face(w.pen, h([28.5, 17.5]), h([33, 16.3]), h([37.3, 17.5]), h(b), C(TILE), L.pantile); face(w.pen, h([28.5, 17.5]), h(b), h(a), h(a), C(TILE), L.pantile); face(w.pen, h([37.3, 21.7]), h([32.9, 22.9]), h([28.5, 21.7]), h(a), C(TILE), L.pantile); face(w.pen, h([37.3, 21.7]), h(a), h(b), h(b), C(TILE), L.pantile); t.stop(...f(35, 21.5), 2); }
+  yield;
+  // ---------- the chapel on the north and the parish house round its court ----------
+  const house = (r, e, top, o) => { t.round(r, (k, i) => { if (k.L > 4) t.rows(k, { floors: 1, y0: 0, h: 3, sill: .9, w: 1.5, wh: 1.25, bay: 3, cols: 2, rows: 1, frame: WHITE, deep: .18, bar: .07 }); k.wall([0, k.L, low, e], B, L.brick);}); t.pitch(r, e, top, { col: TILE, over: .4, wall: BRICK, trim: '#5b4a40', ...o }); };
+  house([f(23.3, 14), f(23.3, 24), f(15.2, 24), f(15.2, 14)], 3.6, 8, { bare: [1] }); house([f(-13.9, -6), f(-13.9, 26.3), f(-27.45, 26.2), f(-27.45, -6)], 2.9, 6, {}); house(rect(f, -20.5, -2.7, -14.6, -6), 2.9, 5.4, {}); house(rect(f, -14, .2, 4, 14.8), 2.8, 5.8, { bare: [1, 1] });
+}

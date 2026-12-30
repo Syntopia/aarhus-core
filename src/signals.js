@@ -36,6 +36,8 @@ export function signals(city, night, put, solid) {
   const nowhere = new THREE.Matrix4().makeScale(0, 0, 0), put2 = new THREE.Matrix4(), at = (x, y, f) => { for (const [m, l] of lamps) l.forEach(([s, z], i) => { if (Math.abs(s[0] - x) > .02 || Math.abs(s[1] - y) > .02) return; f(s); m.setMatrixAt(i, s.off ? nowhere : where(put2, s, z)); m.instanceMatrix.needsUpdate = true; }); shown = ''; };
   const dead = (x, y, off) => at(x, y, s => { s.off = off; if (!off) s.bent = null; }), bend = (x, y, a, dx, dy) => at(x, y, s => { s.bent = a > 1e-4 ? [a, dx, dy] : null; });
   return { group, list, light, walk, dead, bend, standing,
+    // green for this phase at the junction here, from now on for a while (a clip of the Tour)
+    set(x, y, phase) { each(x, y, 12, l => { l.phase = phase; l.step = 0; l.t = 2; l.ask = null; }); },
     speaker(x, y) {
       let best = 12, post;
       each(x, y, best, l => {

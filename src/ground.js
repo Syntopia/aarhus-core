@@ -24,7 +24,7 @@ export function layRest(city) {
   return { bank: bank.n ? bank.whole() : null, water: layWater(city), list, seats: city.seats, beyond: beyond(city), country: city.hills ? country(city) : null, plains: layPlains(city, FLOOR, rise) };
 }
 export function layWater(city) {
-  const wp = new Pen(); for (const p of city.ground.water) { const [x, y] = p[0][0], l = rise(x, y) > 1 && city.lakes.map(l => [Math.min(...l.r.map(q => Math.hypot(q[0] - x, q[1] - y))), l.h]).sort((a, b) => a[0] - b[0])[0]; flat(wp, [p], l ? l[1] : WATER, 0, [0, 0, 0]); } if (city.bridge) { const [a, b, c, d] = city.bridge; flat(wp, [[[a, d, c, b]]], WATER, 0, [0, 0, 0]); }
+  const wp = new Pen(); for (const p of city.ground.water) { const [x, y] = p[0][0], near = city.lakes.map(l => [Math.min(...l.r.map(q => Math.hypot(q[0] - x, q[1] - y))), l.h, l.quay]).sort((a, b) => a[0] - b[0])[0], l = near && (rise(x, y) > 1 || near[2] === 2 && near[0] < 6) && near; flat(wp, [p], l ? l[1] : WATER, 0, [0, 0, 0]); } if (city.bridge) { const [a, b, c, d] = city.bridge; flat(wp, [[[a, d, c, b]]], WATER, 0, [0, 0, 0]); }
   if (city.shore) for (const p of city.ground.pier || []) if (rise(...p[0][0]) < 1) flat(wp, [p], WATER, 0, [0, 0, 0]); // the map cuts jetties out of the water, but it runs on below them
   for (const p of city.sea) { const o = p[0].map(q => new THREE.Vector2(...q)), h = p.slice(1).map(r => r.map(q => new THREE.Vector2(...q))), all = [o, ...h].flat(), i0 = wp.n; for (const q of all) wp.v(q.x, WATER, -q.y, 0, 1, 0, q.x, -q.y, [0, 0, 0], 0, 0); for (const t of THREE.ShapeUtils.triangulateShape(o, h)) wp.I.push(i0 + t[0], i0 + t[1], i0 + t[2]); }
   return wp.whole();
@@ -74,7 +74,7 @@ export function layGround(city, list, mine, o) {
   // railings along the river, not the harbour basins
   const big = r => { let a = 0; for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a / 2); };
   for (const r of city.river) { if (big(r) > 9000) continue; for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .3 || !mine(...a) || edge(a, b) || own(a, b) || sandy(a) || sandy(b) || wooden(a) || wooden(b)) continue; railing(pen, a, b, KERB + .14); } }
-  for (const l of city.lakes || []) l.quay ? strip(l.r, hex('#6b5d4c'), -2.6, KERB + .1, 0, .4, hex('#8d8374'), L.wood) : strip(l.r, hex('#5b5a46'), -.7, KERB, 0, .35, hex('#6f7257'), L.grass);
+  for (const l of city.lakes || []) l.quay === 2 ? strip(l.r, hex('#8b887f'), -1.2, KERB + .03, 0, .38, hex('#a3a096'), L.plaster) : l.quay ? strip(l.r, hex('#6b5d4c'), -2.6, KERB + .1, 0, .4, hex('#8d8374'), L.wood) : strip(l.r, hex('#5b5a46'), -.7, KERB, 0, .35, hex('#6f7257'), L.grass);
   pen.bend(raw, isHigh, (x, y) => rise(x, y) ? 5.5 : 3);
   return pen.cut(128); // sixteen to a tile
 }

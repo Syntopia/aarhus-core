@@ -561,6 +561,11 @@ test('bicycles have the parts the shader looks for, and chandeliers stay clear o
   const s = new Stuff(null); chandelier(s); let r = 0; for (let i = 0; i < s.P.length; i += 3) r = Math.max(r, Math.hypot(s.P[i], s.P[i + 2])); assert.ok(r < .9 && s.P.every(Number.isFinite), 'the camera flies past 0.9 m from the middle');
 });
 
+test('the search on the map finds the eight filling stations, also before the names are fetched', async () => {
+  const { entries, search } = await import('../src/search.js'), { PLACES } = await import('../src/places.js'), { MARKS } = await import('../src/marks/plan.js'), all = entries(PLACES, { h: [], s: [] }), want = MARKS.filter(m => m.with === 'tank');
+  assert.equal(want.length, 8);
+  for (const t of ['filling', 'filling station', 'tankstation', 'petrol']) { const { hits } = search(all, t); for (const m of want) assert.equal(hits.filter(e => Math.hypot(e.x - m.at[0], e.y - m.at[1]) < 20).length, 1, t + ' ' + m.id); for (const e of hits) assert.match(e.name, /filling station/i); }
+});
 test('the search on the map finds places, houses and streets, with and without Danish letters', async () => {
   const { entries, search } = await import('../src/search.js'), { PLACES } = await import('../src/places.js'), { gunzipSync } = await import('node:zlib'), all = entries(PLACES, JSON.parse(gunzipSync(fs.readFileSync(new URL('../public/data/names.bin', import.meta.url))))), first = t => { const { hits } = search(all, t); return hits.length ? hits[0].kind + ' ' + hits[0].name : ''; };
   assert.equal(first('mejl'), 'place Mejlborg'); assert.equal(first('Vestergade'), 'street Vestergade'); assert.equal(first('skt pauls'), 'place Sankt Pauls Kirke'); assert.equal(first('europahus'), 'house Europahuset'); for (const t of ['sønder alle', 'sonder alle', 'soender allé']) assert.equal(first(t), 'street Sønder Allé');
@@ -581,6 +586,11 @@ test('fire engines: wired like the ambulance, long like a bus, and off the narro
   }
 });
 
+test('whoever changes from an ambulance to a bus leaves the blue lights behind at once', async () => {
+  const { readFileSync } = await import('node:fs'), main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), wear = main.match(/me\.blue = !!o\.call;.{0,80}/)?.[0] || '';
+  assert.match(wear, /mine\.blue = mine\.call = !!\(o\.call && model\.t\.blues\)/); // life.js draws a glow for each lamp of whoever has them on: a bus has none, and the game stopped there in the middle of the Tour
+});
+
 test('settings saved with the old picture get the new one, unless they were changed', async () => {
   const { DEFAULTS, PRESETS, quality, regrade } = await import('../src/look.js');
   const old = { ...DEFAULTS, vignette: .16, grain: 0, bloomStrength: .06, presetVersion: 3 }; delete old.eye;
@@ -596,4 +606,12 @@ test('every button of the phone menu that borrows from the ordinary one finds it
   const asked = [...touch.matchAll(/\[(data-[a-z]+)(?:=([a-z]+))?\]/g)].map(m => m[2] ? `${m[1]}="${m[2]}"` : m[1]);
   assert.ok(asked.length > 8);
   for (const a of asked) assert.ok(page.includes(a), a + ' is not in index.html');
+});
+
+test('the clip with the tram: the car brakes, stands still and keeps looking the same way', async () => {
+  const { CLIPS, shoot } = await import('../src/clips.js'), c = CLIPS.find(c => c.tram), o = shoot(c), end = o.n - 1, k = Math.round((c.stop + .5) / .02);
+  assert.ok(o.v[5] > 7 && o.v[k] < .01 && Math.hypot(o.x[end] - o.x[k], o.y[end] - o.y[k]) < .01, 'it stands');
+  assert.ok(Math.abs(o.way[end] - o.way[0]) < .08 && Math.abs(o.way[end] + .47) < .05, 'heading ' + o.way[end]);
+  assert.ok(c.tram.v * c.secs > 85, 'the whole tram gets across');
+  for (const q of c.cars) { const p = shoot({ how: 'drive', secs: c.secs, ...q }); assert.ok(p.v.every(v => v < .01)); assert.ok(Math.hypot(p.x[0] - o.x[end], p.y[0] - o.y[end]) > 5, q.type); }
 });

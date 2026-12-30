@@ -85,9 +85,12 @@ export function tram(city, mat, night, world) {
   const marks = [], on = (x, y) => cells.has(key(x, y)), { tick: base } = shop.finish(mat);
   const place = t => { let f = t.s; t.pts.length = 0; order.forEach((_, i) => { const len = MODS[i], p = t.l.at(f - len * .12), q = t.l.at(f - len * .88), x = (p[0] + q[0]) / 2, y = (p[1] + q[1]) / 2, g = t.cars[i], h = Math.atan2(p[1] - q[1], p[0] - q[0]); g.visible = inFrame(x, y, -1); g.position.set(x, (top(p[0], p[1]) + top(q[0], q[1])) / 2 + .02, -y); g.rotation.y = h + (i === 4 ? Math.PI : 0); g.rotation.order = 'YXZ'; g.rotation.z = Math.atan2(top(p[0], p[1]) - top(q[0], q[1]), len * .76) * (i === 4 ? -1 : 1); if (i === 4 && g.children[2]) g.children[2].visible = false; if (g.visible) for (let u = -len / 2 + .9; u <= len / 2; u += 1.5) t.pts.push([x + Math.cos(h) * u, y + Math.sin(h) * u, 1.3]); f -= len + GAP; }); const m = t.cars[2].position; t.arm.scale.y = (wire(m.x, -m.z) - 3.4) / 2.2; };
   trams.forEach(place);
-  return { group, block, standers, trams, lines, marks, on, tick(dt, me, agents) {
+  // a clip of the Tour leads a tram: [{ line, s: metres along it, v }]. Whichever is nearest on that line; an empty list lets it go on by itself from there
+  let led = []; const lead = list => { if (list.length !== led.length) { for (const t of led) t.led = null; led = list.map(q => { const t = trams.filter(t => t.k === q.line && !t.led).sort((a, b) => Math.abs(a.s - q.s) - Math.abs(b.s - q.s))[0]; t.led = q; return t; }); } led.forEach((t, i) => { t.led = list[i]; }); };
+  return { group, block, standers, trams, lines, marks, on, lead, tick(dt, me, agents) {
     base(); body.emissiveIntensity = night.value * .8 + .02; adM.emissiveIntensity = night.value * .9; marks.length = 0;
     for (const t of trams) {
+      if (t.led) { t.s = t.led.s; t.v = t.led.v; t.dwell = 0; t.done = -1; place(t); for (const p of t.pts) if (!apart(p[0], p[1])) marks.push(p); continue; }
       let room = 200; const next = stopAt[t.k].find(s => s > t.s - .6 && s !== t.done); if (next !== undefined) room = next - t.s;
       if (t.dwell > 0) { t.dwell -= dt; if (t.dwell <= 0) t.done = next; }
       else if (next !== undefined && room < .5 && t.v < .6) { t.dwell = 9; t.v = 0; }
