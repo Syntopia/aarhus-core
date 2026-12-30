@@ -21,7 +21,10 @@ export function signals(city, night, put, solid) {
   const disc = pic(g => { g.beginPath(); g.arc(32, 32, 29, 0, 7); g.fill(); }), stand = pic(g => { g.beginPath(); g.arc(32, 12, 6, 0, 7); g.fill(); g.lineWidth = 9; g.stroke(new Path2D('M32 25V38')); g.lineWidth = 5; g.stroke(new Path2D('M25 24L22 40M39 24L42 40M29 38V57M35 38V57')); }), go = pic(g => { g.beginPath(); g.arc(34, 11, 6, 0, 7); g.fill(); g.lineWidth = 8; g.stroke(new Path2D('M33 23L31 37')); g.lineWidth = 5; g.stroke(new Path2D('M34 23L45 33M31 23L21 34M32 37L42 46L45 57M31 37L26 47L17 56')); });
   const flats = {}, plane = s => flats[s] ||= new THREE.PlaneGeometry(s, s).rotateY(Math.PI / 2), mats = new Map(), glass = t => { mats.has(t) || mats.set(t, new THREE.MeshBasicMaterial({ map: t })); return mats.get(t); }, lamps = [], lens = (tex, size, l) => { if (!l.length) return; const m = new THREE.InstancedMesh(plane(size), glass(tex), l.length), a = new THREE.Matrix4(); l.forEach(([[x, y, h], z], i) => { m.setMatrixAt(i, a.makeRotationY(h).setPosition(x + Math.cos(h) * .126, z + KERB + lift(x, y), -(y + Math.sin(h) * .126))); m.setColorAt(i, new THREE.Color(0, 0, 0)); }); m.frustumCulled = false; group.add(m); lamps.push([m, l, tex === disc]); return m; };
   const COL = { [RED]: [1, .022, .012], [AMBER]: [1, .4, .015], [GREEN]: [.02, .85, .32] };
-  const hang = (cars, men, js) => { const c = own(cars, js), m = own(men, js); return [lens(disc, .21, c.flatMap(s => [[s, 3.29, RED], [s, 3, AMBER], [s, 2.71, GREEN]])), lens(stand, .23, m.map(s => [s, 2.55, RED])), lens(go, .23, m.map(s => [s, 2.29, GREEN]))].filter(Boolean); }; hang(cars, men, list);
+  const hang = (cars, men, js) => { const c = own(cars, js), m = own(men, js);
+    // Keep the same post records as the lamps, including a knocked-down post's off flag.
+    for (const post of m) (post[3].speakers ??= []).push(post);
+    return [lens(disc, .21, c.flatMap(s => [[s, 3.29, RED], [s, 3, AMBER], [s, 2.71, GREEN]])), lens(stand, .23, m.map(s => [s, 2.55, RED])), lens(go, .23, m.map(s => [s, 2.29, GREEN]))].filter(Boolean); }; hang(cars, men, list);
   const GLOW = { [RED]: 3.4, [AMBER]: 2.6, [GREEN]: 2.6 }, ROOM = lamps.reduce((k, [, l]) => k + l.length, 0) + 900, halo = glare(ROOM); group.add(halo.mesh);
   let shown = ''; const show = () => { const n = night.value, now = list.map(l => l.phase * 8 + l.step * 2 + (walk(l, 1 - l.phase) ? 1 : 0)).join() + (n * 20 | 0); if (now === shown) return; shown = now;
     for (const [m, l, big] of lamps) { l.forEach(([s, , which], i) => { const j = s[3], is = big ? light(j, s[4]) : walk(j, s[4]) ? GREEN : RED, k = is & which ? GLOW[which] * (1 - n * .25) : .035 * (1 - n * .8); for (let e = 0; e < 3; e++) m.instanceColor.array[i * 3 + e] = COL[which][e] * k; }); m.instanceColor.needsUpdate = true; }
@@ -30,6 +33,16 @@ export function signals(city, night, put, solid) {
   // a post that is run into goes dark: its lamps are taken away, and put back when it is mended
   const out = new Map(), nowhere = new THREE.Matrix4().makeScale(0, 0, 0), dead = (x, y, off) => { for (const [m, l] of lamps) l.forEach(([s], i) => { if (Math.abs(s[0] - x) > .02 || Math.abs(s[1] - y) > .02) return; const k = m.uuid + i; if (off && !out.has(k)) { const e = new THREE.Matrix4(); m.getMatrixAt(i, e); out.set(k, e); m.setMatrixAt(i, nowhere); } else if (!off && out.has(k)) { m.setMatrixAt(i, out.get(k)); out.delete(k); } s.off = off; m.instanceMatrix.needsUpdate = true; }); shown = ''; };
   return { group, list, light, walk, dead, standing,
+    speaker(x, y) {
+      let best = 12, post;
+      each(x, y, best, l => {
+        for (const s of l.speakers || []) if (!s.off) {
+          const d = Math.hypot(x - s[0], y - s[1]);
+          if (d < best) { best = d; post = s; }
+        }
+      });
+      return post;
+    },
     // the lights of a tile of the outer town; the posts come with its other street things. Gives back what remove wants
     add(junctions, cars, men) { const js = junctions.map(plan); list.push(...js); shown = ''; return { js, meshes: hang(cars, men, js) }; }, posts,
     remove({ js, meshes }) { for (const j of js) list.splice(list.indexOf(j), 1); for (const m of meshes) { group.remove(m); m.dispose(); lamps.splice(lamps.findIndex(e => e[0] === m), 1); } shown = ''; },

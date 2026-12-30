@@ -110,6 +110,23 @@ export function samples(ac) {
     }
   });
 
+  // The striker and the beating modes of a small metal dome. Bake both
+  // taps into one buffer so even a double ring takes one playback voice.
+  const bells = [];
+  function bikeBell(double) {
+    return bells[+double] ??= make(22050, 1.4, 1, (d, rate) => {
+      const gap = Math.round(.15 * rate);
+      for (let i = 0; i < d.length; i++) {
+        const t = i / rate, p = tau * 1550 * t;
+        const ring = (.42 * Math.sin(p) + .25 * Math.sin(1.007 * p)) * Math.exp(-5 * t)
+          + .28 * Math.sin(2.36 * p) * Math.exp(-10 * t) + .18 * Math.sin(3.79 * p) * Math.exp(-26 * t);
+        const tap = ring * Math.min(1, t * 850) + (.36 * noise() + .2 * Math.sin(.41 * p)) * Math.exp(-175 * t);
+        d[i] += tap;
+        if (double && i + gap < d.length) d[i + gap] += .72 * tap;
+      }
+    });
+  }
+
   // One high-low cycle per service, shared by all vehicles of that type.
   // The next horn starts as the previous one dies away, even across the seam.
   const horns = {};
@@ -158,5 +175,5 @@ export function samples(ac) {
       }
     });
   }
-  return { white, motor, joints, treadSlip, drops, taps, street, sirenLoop, alarmLoop };
+  return { white, motor, joints, treadSlip, drops, taps, street, sirenLoop, alarmLoop, bikeBell };
 }

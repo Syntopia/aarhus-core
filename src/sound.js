@@ -1,9 +1,11 @@
 // The sound of the city starts at the first key or click. Web Audio makes
 // the engine, surfaces and weather. Small location sounds load on approach.
+import { streetSounds } from './street-sound.js';
 import { ambience } from './ambience.js';
 import { SHOPS, ROOM } from './rooms.js';
 import { slipSpeed } from './tyres.js';
 import { samples } from './samples.js';
+import { CAR_VOICES, passingCars } from './traffic-sound.js';
 import { PACE } from './alarm.js';
 import { asset } from './unpack.js';
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), CATHEDRAL = [155, 111];
@@ -55,7 +57,7 @@ export function sound(S, scene) {
   }
 
   function build() {
-    const { white, motor, joints, treadSlip, drops, taps, street, sirenLoop, alarmLoop } = samples(ac);
+    const { white, motor, joints, treadSlip, drops, taps, street, sirenLoop, alarmLoop, bikeBell } = samples(ac);
     const out = ac.createDynamicsCompressor();
     out.threshold.value = -10; out.knee.value = 9; out.ratio.value = 8; out.attack.value = .002; out.release.value = .18;
     // Keep headroom for several nearby impacts in the compressor's attack time.
@@ -111,9 +113,6 @@ export function sound(S, scene) {
     friction.connect(filter('bandpass', 325, 12, gain(.46, creak)));
     brake.connect(gain(.24, echo));
 
-    const air = gain(0, glass), wind = gain(0, glass);
-    spread(white, filter('lowpass', 410, -2, air), .53);
-    spread(white, filter('bandpass', 480, .65, wind), .72);
     const rain = gain(0, glass), roof = gain(0, master);
     // Distant wash, close splashes and softer taps heard through the roof.
     const wash = filter('lowpass', 540, -5, gain(.82, rain));
@@ -130,11 +129,17 @@ export function sound(S, scene) {
     const voices = filter('lowpass', 4300, -3, talkG);
     talkP.connect(gain(.65, echo));
 
-    const cars = [0, 1, 2].map(i => {
-      const p = panner(glass), g = gain(0, p), f = filter('bandpass', 700, .7, g);
-      const engine = loop(motor, filter('lowpass', 590, -3, g));
-      loop(white, gain(.64, f), .79 + i * .1); p.connect(gain(.32, echo));
-      return { p, g, f, engine, car: null };
+    // One source per car. Both the exhaust note and its higher harmonics
+    // follow the Doppler shift, with no continuous wash of white noise.
+    const cars = Array.from({ length: CAR_VOICES }, () => {
+      const p = panner(glass), g = gain(0, p), pipe = filter('lowpass', 590, -3, g);
+      const engine = loop(motor, pipe), body = filter('bandpass', 240, 3, gain(.64, g));
+      const tread = gain(0, g);
+      engine.connect(body);
+      engine.connect(filter('bandpass', 1430, 1.65, tread));
+      engine.connect(filter('bandpass', 740, 4, gain(.8, tread)));
+      p.connect(gain(.32, echo));
+      return { p, g, pipe, body, tread, engine, car: null };
     });
     const tp = panner(glass), tramG = gain(0, tp);
     tp.connect(gain(.4, echo));
@@ -142,12 +147,11 @@ export function sound(S, scene) {
       const o = ac.createOscillator(); o.type = i ? 'sine' : 'triangle';
       o.connect(gain([.19, .092, .035][i], tramG)); o.start(); return [o, m];
     });
-    const tramN = filter('bandpass', 340, .6, tramG);
-    loop(white, tramN);
     N = { white, sirenLoop, alarmLoop, master, outside, glass, echo, eng, pipe, crank, intake, throat, reverse, whine,
-      road, tread, rumble, spray, bumps, stones, grit, skid, scrub, rubber, squeal, brake, pads, ring, creak, air, wind, rain, roof, wiper, blade,
-      talkG, talkP, voices, cars, tp, tramG, hum, tramN };
-    N.ambience = ambience(ac, scene, N, { set, gain, filter, panner, loop, clip, strike, burst });
+      road, tread, rumble, spray, bumps, stones, grit, skid, scrub, rubber, squeal, brake, pads, ring, creak, rain, roof, wiper, blade,
+      talkG, talkP, voices, cars, tp, tramG, hum };
+    N.street = streetSounds(ac, scene, N, { set, gain, filter, panner, loop, clip, motor });
+    N.ambience = ambience(ac, scene, N, { set, gain, filter, panner, loop, clip, bikeBell });
   }
 
   function drive(dt, me, v, { surface, wet, inside, rain }) {
@@ -438,7 +442,7 @@ export function sound(S, scene) {
     for (const h of horns) h.source?.stop(ac.currentTime);
     horns.length = quietUntil = 0;
   }
-  // Use nearby traffic before it is cut down to three engine sounds.
+  // Use distance order for horns before selecting engines by loudness.
   function react(me, nearest, crash) {
     const now = ac.currentTime;
     const crowd = now >= quietUntil && !horns.length;
@@ -590,28 +594,13 @@ export function sound(S, scene) {
       if (d < 60) nearest.push({ car, d });
     }
     if (agents.mine?.call) siren(agents.mine, 5, side); // one's own
-    nearest.sort((a, b) => a.d - b.d);
     if (!me.afoot && nearest.length && !clips.has('horn')) clip('horn');
     if (crash || bumped.size) {
-      if (!me.afoot) react(me, nearest, crash);
+      if (!me.afoot) react(me, nearest.sort((a, b) => a.d - b.d), crash);
       bumped.clear();
     }
     if (horns.length) honk(me, side);
-    nearest.length = Math.min(nearest.length, N.cars.length);
-    for (const n of N.cars) if (!nearest.some(q => q.car === n.car)) n.car = null;
-    for (const { car: a, d } of nearest) {
-      const n = N.cars.find(n => n.car === a) || N.cars.find(n => !n.car);
-      const elapsed = ac.currentTime - n.time;
-      const closing = n.car && elapsed > 0 ? clamp((n.distance - d) / elapsed, -45, 45) : 0;
-      n.car = a; n.distance = d; n.time = ac.currentTime;
-      const bus = a.type === 'bus', van = a.type === 'van', size = bus ? 1.28 : van ? 1.14 : 1;
-      const speed = clamp(a.v / 11), doppler = 343 / (343 - closing);
-      set(n.g.gain, .24 * size * (.26 + speed) / (1 + (d / 6) ** 2) * (1 + wet * .22), .07);
-      set(n.p.pan, side(a.x, a.y), .055);
-      set(n.engine.playbackRate, (.48 + .89 * speed) * doppler / (bus ? 1.48 : van ? 1.18 : 1), .07);
-      set(n.f.frequency, (230 + a.v * 61 + wet * 440) * doppler, .08);
-    }
-    for (const n of N.cars) if (!n.car) set(n.g.gain, 0, .15);
+    passingCars(N.cars, nearest, ac.currentTime, side, wet, set);
     for (const [car, n] of sirens) {
       if (n.active) { n.active = false; continue; }
       set(n.g.gain, 0, .055);
@@ -624,12 +613,12 @@ export function sound(S, scene) {
       const d = Math.hypot(p[0] - me.x, p[1] - me.y, height);
       if (d < best) { best = d; tram = t; }
     }
+    N.street.tick(me, side, height, tram, best);
     if (!tram) return set(N.tramG.gain, 0, .3);
     const { pts, v } = tram, p = pts[pts.length >> 1];
     set(N.tramG.gain, .25 / (1 + (best / 10) ** 2) * (.2 + clamp(v / 9)), .15);
     set(N.tp.pan, side(p[0], p[1]), .1);
     for (const [o, m] of N.hum) set(o.frequency, (48 + v * 13) * m, .15);
-    set(N.tramN.frequency, 240 + v * 55, .15);
     const f = pts[0], ahead = Math.hypot(f[0] - me.x, f[1] - me.y) < 32, was = tram.wasStill;
     tram.wasStill = v < .1;
     if (ac.currentTime > bellGap && best < 60 && (was && v >= .1 || ahead && v > 2 && best < 24)) {
@@ -735,6 +724,7 @@ export function sound(S, scene) {
       bumped.clear();
       clearHorns();
       alarms.forEach(stopAlarm);
+      N?.street.clear();
       if (N) set(N.master.gain, 0, .04);
     },
     tick(dt, me, camera, opts) {
@@ -747,11 +737,12 @@ export function sound(S, scene) {
         bumped.clear();
         clearHorns();
         alarms.forEach(stopAlarm);
+        N?.street.clear();
         lastV = me.afoot ? 0 : me.v;
         me.thump = me.clank = agents.flap = 0;
         return;
       }
-      const { inside, rain, wind = 0, night, wipe = ac.currentTime } = opts;
+      const { inside, rain, wind = 0, wipe = ac.currentTime } = opts;
       const v = me.afoot ? 0 : Math.abs(me.v), e = camera.matrixWorldInverse.elements;
       const height = me.air ? Math.max(0, me.z - world.height(me.x, me.y)) : 0;
       const side = (x, y) => {
@@ -766,15 +757,6 @@ export function sound(S, scene) {
       set(N.glass.frequency, inside ? 1450 : me.covered ? 3900 : 15000);
       set(N.outside.gain, inside ? .6 : 1);
       N.ambience(dt, me, camera, side, height, opts);
-      // On foot, let the surroundings provide the background, including waves at the quay.
-      if (walking) {
-        set(N.air.gain, 0, .13);
-        set(N.wind.gain, 0, .13);
-      } else {
-        set(N.air.gain, (me.covered ? .028 : .057 - night * .019) / (1 + height / 75), .6);
-        set(N.wind.gain, (me.air ? .035 + (me.rush ? .21 : .08) * clamp(me.v / 45) : .038 * clamp(v / 29) ** 2)
-          + .057 * Math.max(0, wind) ** 1.5 * (me.covered ? .35 : 1), .42);
-      }
       const exposed = me.covered ? 0 : rain, phase = wipe * 2 * Math.PI / 1.45;
       const gust = .74 + .44 * clamp(wind);
       // A few closer drops on the windscreen or just beside the listener.

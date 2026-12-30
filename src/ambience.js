@@ -3,7 +3,6 @@
 const unit = x => Math.max(0, Math.min(1, x)), random = Math.random;
 const SONG = [[0, 1.9], [1.9, 2.4], [4.3, 2.2], [6.5, 1.5]];
 const CRY = [[0, .86], [.86, 1.22], [1.47, 2.82], [0, 4.3]];
-const BELL = [[1, .76, 1.72], [1.013, .46, 1.2], [2.36, .39, .46], [3.79, .29, .23], [5.47, .18, .16]];
 
 // Nearest point on the uncut banks, including quays and islands. The tiled
 // water surface also has edges in the middle of the harbour.
@@ -22,7 +21,7 @@ function bank(rings, x, y) {
   return east === undefined ? null : { x: east, y: north, d: Math.sqrt(d2) };
 }
 
-export function ambience(ac, { city, world, solid, agents, flock, floor }, N, { set, gain, filter, panner, loop, clip, strike, burst }) {
+export function ambience(ac, { city, world, solid, agents, flock, floor }, N, { set, gain, filter, panner, loop, clip, bikeBell }) {
   // Early reflections arrive from either side before the shared diffuse tail.
   // Keep the tap times fixed so driving past a doorway doesn't bend the pitch.
   const sides = [-1, 1].map(s => {
@@ -34,7 +33,7 @@ export function ambience(ac, { city, world, solid, agents, flock, floor }, N, { 
   const calls = gain(1, N.glass);
   calls.connect(gain(.37, N.echo));
   let scan = 0, shore, trees = [], green = 0, gullIn = .9, songIn = 1.2, lastSong = -1;
-  let calling, ripples, waves, bike, ringAfter = 0;
+  let calling, ripples, waves, bike, bell, ringAfter = 0, casualAfter = ac.currentTime + 3 + random() * 5;
 
   function surroundings(me, camera, height) {
     const { x, y } = me, ear = world.height(x, y, me.up) + height + 1.6;
@@ -57,6 +56,7 @@ export function ambience(ac, { city, world, solid, agents, flock, floor }, N, { 
     set(calls.gain, me.covered ? .34 : 1, .22);
 
     shore = bank(city.river, x, y);
+    N.shore = shore;
     trees.length = 0;
     if (grass && height < 55) for (const p of city.props.trees) {
       if ((x - p[0]) ** 2 + (y - p[1]) ** 2 < 45 ** 2) trees.push(p);
@@ -87,7 +87,7 @@ export function ambience(ac, { city, world, solid, agents, flock, floor }, N, { 
     const pan = shore ? side(shore.x, shore.y) : 0;
     const sea = shore && shore.x > 250;
     ripples = bed(ripples, 'quay', 7.5, .89 + .12 * unit(wind), near * (sea ? .21 : .13), pan * .72);
-    waves = bed(waves, 'swell', 6.8, .91 + .23 * unit(wind), sea ? near * (.16 + .3 * unit(wind)) : 0, pan * .4);
+    waves = bed(waves, 'swell', 6.8, .91 + .23 * unit(wind), sea ? near * (.16 + .3 * unit(wind)) * (N.moored ? .35 : 1) : 0, pan * .4);
   }
 
   function call(b, [offset, duration], pan, level, rate) {
@@ -142,51 +142,56 @@ export function ambience(ac, { city, world, solid, agents, flock, floor }, N, { 
   }
 
   function bicycles(me, side, height, wet) {
+    const now = ac.currentTime;
     let rider, distance = 22;
     for (const a of agents.bikes) {
-      if (!a.p || a.left || a.v < .3) continue;
+      if (!a.p || a.left || a.hit || a.v < .3) continue;
       const d = Math.hypot(a.x - me.x, a.y - me.y, height);
       if (d < distance) { rider = a; distance = d; }
     }
+    // A ringing bell stays with its cyclist even if a different bike passes closer.
+    if (bell) {
+      if (now >= bell.end) bell = null;
+      else set(bell.p.pan, side(bell.rider.x, bell.rider.y), .04);
+    }
     if (!rider) {
       if (bike) {
-        set(bike.level.gain, 0, .1);
-        bike.tyres.stop(ac.currentTime + .65);
-        bike.wheel?.stop(ac.currentTime + .65);
-        bike = null;
+        set(bike.level.gain, 0, .08);
+        if (now - bike.last > .55) { bike.wheel.stop(now); bike = null; }
       }
       return;
     }
-    const b = clip('cycle');
-    if (!bike) {
-      const p = panner(N.glass), level = gain(0, p);
-      p.connect(gain(.36, N.echo));
-      const tyres = loop(N.white, filter('bandpass', 1180, .78, gain(.225, level)));
-      bike = { p, level, tyres };
-    }
     const { x, y, v, h } = rider, pan = side(x, y);
     const speed = unit(v / 5.5), close = 1 / (1 + (distance / 4.1) ** 2);
-    if (b && !bike.wheel) {
-      bike.hub = gain(0, bike.level);
-      bike.wheel = loop(b, bike.hub, 1, 2.4);
+    const b = clip('cycle');
+    if (b && !bike) {
+      const p = panner(N.glass, pan), level = gain(0, p);
+      p.connect(gain(.36, N.echo));
+      bike = { p, level, wheel: loop(b, level, 1, 2.4) };
     }
-    if (bike.wheel) {
+    if (bike) {
       const coasting = rider === bike.rider && v < bike.speed - .01;
       set(bike.wheel.playbackRate, .38 + .68 * speed, .07);
-      set(bike.hub.gain, coasting ? 1.47 : .95, .12);
+      set(bike.p.pan, pan, .055);
+      set(bike.level.gain, (coasting ? .46 : .3) * speed * close * (1 + wet * .22), .09);
+      bike.rider = rider; bike.speed = v; bike.last = now;
     }
-    set(bike.p.pan, pan, .055);
-    set(bike.level.gain, .31 * speed * close * (1 + wet * .22), .075);
-    bike.rider = rider; bike.speed = v;
-    // A warning when the listener is in front of a moving cyclist.
+
+    // A close approach warrants a warning. Other passing riders ring
+    // occasionally, with one shared cooldown even in a crowd.
+    if (now < ringAfter || v < 2 || distance > 13) return;
     const ahead = (me.x - x) * Math.cos(h) + (me.y - y) * Math.sin(h);
-    if (ac.currentTime > ringAfter && v > 3 && ahead > 4 && distance < 10 && distance - ahead < .65) {
-      ringAfter = ac.currentTime + 16 + 17 * random();
-      const pitch = 1510 + 255 * random(), level = .061 * Math.sqrt(close);
-      burst(panner(N.glass, pan), 2300, level, .09);
-      strike(pitch, BELL, level, pan, .53);
-      strike(pitch, BELL, level * .62, pan, .48, .146);
-    }
+    const warning = v > 3 && ahead > 4 && distance < 10 && distance - ahead < .65;
+    if (!warning && (now < casualAfter || ahead < 0)) return;
+    const p = panner(N.glass, pan), s = ac.createBufferSource();
+    s.buffer = bikeBell(warning || random() < .38);
+    s.playbackRate.value = .92 + .21 * random();
+    s.connect(gain((warning ? .32 : .23) * Math.sqrt(close), p));
+    p.connect(gain(.44, N.echo));
+    s.start(now);
+    bell = { rider, p, end: now + s.buffer.duration / s.playbackRate.value };
+    ringAfter = now + 7 + 4 * random();
+    casualAfter = now + 14 + 12 * random();
   }
 
   return (dt, me, camera, side, height, opts) => {

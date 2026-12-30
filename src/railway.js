@@ -91,7 +91,7 @@ export function railway(city, mat, night) {
   const masts = []; for (let x = -760; x < -300; x += 48) { const e = R.edges(x); for (const y of [e.nf - 1.4, e.g + 1.2]) { let q = y; for (let t = 0; t < 12 && !clear(x, q, .3); t++) q += y === e.nf - 1.4 ? -.5 : .5; if (clear(x, q, .3)) { masts.push([x, q]); block.push([x, q, .3, 0]); } } }
   for (const [x, y] of masts) put(merge([box(.3, 7.5, .3, 0, 3.75, 0, '#7b8184')]), [[x, y, 0]], { y: R.track(x) });
   const done = shop.finish(mat, 120);
-  return { ...done, lamps, train: go && { cars: go.cars, boxes }, tick(dt) {
+  return { ...done, lamps, train: go && { cars: go.cars, boxes, get v() { return go.v; } }, tick(dt) {
     done.tick(); winM.emissiveIntensity = night.value * 1.1; if (!go || !dt) return;
     if (go.wait > 0) { go.wait -= dt; return; } // stands at the platform, or is out of sight in the west
     const goal = go.dir > 0 ? far : go.rest, d = Math.abs(goal - go.s), want = Math.min(16, Math.sqrt(2 * .7 * d) + .15); go.v += Math.max(-1.2 * dt, Math.min(.6 * dt, want - go.v)); if (d < .2) { go.wait = go.dir > 0 ? 20 : 45; go.dir *= -1; go.v = 0; } else go.s += go.dir * Math.min(d, go.v * dt); place(go); for (const m of three) m.instanceMatrix.needsUpdate = true;

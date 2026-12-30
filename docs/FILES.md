@@ -111,7 +111,7 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/squeeze.js` | Packs the large textures to a quarter of the memory on the graphics card itself |
 | `src/taa.js` | Temporal anti-aliasing: blends each picture with the ones before it, following the camera and everything that moves |
 | `src/panel.js` | Graphics panel. **G** opens it; settings are remembered in the browser |
-| `src/crew.js`, `src/build.js` | Loading: workers that build surfaces, ground, houses, cars and people at the same time, the houses nearest the start first |
+| `src/crew.js`, `src/build.js`, `src/build-jobs.js` | Loading: workers that build surfaces, ground, houses, cars and people at the same time, the houses nearest the start first |
 | `src/tiles.js`, `scripts/tiles.mjs` | The town in tiles of 512 m: cutting it up, and opening it in the game |
 | `scripts/figures.mjs`, `src/figures.json` | Counts the figures on the start screen; the result, which `vite.config.js` writes into the page |
 | `scripts/outer.mjs`, `scripts/ward.mjs`, `scripts/raise.mjs`, `scripts/shapes.mjs` | The outer town: which tiles changed, one tile from raw map to finished data, streets that pass above others, and the geometry both builders share |
@@ -125,9 +125,11 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/light.js` | Light that knows the city: at the start the graphics card works out how much sky every spot sees and what colour the walls around throw back. Also the light that shops and lamps spill on the street at night |
 | `src/camera.js` | The hand behind the camera: unsteady hand, swing and lean in turns, dolly zoom when speeding up and braking (off by default, slider in the panel) |
 | `src/sound.js` | Web Audio mix for the engine, tyres, brakes, weather, footsteps, cafés, passing traffic, tram and bells. Starts at the first key or click. **M** turns it off |
+| `src/street-sound.js` | Four voices shared by the moving train, tram wheels and flange squeal, pedestrian dodges, crossing clicks and harbour. The train and tram share the 4.4 s loop in tracks.mp3. The three reactions in startle.mp3 each occupy 0.48 s. The nearest intact pedestrian signal clicks with its walk phase, using the [Danish click pattern](https://www.retsinformation.dk/eli/lta/2023/426). Speaker locations and ship horn positions are approximations. |
+| `src/traffic-sound.js` | Selects up to four nearby engines by loudness. Pitch follows the change in distance to the listener. Ordinary traffic also has one bicycle freewheel and one bell in `src/ambience.js`. Horns, alarms and sirens run separately. |
 | `src/samples.js` | Makes short audio loops in memory, including separate sounds for rain on paving and the car roof |
 | `src/ambience.js` | Uses the banks of the river and harbour, trees, moving gulls and cyclists to place sounds. Checks the buildings in twelve directions for reflections. Bird calls vary with weather and time of day |
-| `public/sound/` | Ten short mono clips generated with OpenAI Sound (182 KB total). Footsteps load on foot. Glass loads when the car moves, and the length of the sound depends on what broke. The first parked car alarm loads alarm.mp3, with one cut per hazard flash (see `PACE` in `src/alarm.js`). Nearby drivers react to collisions using three cuts in horn.mp3 (see `presses` in `src/sound.js`). The 19 cuts in steps.mp3 are each 0.26 seconds long. The café, water and freewheel loops include 0.2 seconds of matching sound at each end. Bird call offsets and lengths are in `src/ambience.js` |
+| `public/sound/` | Thirteen short mono clips made with OpenAI Sound (228 KB total). Footsteps load on foot. Glass loads when the car moves, and the length of the sound depends on what broke. The first parked car alarm loads alarm.mp3, with one cut per hazard flash (see `PACE` in `src/alarm.js`). Nearby drivers react to collisions using three cuts in horn.mp3 (see `presses` in `src/sound.js`). The 19 cuts in steps.mp3 are each 0.26 seconds long. The café, water and freewheel loops include 0.2 seconds of matching sound at each end. Bird call offsets and lengths are in `src/ambience.js` |
 | `src/trees.js` | Street trees: five kinds, leaves in clumps at real size, light coming through |
 | `src/hedge.js` | Hedges: a core of twigs covered with leaves, in pieces |
 | `src/rooms.js` | Behind the glass: rooms with depth worked out per pixel, goods and people from the picture atlas placed by chance, and glass that mirrors the street |
@@ -137,6 +139,7 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `scripts/settle.js` | Development only: goes to a place and waits until everything there is loaded |
 | `scripts/gpu-mem.js` | Development only: adds up the graphics memory the game asks for |
 | `scripts/pose-look.js`, `scripts/drive-look.js` | Development only: the eight people in a row with one pose after another; the car at speed, or any car of the traffic from close by |
+| `scripts/webkit.swift` | Development only: opens the game in the Mac's own WebKit, as an iPad would, with errors, memory and a picture |
 | `scripts/bake-goods.js` | Development only: models the goods in 3D, lights them and renders the atlas. Mannequins and guests are Rocketbox people; `bake([48, 49])` renders just those cells again and keeps the rest |
 | `src/roofs.js` | Skylights, solar panels, vaults, walkways and glazed courts on the large roofs, measured on an aerial photo |
 | `scripts/roofs.json` | Roof type of each house (tile, copper, or a grey tone), read from the aerial photo |

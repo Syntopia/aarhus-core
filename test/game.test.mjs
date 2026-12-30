@@ -377,6 +377,83 @@ test('a blow leaves a dent where it lands, a push leaves none, blows add up, and
   const at = meet({ x: 0, y: 0, h: 0, L: 4.2, W: 1.8 }, { x: 4.1, y: .5, h: Math.PI, L: 4.2, W: 1.8 }); assert.ok(at[0] > 1.9 && at[1] < 0 && at[2] > 1.9 && at[3] < 0); assert.equal(meet({ x: 0, y: 0, h: 0, L: 4, W: 2 }, { x: 9, y: 0, h: 0, L: 4, W: 2 }), null);
 });
 
+test('train, tram, crossing and reactions share four voices and stop on departure', async () => {
+  const { streetSounds, bend, STREET_VOICES } = await import('../src/street-sound.js');
+  const played = [], stopped = [], node = () => ({ connect: noop, gain: {}, pan: {}, playbackRate: {}, start() { played.push(this.buffer.name); }, stop() { stopped.push(this.buffer.name); } });
+  const ac = { currentTime: 1, createBufferSource: node, createBuffer: (_, n, hz) => ({ name: 'click', duration: n / hz, getChannelData: () => new Float32Array(n) }) };
+  const helper = { set: noop, gain: node, filter: node, panner: node, loop(b) { const s = node(); s.buffer = b; s.start(); return s; }, clip: name => ({ name, duration: 2.6 }) };
+  const train = { v: 0, boxes: [{ x: 2, y: 1 }], cars: [0] }, me = { x: 0, y: 0, v: 8 };
+  const ped = { p: true, x: 1, y: 3 }, agents = { walkers: [ped] };
+  const street = streetSounds(ac, { agents, train }, {}, helper);
+  const pts = Array.from({ length: 19 }, (_, i) => [i, 0]);
+  assert.equal(bend(pts), 0);
+  street.tick(me, noop, 0, { v: 0, pts }, 4);
+  assert.deepEqual(played, []);
+  train.v = 8; ped.leap = { t: .1 }; ac.currentTime += .1;
+  for (const p of pts) p[1] = .04 * p[0] ** 2;
+  assert.ok(bend(pts) > .3);
+  agents.lights = { speaker: () => [2, 0, 0, {}, 0], walk: () => true };
+  street.tick(me, noop, 0, { v: 7, pts }, 4);
+  assert.deepEqual(played, ['tracks', 'tracks', 'flange', 'startle']);
+  assert.equal(played.length, STREET_VOICES);
+  me.x = 200; ac.currentTime += .2;
+  street.tick(me, noop, 0);
+  assert.deepEqual(stopped, played);
+});
+
+test('pedestrian click cadence follows the signal and falls silent without a post', async () => {
+  const { streetSounds } = await import('../src/street-sound.js');
+  const times = [], node = () => ({ connect: noop, playbackRate: {}, start: t => times.push(t) });
+  const ac = { currentTime: 0, createBufferSource: node, createBuffer: (_, n, hz) => ({ duration: n / hz, getChannelData: () => new Float32Array(n) }) };
+  const lights = { speaker: () => ac.currentTime < 4 && [0, 0, 0, {}, 1], walk: () => ac.currentTime >= 3 };
+  const street = streetSounds(ac, { agents: { lights } }, {}, { set: noop, gain: node, filter: node, panner: node });
+  for (let i = 0; i <= 50; i++) {
+    ac.currentTime = i / 10;
+    street.tick({ x: 1, y: 0, afoot: true }, noop, 0);
+  }
+  assert.deepEqual(times, [0, 2, 3, 3.4, 3.8]);
+});
+
+test('four traffic voices follow the loudest cars and shift pitch only for relative motion', async () => {
+  const { CAR_VOICES, passingCars } = await import('../src/traffic-sound.js');
+  const voices = Array.from({ length: CAR_VOICES }, () => ({
+    engine: { playbackRate: {} }, pipe: { frequency: {} }, body: { frequency: {} }, tread: { gain: {} }, g: { gain: {} }, p: { pan: {} },
+  }));
+  const mix = (t, nearby) => passingCars(voices, nearby, t, x => Math.sign(x), 0, (param, value) => { param.value = value; });
+  const car = { type: 'hatch', v: 11, x: -1 };
+  const crowd = d => [{ car, d }, ...Array.from({ length: 41 }, (_, i) => ({ car: { v: 0, x: 1 }, d: 5 + i }))];
+  mix(0, crowd(10));
+  assert.equal(new Set(voices.map(n => n.car)).size, 4);
+  const voice = voices.find(n => n.car === car), rate = voice.engine.playbackRate, base = rate.value;
+  mix(.1, crowd(9)); assert.ok(rate.value > base);
+  car.x = 1;
+  mix(.2, crowd(10)); assert.ok(rate.value < base); assert.equal(voice.p.pan.value, 1);
+  mix(.3, crowd(10)); assert.equal(rate.value, base);
+  mix(.4, [{ car: { ...car }, d: 6 }]); assert.equal(rate.value, base);
+  mix(.5, []); assert.ok(voices.every(n => !n.car && n.g.gain.value === 0));
+});
+
+test('a crowd of cyclists shares one freewheel and leaves space between bell calls', async () => {
+  const { ambience } = await import('../src/ambience.js');
+  const bikes = Array.from({ length: 34 }, () => ({ x: -4, y: 6, v: 5, h: 0, p: true }));
+  const node = () => ({ connect: noop, gain: {}, pan: {}, playbackRate: {}, delayTime: {} });
+  let rings = 0, wheels = 0;
+  const ac = { currentTime: 0, createDelay: node, createBufferSource: () => ({ ...node(), start: () => rings++ }) };
+  const tick = ambience(ac, { city: { river: [] }, agents: { bikes }, world: { height: () => 0 }, solid: noop, floor: noop },
+    { echo: node() }, { set: noop, gain: node, panner: node, filter: node, clip: () => true, bikeBell: () => ({ duration: 1.4 }),
+      loop: () => { wheels++; return { ...node(), stop: () => wheels-- }; } });
+  function at(t) {
+    ac.currentTime = t;
+    tick(.1, { x: 0, y: 0 }, { matrixWorldInverse: { elements: [] } }, () => 0, 0, { wet: 0, night: 1 });
+  }
+  at(0); at(9); assert.equal(rings, 1);
+  bikes[1].x = -5; bikes[1].y = 0;
+  at(10); assert.equal(rings, 1); assert.equal(wheels, 1);
+  at(21); assert.equal(rings, 2);
+  for (const bike of bikes) bike.hit = true;
+  at(22); at(60); assert.equal(wheels, 0); assert.equal(rings, 2);
+});
+
 test('only new or substantially worse car glass damage cues a crack', async () => {
   const { beat, panel, mend } = await import('../src/dents.js');
   const car = panel({ L: 4.2, W: 1.79, H: 1.46, f: 1.27, b: -1.34, r: .325 });
@@ -468,4 +545,9 @@ test('bicycles have the parts the shader looks for, and chandeliers stay clear o
   for (const plain of [false, true]) { const g = bicycle(plain), part = g.attributes.part, p = g.attributes.position, have = new Set(); for (let i = 0; i < part.count; i++) have.add(part.getX(i)); assert.deepEqual([...have].sort((a, b) => a - b), [0, 1, 2, 3, 4, 10, 20, 33, 43, 50]);
     for (const z of [-1, 1]) for (const [x, y, w] of BIKE.grips(z)) { let d = 9; for (let i = 0; i < p.count; i++) if (part.getX(i) === 3) d = Math.min(d, Math.hypot(p.getX(i) - x, p.getY(i) - y, p.getZ(i) - w)); assert.ok(d < .03, 'the bars end where the hands take hold'); } }
   const s = new Stuff(null); chandelier(s); let r = 0; for (let i = 0; i < s.P.length; i += 3) r = Math.max(r, Math.hypot(s.P[i], s.P[i + 2])); assert.ok(r < .9 && s.P.every(Number.isFinite), 'the camera flies past 0.9 m from the middle');
+});
+
+test('the wheel on a phone takes long swipes, stays where it is left, and steers gently near the middle', async () => {
+  const { turned, lock } = await import('../src/touch.js'); let at = 0; for (let i = 0; i < 10; i++) at = turned(at, 10);
+  assert.ok(Math.abs(at - .357) < .01, `100 points turn it ${at}`); assert.ok(lock(at) < .28); assert.equal(turned(at, 0), at); assert.equal(turned(.9, 500), 1); assert.equal(turned(-.9, -500), -1); assert.equal(lock(.02), 0); assert.equal(lock(1), 1); assert.equal(lock(-1), -1);
 });
