@@ -2,6 +2,7 @@
 import { OWN } from '../src/marks/plan.js';
 import { split as intoTiles } from './tiles.mjs';
 import { SUNK } from './sunk.mjs';
+import { HIGH as CERES_HIGH } from '../src/ceresplaza-plan.js';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { LAT0, LON0, KX, KY } from './geo.mjs';
@@ -16,6 +17,9 @@ import * as DOKK from '../src/dokk-plan.js';
 import * as RAIL from '../src/rail-plan.js';
 import * as PARK from '../src/prispark-plan.js';
 import * as NAVITAS from '../src/navitas-plan.js';
+import * as NICO from '../src/nicolinehus-plan.js';
+import { TABLES } from '../src/streetfood-plan.js';
+import { BUNKER, FOOTWAYS, MOELLE, MOUND, VENT, VESTER, clearOfSquares } from '../src/squares-plan.js';
 import { FILM, FILMCARS, GRAVEL as FILMYARD, clearOfFilm } from '../src/filmhus-plan.js';
 
 const [ox0, oy0] = P({ lon: 10.1985, lat: 56.1510 }), [mx1, my1] = P({ lon: 10.2163, lat: 56.1591 }), x0 = -1154, y0 = oy0 - 320 /* two tiles, so the old ones are cut where they were */, x1 = ox0 + 2126, y1 = 1812; // the grid covers the railway station and the southern harbour, the inner city, the harbour front, Aarhus Ø, Øgaderne, the university, Den Gamle By and the Botanical Garden
@@ -54,7 +58,7 @@ for (const w of ways) if (w.t.highway === 'service' && inGraves(w.g[w.g.length >
 const byGraves = ways.filter(w => /footway|path/.test(w.t.highway) && inGraves(w.g[w.g.length >> 1])).concat([[[424.5, 930.5], [437, 919.5]], [[429, 934.8], [440.5, 925]]].map((g, i) => ({ id: 900 + i, t: { highway: 'path', width: '1.2' }, g })) /* seen on the aerial photo, not in the map */), sealed = w => /asphalt|pav|sett|concrete/.test(w.t.surface || '') || w.t.width === '3.6'; for (const w of byGraves) if (w.t.surface === 'grass' && ways.includes(w)) ways.splice(ways.indexOf(w), 1); else if (!w.t.width) w.t = { ...w.t, width: sealed(w) ? '2.8' : w.t.surface ? '1.9' : '1.5' };
 const BELOW = [23847697, 515225118, 515225106, 515225119]; // Værkmestergade runs under Bruuns Galleri and M.P. Bruuns Gade, beside the tracks
 for (const w of ways) if (BELOW.includes(w.id)) { const { tunnel, layer, ...t } = w.t; w.t = { ...t, width: '6.4' }; } else if (w.t.bridge && w.t.bridge !== 'no' && w.g.some(p => RAIL.onDeck(...p))) w.over = 1;
-const usable = ways.filter(w => w.g.some(near) && !ABOVE.includes(w.id) && !(w.t.tunnel && w.t.tunnel !== 'no') && !(+w.t.layer < 0) && w.t.indoor !== 'yes' && !/corridor|elevator|proposed|construction/.test(w.t.highway) && !(+w.t.level < 0));
+const usable = ways.filter(w => w.g.some(near) && !FOOTWAYS.includes(w.id) /* Hipsterhøjen is raised: squares-plan.js */ && !ABOVE.includes(w.id) && !(w.t.tunnel && w.t.tunnel !== 'no') && !(+w.t.layer < 0) && w.t.indoor !== 'yes' && !/corridor|elevator|proposed|construction/.test(w.t.highway) && !(+w.t.level < 0));
 // roads that run under a house: drawn and driven like any other, while lamps and signs still see a solid house
 const UNDER = [{ part: 1180271820, ways: [522719364, 522719366], h: 4.5 }].map(u => ({ ...u, poly: orient(els.find(e => e.id === u.part && e.type === 'way').geometry.map(P).slice(0, -1), true) }));
 UNDER.push({ part: LONG.id, ways: [51356213], h: LONG.h, w: 7.4, poly: orient(LONG.r, true) }, { part: WIDE.id, ways: [522719360, 106622607], h: WIDE.h, w: 3.9, poly: orient(WIDE.r, true) });
@@ -150,10 +154,12 @@ const graveyard = GRAVES.map(r => toC(orient(r, true))), graveTar = take(inter(b
 // Institut for (X) behind Godsbanen: trodden gravel between the containers, with the patches of grass the map has
 const IX = ring([[-922, -392], [-905, -412], [-889, -426], [-912, -450], [-950, -488], [-990, -512], [-1045, -548], [-1064, -548], [-1064, -518], [-1008, -470], [-981, -447], [-978, -440], [-973, -424], [-971, -413], [-951, -403], [-946, -396], [-936, -389]]), yardX = take(minus([IX], polys(t => t.landuse === 'grass' || t.natural === 'scrub')));
 const yardF = take([ring(FILMYARD)]); // the gravel car park by Filmbyen
-const bed = take(inter(polys(t => t.landuse === 'flowerbed' || t.natural === 'shrubbery'), west)), gravel = take([ring(PARK.BARE)]).concat(take(minus(inter(buf(walks.filter(w => !hard(w))).concat(pedArea(() => true)), west), museum))), tarpath = take(minus(inter(buf(walks.filter(hard)), west), museum)); gravel.push(...graveGravel, ...yardX, ...yardF); tarpath.push(...graveTar);
+const stoneM = take(minus([ring(MOELLE.stone)], MOELLE.lawns.map(ring))), bedV = take(VESTER.beds.map(ring)), yardV = take([ring(VESTER.gravel)]); // Mølleparken's granite, Vesterbro Torv
+const bed = take(inter(polys(t => t.landuse === 'flowerbed' || t.natural === 'shrubbery'), west)), gravel = take([ring(PARK.BARE)]).concat(take(minus(inter(buf(walks.filter(w => !hard(w))).concat(pedArea(() => true)), west), museum))), tarpath = take(minus(inter(buf(walks.filter(hard)), west), museum)); gravel.push(...graveGravel, ...yardX, ...yardF, ...yardV); bed.push(...bedV); tarpath.push(...graveTar);
 const green = take(BEDS.concat([ring(PARK.LAWN)])).concat(take(minus(polys(t => /^(park|garden|playground)$/.test(t.leisure || '') && !(+t.layer > 0) || /^(grass|flowerbed|village_green|cemetery)$/.test(t.landuse || '') || /^(scrub|grassland|wood|shrubbery)$/.test(t.natural || '')), PAVED.concat(buf(usable.filter(w => /footway|path|pedestrian|steps/.test(w.t.highway)))))));
 const pebble = take(inter(museum, frame));
 const slab = take(OVER.concat(buf(usable.filter(w => w.t.highway === 'pedestrian' && w.t.area !== 'yes')).concat(pedArea(() => true), buf(usable.filter(w => /footway|path/.test(w.t.highway)).concat(PASS.filter(foot))), offset(carriage, 3.4))));
+slab.push(...stoneM);
 // inside the blocks of Øgaderne lie gardens, not paving, as the aerial photo shows; schools, the fire station and car parks keep their yards
 const hillside = [ring([[-640, -862], [-290, -862], [-290, -796], [-640, -806]]), ring([[-640, -690], [-545, -690], [-470, -560], [-640, -560]]), toC(orient(HILLS, true)), toC(orient(VEST, true)), ...inter([toC(orient(TROEJBORG, true))], [ring([[-80, 800], [600, 800], [700, 1080], [790, 1260], [900, 1500], [900, 1812], [-80, 1812]])])], paved = polys(t => /^(parking|fire_station|school|college|fuel|marketplace)$/.test(t.amenity || '') || /^(retail|commercial|industrial|construction)$/.test(t.landuse || ''));
 const LAND = [toC(orient(TROEJBORG, true))], woods = inter(polys(t => t.landuse === 'forest' || t.natural === 'wood'), LAND), wild = take(minus(woods, buf(usable.filter(w => /footway|path|pedestrian|steps/.test(w.t.highway))))); green.push(...wild);
@@ -259,7 +265,7 @@ B = B.filter((b, i) => b.a < 4 || !B.some((o, j) => i !== j && !b.part && !o.par
 const plots = [];
 for (const [id, k] of Object.entries(SUNK)) {
   const i = B.findIndex(b => b.id === +id); if (i < 0) { console.warn('sunken terraces: no house', id); continue; }
-  const b = B[i], cells = k.cells.reduce((l, c) => [...l, minus([ring(c.r)], l.flat())], []), out = [], piece = (p, H, cover) => { const r = [p[0], ...p.slice(1).filter(h => Math.abs(area(h)) > 1)].map((q, j) => orient(q, j === 0)), a = Math.abs(area(r[0])) - r.slice(1).reduce((s, h) => s + Math.abs(area(h)), 0); if (a < 1) return; out.push({ ...b, id: out.length ? b.id * 100 + out.length : b.id, r, c: centre(r[0]), a, H, n: Math.max(1, Math.round(b.n * H / b.H)), part: true, shape: 'flat', cover, whole: b.id }); };
+  const b = B[i], cells = k.cells.reduce((l, c) => [...l, minus([ring(c.r)], l.flat())], []), out = [], piece = (p, H, cover) => { const r = [p[0], ...p.slice(1).filter(h => Math.abs(area(h)) > 1)].map((q, j) => orient(q, j === 0)), a = Math.abs(area(r[0])) - r.slice(1).reduce((s, h) => s + Math.abs(area(h)), 0); if (a < 1) return; out.push({ ...b, id: out.length ? b.id * 100 + out.length : b.id, r, c: centre(r[0]), a, H, n: Math.max(1, Math.round(b.n * H / b.H)), part: true, shape: k.keep && cover !== 'terrace' ? b.shape : 'flat', cover, whole: b.id }); };
   const shell = k.open ? [ring(b.r[0])] : minus([ring(b.r[0])], b.r.slice(1).map(ring)), yard = k.open ? [ring(k.open)] : [];
   for (const p of tree(minus(shell, yard.concat(cells.flat())))) piece(p, b.H, k.cover.find(c => inside(c, p[0]))?.[2]);
   k.cells.forEach((c, j) => { const H = b.H - (c.drop ?? k.drop); for (const p of tree(inter(shell, cells[j]))) { if (Math.abs(area(p[0])) < 3) continue; piece(p, H, 'terrace'); if (c.k !== 'none') plots.push({ h: r2(H), r: R(orient(p[0], true)), k: c.k }); } });
@@ -269,6 +275,10 @@ for (const [id, k] of Object.entries(SUNK)) {
 // Navitas (src/navitas.js): parts of different heights, two of them raised on columns with room to walk below
 { const i = B.findIndex(b => b.id === 6334126), b = B[i]; if (!b) console.warn('Navitas is missing'); else B.splice(i, 1, ...NAVITAS.parts.map((p, j) => ({ ...b, id: j ? b.id * 100 + j : b.id, r: p.r.map((q, k) => orient(q, k === 0)), c: centre(p.r[0]), a: Math.abs(area(p.r[0])), minH: p.y, H: p.H, n: Math.max(1, Math.round((p.H - p.y) / NAVITAS.STOREY)), part: true, shape: 'flat', whole: b.id })));
   for (const b of B) if (NAVITAS.HUTS.includes(b.id)) b.H = 4.4; else if (b.id === NAVITAS.SLOPE) b.H = 3.4; }
+// Nicolinehus (src/nicolinehus.js): an arcade towards Strædet, a yard one storey higher, and the low wing's front
+for (const b of B) if ([110803079, 1434962518, 1434962520, 1434962521].includes(b.id)) b.t = { ...b.t, 'building:colour': '#94503c', 'building:material': 'brick' }; // Elvirasminde's other houses are of red brick too
+{ const b = B.find(b => b.id === BUNKER); if (!b) console.warn('Hipsterhøjen is missing'); else b.r = [orient(MOUND, true)]; } // the whole raised garden stops cars
+{ const b = B.find(b => b.id === NICO.FULL); if (!b) console.warn('Nicolinehus is missing'); else { for (const q of B) if (q.t.name === 'Nicolinehus') q.t['building:colour'] = NICO.COLOUR; b.r = [orient(NICO.GROUND, true)]; B.push(...NICO.PARTS.map(p => ({ ...b, id: p.id, r: [orient(p.r, true)], c: centre(p.r), a: Math.abs(area(p.r)), minH: p.y, H: p.H, n: p.n, part: true, shape: 'flat', whole: b.id }))); } }
 
 // ---------- raster: who owns each half metre ----------
 const top = (o, b) => o.H + o.g - b.g; // the roof edge of o as seen from the floor of b
@@ -554,6 +564,10 @@ const roadList = usable.filter(w => w.t.name && !/steps/.test(w.t.highway) || is
 // a hole in the middle of a route is closed with the shortest way a bus may drive, if that is hardly longer than the hole
 const lines = busLines({ roadList, els, routes: JSON.parse(fs.readFileSync('data/osm-bus.json')).elements });
 props.cars = props.cars.filter(c => clearOfFilm(...c)).concat(FILMCARS.map(c => c.map(r2))); props.planters = props.planters.filter(c => clearOfFilm(...c)); // the stairs of Filmbyen and its car park
+for (const k of ['benches', 'tables', 'planters', 'bins', 'boards', 'bollards', 'lamps']) if (props[k]) props[k] = props[k].filter(c => clearOfSquares(...c));
+// people at the long tables of Aarhus Street Food, and nothing on the rings of the fountain Endless Connection or in the way of either
+props.diners = TABLES.flatMap(([x, y, a, l]) => { const o = []; for (const s of [-1, 1]) for (let u = -l / 2 + .4; u < l / 2 - .2; u += .72) if (rnd(x + u, y + s) < .42) o.push([r2(x + Math.cos(a) * u - Math.sin(a) * s * .66), r2(y + Math.sin(a) * u + Math.cos(a) * s * .66), r2(a - s * Math.PI / 2), 0]); return o; });
+for (const k of ['benches', 'tables', 'bins', 'planters', 'bikes', 'lamps', 'bollards', 'boards', 'trees']) props[k] = props[k].filter(p => Math.hypot(p[0] - 405, p[1] - 66) > 11 && !TABLES.some(t => Math.hypot(p[0] - t[0], p[1] - t[1]) < t[3] / 2 + .7));
 const out = {
   junctions,
   frame: [x0, y0, x1, y1].map(r2), area: AREA.map(R), grid: [W, Hh, C], back, sea: tree(minus(inter(sea, [toC([[-2500, -2500], [3200, -2500], [3200, 3200], [-2500, 3200]])]), frame)).map(p => p.map(R)),
@@ -570,7 +584,7 @@ const out = {
   tracks: els.filter(e => railway(e)).flatMap(e => cutToFrame(e.geometry.map(P))).map(R), cut: { tracks: tree(minus(CUT, OVER)).map(p => p.map(R)) }, tanks,
   under: UNDER.map(u => ({ id: u.part, h: u.h, r: R(u.poly) })).concat(HOLES),
   roads: roadList.map(({ id, whole, ...r }) => r), lines,
-  buildings: B.map(b => ({ id: b.id, n: b.n, H: { 231431318: 58, 231434903: 15.6, 231434891: 29, 1158386288: FILM.H, 1158386292: FILM.HUT, 1158386290: FILM.TOP, 1158386291: FILM.LOW, 1225673429: FILM.HIGH, 408282624: 4.6 /* the low house round Aarhus City Tower: the storeys on it are the towers' */ }[b.id] ?? r2(b.id === 20196620 ? b.H * .55 : b.H) /* the storeys of Kulhuset are half ones */, y: r2(b.minH), g: r2(b.g) || undefined, stiff: b.stiff || undefined, fall: b.g ? r2(b.fall) : undefined, a: Math.round(b.a), c: b.c.map(r2), r: b.r.map(R), roof: [1158386290, 1158386291, 1225673429].includes(b.id) ? { flat: 1 } : b.roof, open: b.t.building === 'roof' ? 1 : 0, name: b.t.name, type: b.t.building || 'part', mat: b.t['building:material'], look: b.look, col: b.t['building:colour'], rcol: b.t['roof:colour'], rmat: b.t['roof:material'], rt: ROOFS[b.id], date: b.t.start_date, part: b.part ? 1 : 0, gone: b.gone || b.minH < 2 && !atStation(b) && RAIL.inCut(...b.c) && !RAIL.onDeck(...b.c) ? 1 /* huts by the tracks: src/station.js has its own */ : handmade(b.id) || byMark(b.id) ? 2 : undefined, cover: b.cover, whole: b.whole,
+  buildings: B.map(b => ({ id: b.id, n: b.n, H: { 231431318: 58, 231434903: 15.6, 231434891: 29, 1158386288: FILM.H, 1158386292: FILM.HUT, 1158386290: FILM.TOP, 1158386291: FILM.LOW, 1225673429: FILM.HIGH, 1538950804: 17.6, 716668270: 26, 468773791: 17.2, 1009135731: 17.2, 1243717395: 16.6, 105406484500: 15, 105406484501: 15, 105406484502: 14, 105406484503: 12, 105406484504: 12, 105406484505: 12, 105406484506: 12, 105406484507: 12, 105406484508: 15, 132454362: 3.4, 407480800: 3.3, 407480798: 2.8, 540068334: 3.1, 407480790: 2.8, 231350117: 3.2, 1009188240: 10.9, 1182252562: 13.1, 54869034328: 16.9, 54869034329: 17.4, 1180218312: 20, [BUNKER]: 1, [VENT]: 1.4, [NICO.HUT]: 3.6, 596549661: 9.5, 797904409: 16.2, 408543633: 8, 1444835076: 17.9, 89354694: 17.9, 51265475: 4.3, 231539645: 5.7, 231539650: 4.9, 231539649: 4.25, 391006805: 17.3 /* Meulengrachts Palæ, Sejlsportscentret, SHiP, Østbanegården, The Mayor, the bus station, Street Food, Trøjborg Biograf: as built by hand */, ...CERES_HIGH, 1214282883: 5.2, 1214282884: 4.6, 696936160: 9.2, 5126530800: 5, 5126530801: 9.5, 108610284: 10.4, 1543042: 11.2 /* the fourth list of places: as built by hand */, 408282624: 4.6 /* the low house round Aarhus City Tower: the storeys on it are the towers' */ }[b.id] ?? r2(b.id === 20196620 ? b.H * .55 : b.H) /* the storeys of Kulhuset are half ones */, y: r2(b.minH), g: r2(b.g) || undefined, stiff: b.stiff || undefined, fall: b.g ? r2(b.fall) : undefined, a: Math.round(b.a), c: b.c.map(r2), r: b.r.map(R), roof: [1158386290, 1158386291, 1225673429].includes(b.id) ? { flat: 1 } : b.roof, open: b.t.building === 'roof' ? 1 : 0, name: b.t.name, type: b.t.building || 'part', mat: b.t['building:material'], look: b.look, col: b.t['building:colour'], rcol: b.t['roof:colour'], rmat: b.t['roof:material'], rt: ROOFS[b.id], date: b.t.start_date, part: b.part ? 1 : 0, gone: b.gone || b.minH < 2 && !atStation(b) && RAIL.inCut(...b.c) && !RAIL.onDeck(...b.c) ? 1 /* huts by the tracks: src/station.js has its own */ : handmade(b.id) || byMark(b.id) ? 2 : undefined, cover: b.cover, whole: b.whole,
     w: b.walls.map(w => [...w.a.map(r2), ...w.b.map(r2), r2(w.base), w.street, w.party, w.shops.length ? w.shops : 0, ...w.plates ? [w.plates] : []]) })),
   props, hedges,
 };

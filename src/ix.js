@@ -1,6 +1,8 @@
 // Institut for (X) behind Godsbanen: a village of old containers and home-made huts on the ground of the goods yard, with a pond, a place to skate, strings of lamps between poles, and the car park P-hus Nord behind it.
-// Every outline, the pond, the boardwalk, the paths and the concrete to skate on are OpenStreetMap's. Which container has which colour, what stands on top of what, and the tower are judged from five pictures the user gave and panoramas on Mapillary (tryl, January 2020; beer119, 2025; CC BY-SA), all for reference only; people here build all the time, so some of it has surely changed. By rule: most windows and doors, tubs, planks, where the poles stand, the back of the car park. The paintings and tags that cover much of it are left out on purpose; the containers show their own colours.
+// Every outline, the pond, the boardwalk, the paths and the concrete to skate on are OpenStreetMap's. Which container has which colour, what stands on top of what, and the tower are judged from five pictures the user gave and panoramas on Mapillary (tryl, January 2020; beer119, 2025; CC BY-SA), all for reference only; people here build all the time, so some of it has surely changed. By rule: most windows and doors, tubs, planks, where the poles stand, the back of the car park. The masks and tags are our own.
 import * as THREE from 'three';
+import { yard } from './yard.js';
+import { graffiti } from './graffiti.js';
 import { workshop } from './workshop.js';
 import { face, hex } from './kit.js';
 import { LAYER as L } from './textures.js';
@@ -25,7 +27,7 @@ const HOUSES = {
 };
 const RAILS = [[[-1044.2, -536.3], [-1036, -531.3]], [[-1021, -521.6], [-1013.4, -513.5], [-998.3, -494], [-983.2, -474.4], [-977.8, -467.4], [-966.3, -452.4], [-948.4, -429]], [[-942.4, -418.6], [-939.5, -412.9], [-932.2, -404.4], [-924.9, -397.2], [-920.4, -392.1]]];
 const POLES = [[-1040, -526], [-1022, -508.5], [-1003, -487], [-990, -470.5], [-973, -455], [-955.5, -437], [-934.5, -423], [-934, -403.5], [-917, -399], [-908, -416], [-918.5, -431.5], [-934.3, -454.5], [-951, -457.5], [-960.5, -478.2], [-950, -489], [-977, -499.5]], STRINGS = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 9], [9, 10], [6, 9], [10, 11], [11, 12], [12, 4], [12, 13], [13, 14], [13, 3], [3, 15], [15, 14]];
-const TABLES = [[-945.4, -404.6], [-951.1, -406.2], [-966.2, -446.7], [-944.9, -413.3], [-957.4, -411.1], [-932.5, -407.4], [-938, -408.4], [-995, -481], [-988, -494], [-1014, -506.5], [-1046.5, -533.5]];
+const TABLES = [[-945.4, -404.6], [-951.1, -406.2], [-966.2, -446.7], [-944.9, -413.3], [-956.55, -411.3], [-932.5, -407.4], [-938, -408.4], [-995, -481], [-988, -494], [-1014, -506.5], [-1046.5, -533.5]];
 
 export function* build(city, mat, night) {
   const shop = workshop(city, night), { pen, block } = shop, t = tools(shop, 0), extra = { night, moving: [], lamps: [] }, green = [], outlines = Object.keys(HOUSES).map(id => [+id, shop.B(+id)?.r[0]]).filter(q => q[1]).map(([id, r]) => [id, ccw(r)]), taken = (x, y, id) => outlines.some(q => q[0] !== id && inside(x, y, q[1]));
@@ -34,6 +36,7 @@ export function* build(city, mat, night) {
   const pane = (k, u, w, y0, y1, fr = WHITE, cols = 1, o = 0) => { const F = hex(fr); k.pane(u - w / 2, u + w / 2, y0, y1, o + .05, 1); for (const [a, b, c, d] of [[u - w / 2 - .07, u + w / 2 + .07, y0 - .07, y0], [u - w / 2 - .07, u + w / 2 + .07, y1, y1 + .07], [u - w / 2 - .07, u - w / 2, y0, y1], [u + w / 2, u + w / 2 + .07, y0, y1]]) k.box(a, b, c, d, o - .03, o + .1, F, L.smooth); for (let i = 1; i < cols; i++) { const x = u - w / 2 + w * i / cols; k.box(x - .03, x + .03, y0, y1, o, o + .08, F, L.smooth); } };
   const door = (k, u, y, col, glass) => { k.box(u - .5, u + .5, y + .05, y + 2.15, -.02, .06, hex(col), L.smooth); if (glass) { k.pane(u - .36, u + .36, y + .95, y + 2, .075, 1); k.box(u - .36, u + .36, y + 1.45, y + 1.5, .06, .09, hex(col), L.smooth); } k.box(u + .36, u + .42, y + 1, y + 1.12, .06, .12, hex(STEEL), L.metal); };
   const lines = (k, s, u, y, h, ink = '#eceae2', o = .09, font = '700 120px "Avenir Next Condensed",Futura,Arial') => s.split('|').forEach((q, i) => t.text(k, q, u, y - i * h * 1.12, h, { ink, o, font }));
+  const paint = graffiti(shop.group, 'Institut for X'), walls = [];
   // One storey: walls folded like those of a container, or of boards or plaster. blank(wall) says where another one stands against it
   const storey = (r, y, h, c, { id = 0, kind = '', seed = 1, big = 0, wide = 0, glass = 0, ends, lid, trim, blank = () => false, few = 0, open = 1 } = {}) => {
     const C = hex(c), long = Math.max(...r.map((p, i) => Math.hypot(r[(i + 1) % r.length][0] - p[0], r[(i + 1) % r.length][1] - p[1]))); let doors = 0, nth = 0;
@@ -48,7 +51,17 @@ export function* build(city, mat, night) {
       if (off || k.L < 1.8 || !open) return; const fr = kind === 'wood' ? [WHITE, DARK, '#6d5a45'][seed % 3] : [WHITE, DARK][seed % 2];
       if (glass && !e && !nth++) { const n = Math.round((k.L - .6) / 1.2), s = (k.L - .6) / n; for (let j = 0; j < n; j++) pane(k, .3 + s * (j + .5), s - .16, y + .25, y + h - .3, WHITE); return; }
       if (e) { if (big || wide || q < .4) pane(k, k.L / 2, Math.min(k.L - .7, big ? 1.5 : wide ? 1.7 : 1.1), y + (wide ? .7 : .95), y + 2.05, fr, wide ? 2 : 1); else if (!kind) { for (const u of [.16, .36, .64, .84]) k.box(k.L * u - .02, k.L * u + .02, y + .1, y + h - .08, .02, .06, hex(STEEL), L.metal); k.box(k.L / 2 - .02, k.L / 2 + .02, y + .14, y + h - .1, 0, .03, shade(w, .5), L.metal); } return; }
-      const n = Math.max(1, Math.floor(k.L / 2.6)), at = j => k.L * (j + .5) / n, d = doors++ ? -1 : Math.floor(q * n); for (let j = few ? n - 1 : 0; j < n; j++) if (j === d && !few) door(k, at(j), y, [DARK, WHITE, '#7a3b2c', '#c9a227'][Math.floor(q * 40) % 4], q > .3); else if (few || rnd(j * 5.1 + seed, i + 2) < (wide || big ? .85 : .55)) { const w2 = wide ? 1.8 : big ? 1.35 : .8 + .5 * rnd(j, seed); pane(k, at(j), Math.min(w2, k.L / n - .35), y + (wide ? .75 : .95), y + 2.1, fr, w2 > 1.05 ? 2 : 1); }
+      const n = Math.max(1, Math.floor(k.L / 2.6)), bay = k.L / n, d = doors++ ? -1 : Math.floor(q * n);
+      const free = id && !HOUSES[id].sign && !HOUSES[id].stripes && bay > 2.1;
+      for (let j = few ? n - 1 : 0; j < n; j++) {
+        const u = bay * (j + .5), left = Math.max(.14, bay * j), right = Math.min(k.L - .14, bay * (j + 1));
+        if (j === d && !few) door(k, u, y, [DARK, WHITE, '#7a3b2c', '#c9a227'][Math.floor(q * 40) % 4], q > .3);
+        else if (few || rnd(j * 5.1 + seed, i + 2) < (wide || big ? .85 : .55)) {
+          const w2 = wide ? 1.8 : big ? 1.35 : .8 + .5 * rnd(j, seed), sill = y + (wide ? .75 : .95);
+          pane(k, u, Math.min(w2, bay - .35), sill, y + 2.1, fr, w2 > 1.05 ? 2 : 1);
+          if (free && q < .82) paint.cover(k, left, right, y + .17, sill - .09);
+        } else if (free) walls.push({ k, u, left, right, rank: rnd(id + j, i + 13) });
+      }
     });
     flat(pen, r, y + h - .015, lid ? hex(lid) : kind ? hex('#5d6062') : shade(C, .82), kind ? L.plaster : L.metal); if (y > 1) t.under(r, y + .01, '#4b4a46', L.metal);
   };
@@ -97,18 +110,65 @@ export function* build(city, mat, night) {
       const g = frame([-1008.8, -517.3], .85), W = u => .78 * Math.sqrt(Math.max(0, 1 - Math.max(0, (u - .2) / 1.9) ** 2)) * (u < -1 ? .82 : 1), H = y + .02, K = 12, P = (i, s, q, h) => { const u = -1.7 + 3.8 * i / K; return V(g(u, s * W(u) * q), H + h + .14 * Math.max(0, u) ** 1.5 * .5); }, OR = hex('#d4682c'), IN = hex('#c9824e'); for (let i = 0; i < K; i++) for (const s of [1, -1]) { const q = (a, b, c, d, col, lay) => s > 0 ? face(pen, b, a, d, c, col, lay) : face(pen, a, b, c, d, col, lay); q(P(i, s, .7, -.1), P(i + 1, s, .7, -.1), P(i + 1, s, 1, .45), P(i, s, 1, .45), OR, L.smooth); q(P(i + 1, s, .62, .02), P(i, s, .62, .02), P(i, s, .93, .45), P(i + 1, s, .93, .45), IN, L.smooth); q(P(i, s, 1, .45), P(i + 1, s, 1, .45), P(i + 1, s, .93, .45), P(i, s, .93, .45), OR, L.smooth); q(P(i, s, .62, .02), P(i + 1, s, .62, .02), P(i + 1, 0, 0, .02), P(i, 0, 0, .02), IN, L.wood); }
       { const k = t.kit(g(-1.7, .64), g(-1.7, -.64)); k.slab([[0, H - .05], [k.L, H - .05], [k.L, H + .45], [0, H + .45]], -.06, 0, OR, L.smooth); t.back(k, 0, k.L, H, H + .45, -.06, IN); } for (const u of [-.9, .3]) flat(pen, rect(g, u - .14, u + .14, -.66, .66), H + .32, hex('#8a7a66'), L.wood); } }
   planks([[-1034.6, -531.6], [-1033.4, -533.4], [-1027.6, -529.6], [-1027, -530.6], [-1022.8, -527.8], [-1024.6, -525.2], [-1029.9, -528.6]], -.3, .26, '#9a8468'); { const k = t.kit([-1001.1, -504], [-986.8, -511]); k.box(0, k.L, 0, .48, -.17, .17, hex('#a5a299'), L.plaster); t.fence([-1000.5, -504.3], [-988, -510.4], .25); }
+  walls.sort((a, b) => a.rank - b.rank);
+  walls.forEach(({ k, u, left, right }, j) => {
+    paint.cover(k, left, right, .27, 2.32 + .18 * rnd(u, j));
+    if (j < 12) {
+      const width = .65 + .32 * rnd(j, u);
+      paint.panel(k, 25 + j, u - width, u + width, .44, .44 + 2 * width);
+      paint.tag(k, u - .62, .32, .98, .62);
+      paint.tag(k, u + .68, 1.7, .85, .58);
+    } else {
+      paint.tag(k, u, .55 + .5 * rnd(j), 1.6 + .6 * rnd(j, u), 1.05);
+      if (j % 2) paint.tag(k, u + .46, .38, 1.1, .6, .031);
+    }
+  });
   // ---------- the place to skate: smooth concrete, banks and quarter pipes ----------
   { const A = [[-970.3, -488.4], [-966, -482.8], [-964.3, -481.9], [-962.3, -482.5], [-957.3, -486.4], [-956.1, -489.2], [-957.5, -493.4], [-964.5, -497.7], [-969.8, -494.4]], B = [[-980.2, -482.5], [-982.1, -483.2], [-985.4, -486.5], [-985.4, -489.4], [-979.7, -495], [-974.8, -496.8], [-971.9, -496.3], [-969.8, -494.4], [-970.3, -488.4], [-974.4, -486.9]]; for (const r of [A, B]) flat(pen, ccw(r), .15, hex('#aaa89f'), L.plaster);
-    for (const [x, y, a, w, h] of [[-958.6, -489.6, 3, 4.6, 1.2], [-977.6, -494.2, 1.1, 5, 1], [-966, -484.6, -1.9, 3.4, .8], [-983.2, -488, -.2, 4.4, 1.3]]) { const g = frame([x, y], a), n = 7, R = h * 1.6, p = i => { const q = i / n * 1.05; return [R * Math.sin(q), R - R * Math.cos(q)]; }, z = p(n); for (let i = 0; i < n; i++) { const [u0, y0] = p(i), [u1, y1] = p(i + 1), Q = (u, v, q) => V(g(-u, v), .15 + q); face(pen, Q(u0, w / 2, y0), Q(u0, -w / 2, y0), Q(u1, -w / 2, y1), Q(u1, w / 2, y1), hex('#b3b1a8'), L.plaster); for (const s of [-1, 1]) { const c = [Q(u0, s * w / 2, 0), Q(u1, s * w / 2, 0), Q(u1, s * w / 2, y1), Q(u0, s * w / 2, y0)]; face(pen, ...s < 0 ? [c[1], c[0], c[3], c[2]] : c, hex('#8f8d85'), L.plaster); } } const T = rect(g, -z[0] - .9, -z[0], -w / 2, w / 2); flat(pen, T, .15 + z[1], hex('#a5a39a'), L.plaster); t.round(T, k => k.rect(0, k.L, 0, .15 + z[1], 0, hex('#8f8d85'), L.plaster)); t.rod([...g(-z[0], -w / 2), .16 + z[1]], [...g(-z[0], w / 2), .16 + z[1]], .03, STEEL); t.fence(g(-z[0] - .3, -w / 2), g(-z[0] - .3, w / 2), .5); } }
+    let back = 8;
+    for (const [x, y, a, w, h] of [[-958.6, -489.6, 3, 4.6, 1.2], [-977.6, -494.2, 1.1, 5, 1], [-966, -484.6, -1.9, 3.4, .8], [-983.2, -488, -.2, 4.4, 1.3]]) { const g = frame([x, y], a), n = 7, R = h * 1.6, p = i => { const q = i / n * 1.05; return [R * Math.sin(q), R - R * Math.cos(q)]; }, z = p(n); for (let i = 0; i < n; i++) { const [u0, y0] = p(i), [u1, y1] = p(i + 1), Q = (u, v, q) => V(g(-u, v), .15 + q); face(pen, Q(u0, w / 2, y0), Q(u0, -w / 2, y0), Q(u1, -w / 2, y1), Q(u1, w / 2, y1), hex('#b3b1a8'), L.plaster); for (const s of [-1, 1]) { const c = [Q(u0, s * w / 2, 0), Q(u1, s * w / 2, 0), Q(u1, s * w / 2, y1), Q(u0, s * w / 2, y0)]; face(pen, ...s < 0 ? [c[1], c[0], c[3], c[2]] : c, hex('#8f8d85'), L.plaster); } } const T = rect(g, -z[0] - .9, -z[0], -w / 2, w / 2); flat(pen, T, .15 + z[1], hex('#a5a39a'), L.plaster); t.round(T, k => k.rect(0, k.L, 0, .15 + z[1], 0, hex('#8f8d85'), L.plaster));
+      if (h > 1) paint.panel(t.kit(T[3], T[0]), back++, .03, w - .03, .17, .14 + z[1]);
+      else {
+        const k = t.kit(T[3], T[0]);
+        paint.cover(k, 0, w, .15, .14 + z[1]);
+        for (const u of [.8, w / 2, w - .8]) paint.tag(k, u, .17, 1.55, z[1] - .05);
+      }
+      t.rod([...g(-z[0], -w / 2), .16 + z[1]], [...g(-z[0], w / 2), .16 + z[1]], .03, STEEL); t.fence(g(-z[0] - .3, -w / 2), g(-z[0] - .3, w / 2), .5); } }
   yield;
   // ---------- the old rails in the gravel ----------
   for (const l of RAILS) for (let i = 0; i + 1 < l.length; i++) { const k = t.kit(l[i], l[i + 1]); for (const o of [-.75, .75]) for (const [a, b, c, y] of [[-.035, .035, '#8c7a6c', .152], [.05, .11, '#4d4640', .146]]) { const q = [k.plan(0, o + a * 1), k.plan(k.L, o + a), k.plan(k.L, o + b), k.plan(0, o + b)]; flat(pen, ccw(q), y, hex(c), L.metal); } }
   // ---------- poles, and lamps on strings between them ----------
   const lamps = [], high = POLES.map((p, i) => 6.2 + 1.3 * rnd(i, 4)); POLES.forEach((p, i) => { if (i % 5 === 2) { const H = high[i] = 11, leg = (j, y) => { const a = j * 2.0944 + i, q = .4 - .2 * y / H; return [p[0] + q * Math.cos(a), p[1] + q * Math.sin(a), y]; }; for (let j = 0; j < 3; j++) { t.rod(leg(j, 0), leg(j, H), .03, STEEL, 4); for (let n = 0; n < 14; n++) t.rod(leg(j + n % 2, H * n / 14), leg(j + 1 - n % 2, H * (n + 1) / 14), .013, STEEL, 3); } } else t.post(p, 0, high[i] + .3, .13, '#4a4138', L.wood, .1, 8); t.stop(...p, .3); });
   for (const [a, b] of STRINGS) { const p = POLES[a], q = POLES[b], l = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.round(l / 1.6), ya = Math.min(high[a], 8), yb = Math.min(high[b], 8), at = s => [p[0] + (q[0] - p[0]) * s, p[1] + (q[1] - p[1]) * s, ya + (yb - ya) * s - l * .22 * s * (1 - s)]; for (let i = 0; i < n; i++) { t.rod(at(i / n), at((i + 1) / n), .012, '#26282a', 3); if (i) { const c = at(i / n); lamps.push([c[0], c[1], c[2] - .1]); } } } t.bulbs(lamps, extra, { r: .085, bright: 5, col: '#ffd9a0' });
+  // Visitors by the long tables, beside the skate park and along the old rails.
+  const { locals, table, chat, stroll, guest } = yard();
+  chat(-948.2, -408.2, .4, G, true);
+  chat(-941.8, -410.7, 1.1, G, true);
+  chat(-952.8, -410, .6);
+  chat(-935.4, -406.1, -.4);
+  chat(-949.5, -427, .8, G, true);
+  chat(-940, -436, -.4);
+  chat(-954, -442, .45);
+  chat(-965.4, -452.9, -.35, G, true);
+  chat(-962, -459, .2);
+  chat(-974, -465, 1.3);
+  chat(-963.5, -479.5, .15, G, true);
+  chat(-979.4, -476.6, .9);
+  chat(-991.6, -482.7, .4, G, true);
+  chat(-993, -490, -.5);
+  chat(-1008.5, -509.6, .4);
+  stroll([-954.7, -407.8], [-949.9, -408.6]);
+  stroll([-951, -410.1], [-944.2, -410.1]);
+  stroll([-939.6, -410.3], [-933, -410.4]);
+  stroll([-947.5, -424], [-939.5, -432]);
+  stroll([-957, -434], [-952, -438]);
+  stroll([-968, -456.9], [-958.4, -456.6]);
+  stroll([-980, -475.2], [-969, -475.1]);
+  stroll([-995, -489], [-991, -484]);
   // ---------- what stands about ----------
-  for (const [i, p] of TABLES.entries()) { if (taken(...p, 0)) continue; const g = frame(p, i * 1.3), col = i % 4 === 1 ? '#6f8f6a' : '#8f7f68'; for (const [v, w, h] of [[0, .38, .74], [-.72, .14, .44], [.72, .14, .44]]) { const r = rect(g, -.95, .95, v - w, v + w); flat(pen, r, h + .1, hex(col), L.wood); t.under(r, h + .05, col, L.wood); t.round(r, k => k.rect(0, k.L, h + .05, h + .1, 0, shade(hex(col), .75), L.wood)); } for (const u of [-.7, .7]) for (const s of [-1, 1]) t.bar([...g(u, s * .75), .05], [...g(u, s * .2), .8], .06, .08, col, L.wood); t.stop(...p, .95); }
-  for (const [x, y, a] of [[-990.5, -474.5, .4], [-986.5, -472, .7], [-972.5, -478.6, -.3], [-954.5, -487.6, .7], [-915.8, -452.4, .8], [-921, -457.8, .8], [-892.5, -431.2, .8], [-998.6, -478.4, .8]]) { const g = frame([x, y], a), k = t.kit(g(-1.1, -.26), g(1.1, -.26)), m = t.kit(g(1.1, .26), g(-1.1, .26)); for (const q of [k, m]) q.poly([[0, 0], [2.2, 0], [2.2, .3], [2.05, .62], [.15, .62], [0, .3]], [], 0, hex('#aba89e'), L.plaster); flat(pen, rect(g, -.95, .95, -.26, .26), .62, hex('#b4b1a7'), L.plaster); for (const s of [-1, 1]) { const Q = (u, v, h) => V(g(u * s, v), h), q = [Q(1.1, -.26, .3), Q(1.1, .26, .3), Q(.95, .26, .62), Q(.95, -.26, .62)], w = [Q(1.1, -.26, 0), Q(1.1, .26, 0), Q(1.1, .26, .3), Q(1.1, -.26, .3)]; for (const e of [q, w]) face(pen, ...s > 0 ? e : [e[1], e[0], e[3], e[2]], hex('#a29f95'), L.plaster); } for (const u of [-.7, 0, .7]) t.stop(...g(u), .4); }
+  for (const [i, p] of TABLES.entries()) { if (taken(...p, 0)) continue; const g = frame(p, i * 1.3), col = i % 4 === 1 ? '#6f8f6a' : '#8f7f68'; table(g, G, .72, .42, i, taken); for (const [v, w, h] of [[0, .38, .74], [-.72, .14, .44], [.72, .14, .44]]) { const r = rect(g, -.95, .95, v - w, v + w); flat(pen, r, h + .1, hex(col), L.wood); t.under(r, h + .05, col, L.wood); t.round(r, k => k.rect(0, k.L, h + .05, h + .1, 0, shade(hex(col), .75), L.wood)); } for (const u of [-.7, .7]) for (const s of [-1, 1]) t.bar([...g(u, s * .75), .05], [...g(u, s * .2), .8], .06, .08, col, L.wood); t.stop(...p, .95); }
+  for (const [x, y, a] of [[-990.5, -474.5, .4], [-986.5, -472, .7], [-972.5, -478.6, -.3], [-954.5, -487.6, .7], [-915.8, -452.4, .8], [-921, -457.8, .8], [-892.5, -431.2, .8], [-998.6, -478.4, .8]]) { const g = frame([x, y], a), k = t.kit(g(-1.1, -.26), g(1.1, -.26)), m = t.kit(g(1.1, .26), g(-1.1, .26)); if (x < -950) for (const u of [-.42, .42]) guest(g(u, -.08), .17, a - Math.PI / 2 + u * .35, true);
+    for (const q of [k, m]) q.poly([[0, 0], [2.2, 0], [2.2, .3], [2.05, .62], [.15, .62], [0, .3]], [], 0, hex('#aba89e'), L.plaster); flat(pen, rect(g, -.95, .95, -.26, .26), .62, hex('#b4b1a7'), L.plaster); for (const s of [-1, 1]) { const Q = (u, v, h) => V(g(u * s, v), h), q = [Q(1.1, -.26, .3), Q(1.1, .26, .3), Q(.95, .26, .62), Q(.95, -.26, .62)], w = [Q(1.1, -.26, 0), Q(1.1, .26, 0), Q(1.1, .26, .3), Q(1.1, -.26, .3)]; for (const e of [q, w]) face(pen, ...s > 0 ? e : [e[1], e[0], e[3], e[2]], hex('#a29f95'), L.plaster); } for (const u of [-.7, 0, .7]) t.stop(...g(u), .4); }
   for (const [x, y, r] of [[-1001, -486.4, .5], [-1002.2, -487.3, .65], [-1003.2, -486.2, .45], [-1002, -488.6, .5], [-1019, -513.4, .4], [-996.5, -484.7, .35], [-929.6, -411.8, .35], [-928.2, -412.1, .3], [-926.8, -410.8, .32]]) { t.rock(x, y, .25, r, '#99948a', 1); t.stop(x, y, r); }
   // the white cross of beams and the red star of the pictures, a barrel for fires, planks in a heap
   for (const [x, y, c, s] of [[-1011.4, -505.4, '#e4e1d8', 1], [-985.6, -500.6, '#c02f2a', 1.1]]) { for (const d of [[1, .2, .8], [-1, .3, .8], [.1, 1, .7], [-.2, -1, .8]]) { const l = Math.hypot(...d), v = d.map(q => q / l * s); t.bar([x - v[0], y - v[1], .75 - v[2] * .75], [x + v[0], y + v[1], .75 + v[2] * .75], .13, .13, c, L.wood); } t.stop(x, y, .7); }
@@ -127,5 +187,6 @@ export function* build(city, mat, night) {
   { const r = shop.B(1225688528)?.r[0]; if (r) { const q = ccw(r); let b = null; t.round(q, k => { if (!b || k.at(0, 0)[0] + k.at(k.L, 0)[0] < b.at(0, 0)[0] + b.at(b.L, 0)[0]) b = k; }); if (b.L > 4) t.text(b, 'P-HUS nord', b.L / 2, 17.4, 1.1, { ink: '#e9e4da', o: .2, lamp: .9 }); } }
   // ---------- the railway's low halls on the other side of the lane: grey sheets of metal with a band of windows ----------
   for (const [id, h, c] of [[110585640, 7.2, '#8d9596'], [110585658, 5.2, '#7f8789'], [1027362729, 4.6, '#a3a69f']]) { const b = shop.B(id); if (!b) continue; const r = ccw(b.r[0]); t.round(r, (k, i) => { if (k.L > 6) for (let j = 0, n = Math.floor(k.L / 5); j < n; j++) if ((j + i) % 7 === 5) { k.box(k.L * (j + .5) / n - 1.7, k.L * (j + .5) / n + 1.7, 0, 3.8, 0, .06, hex('#5f6d74'), L.metal); for (let y = .6; y < 3.8; y += .6) k.box(k.L * (j + .5) / n - 1.7, k.L * (j + .5) / n + 1.7, y, y + .03, .06, .08, hex('#4b575d'), L.metal); } else k.win(k.L * (j + .5) / n, 3.6, h - 2.4, h - 1.2, { cols: 3, rows: 1, frame: '#4c5254', deep: .14 }); k.wall([0, k.L, .5, h], hex(c), L.metal); k.box(0, k.L, 0, .5, -.1, .04, hex('#8b877d'), L.plaster); k.box(-.05, k.L + .05, h - .1, h + .3, -.2, .1, hex('#5d6567'), L.metal); }); flat(pen, r, h + .05, hex('#6f7373'), L.asphalt); }
-  const done = shop.finish(mat, 48), tick = done.tick; return yield { ...done, tick() { tick(); for (const m of extra.moving) m(); }, lamps: [] };
+  paint.finish();
+  const done = shop.finish(mat, 48), tick = done.tick; return yield { ...done, locals, tick() { tick(); for (const m of extra.moving) m(); }, lamps: [] };
 }

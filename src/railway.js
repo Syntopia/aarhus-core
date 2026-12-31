@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { LAYER as L } from './textures.js';
 import { hex, face } from './kit.js';
+import { graffiti } from './graffiti.js';
 import { workshop } from './workshop.js';
 import { box, cyl, merge, rod } from './props.js';
 import { text, canvas } from './art.js';
@@ -23,6 +24,29 @@ export function railway(city, mat, night) {
     if (e.n - e.nf < .5) wall(e.n, E.n, t, T, true); if (!has || e.sf - e.s < .5) wall(e.s, E.s, has ? r : t, has ? Q : T, false);
     if (has && t < -.3) { const a = [x, e.g], b = [X, E.g], top = Math.max(r, t) + .5, Top = Math.max(Q, T) + .5; quad(V(a, Math.min(t, r)), V(b, Math.min(T, Q)), V(b, Top), V(a, top), CONC, L.plaster); quad(V(b, Math.min(T, Q)), V(a, Math.min(t, r)), V(a, top), V(b, Top), CONC, L.plaster); for (const h of [.9, 1.3, 1.7]) beam(pen, [...a, top + h - .5], [...b, Top + h - .5], .04, .04, GREY, L.metal); if (Math.round(x / 2) % 2) beam(pen, [...a, top], [...a, top + 1.25], .06, .06, GREY, L.metal); }
     x = X; }
+  // Straight runs of retaining wall, clear of the grass banks, on the level part of the cutting.
+  const paint = graffiti(group, 'Banegraven');
+  for (const [i, x] of [-320, -310, -290, -248, -238, -212, -192, -330, -298, -280, -248, -230].entries()) {
+    const south = i < 7, edge = u => [u, R.edges(u)[south ? 's' : 'n']], length = i % 3 === 0 ? 8 : 10;
+    const k = south ? kit(edge(x + length), edge(x)) : kit(edge(x), edge(x + length));
+    const y = R.FLOOR + .04;
+    const top = y + 3.25 + rnd(x) * 1.15;
+    paint.panel(k, 12 + i, 0, k.L, y, top, .012, top, .035, .93);
+    paint.tag(k, 1, y + .24, 1.9, 1.03);
+    paint.tag(k, k.L - 1.24, y + 1.66, 2.34, 1.24);
+  }
+  // Follow each straight stretch separately so paint cannot float across a bend.
+  for (const [a, b, side] of [[-300, -290, 's'], [-280, -248, 's'], [-228, -212, 's'], [-204, -192, 's'],
+    [-320, -300, 'n'], [-286, -280, 'n'], [-272, -264, 'n'], [-262, -250, 'n'], [-238, -234, 'n']]) {
+    const p = [a, R.edges(a)[side]], q = [b, R.edges(b)[side]], k = side === 's' ? kit(q, p) : kit(p, q);
+    const count = Math.ceil(k.L / 8.5);
+    for (let j = 0; j < count; j++) paint.cover(k, j * k.L / count, (j + 1) * k.L / count, R.FLOOR + .02, R.FLOOR + 2.9 + rnd(a, j) * 1.4);
+    for (let u = 1.7, j = 0; u < k.L - 1.65; u += 2.28 + rnd(a, j++)) {
+      paint.tag(k, u, R.FLOOR + .22 + rnd(u, a), 2.1 + 1.1 * rnd(j, a), 1.45 + .62 * rnd(j, b), .02 + .008 * (j % 2));
+      if (rnd(a, u) < .55) paint.tag(k, u + .74, R.FLOOR + 2.1, 1.74, .95, .036);
+    }
+  }
+  paint.finish();
   { const x = R.ROADEND, e = R.edges(x + .02), t = R.track(x); quad([x, t, 660.5], [x, t, -e.s], [x, 0, -e.s], [x, 0, 660.5], CONC, L.stone); }
   // a railing where one could fall down: beside the station's east end, and along the south edge
   const fence = (a, b, z = 0, zz = z) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / 1.8)), p = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], h = t => z + (zz - z) * t; for (let i = 0; i <= n; i++) beam(pen, [...p(i / n), h(i / n)], [...p(i / n), h(i / n) + 1.15], .05, .05, GREY, L.metal); for (const v of [.2, .55, .85, 1.15]) beam(pen, [...a, z + v], [...b, zz + v], v > 1 ? .06 : .025, v > 1 ? .06 : .025, GREY, L.metal); };

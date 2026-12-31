@@ -21,7 +21,7 @@ export function foot({ world, hits, solid, frame, car, cars, wrecks, step, canva
 
   // ---------- looking round ----------
   const locked = () => document.pointerLockElement === canvas, turn = (dx, dy) => { p.h -= dx * .0022; p.tilt = clamp(p.tilt - dy * .0022, -1.5, 1.5); };
-  canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' /* see touch.js */ || !active() || locked()) return; try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* not allowed here: dragging still works */ } });
+  canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' /* see touch.js */ || !active() || locked() || canvas.classList.contains('guide-drag')) return; try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* not allowed here: dragging still works */ } });
   addEventListener('mousemove', e => { if (active() && (locked() || e.buttons & 1 && e.target === canvas)) turn(e.movementX, e.movementY); });
 
   // steps for the ground covered at p.v; clips.js, which moves the walker itself, asks for them too

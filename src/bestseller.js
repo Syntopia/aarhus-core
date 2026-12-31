@@ -1,0 +1,28 @@
+// The fashion company's offices on Pier 2 (C.F. Møller, 2015): towers and blocks of 13 to 50 metres on one long low base, deep grids of pale stone along the basin and smooth blue glass on the ends.
+// Outlines and heights are OpenStreetMap's, part by part. The grid's rhythm, the open fields in it and which sides are glass are judged from five pictures from the user, one on Wikimedia Commons and six on Mapillary. By rule: the northern sides and the gardens on the base. No name on it.
+import { workshop } from './workshop.js';
+import { hex } from './kit.js';
+import { LAYER as L } from './textures.js';
+import { frame, rnd, tools } from './marks/kit.js';
+
+const STONE = hex('#cfccc4'), STEEL = hex('#2d3a42'), GREEN = '#5d6b3f';
+// outline, foot, top, storeys
+const PARTS = [
+  [[[0, 0], [39.1, 0], [39.1, 14], [0, 14]], 0, 50, 12], [[[10.2, 21.4], [27.3, 21.4], [27.3, 52.4], [10.2, 52.5]], 0, 24, 6], [[[27.3, 21.4], [39.1, 21.4], [39.1, 52.4], [27.3, 52.4]], 0, 9, 2], [[[14.2, 14], [39.1, 14], [39.1, 21.4], [14.2, 21.4]], 0, 18, 4, 'glass'],
+  [[[39.1, 0], [75.6, 0], [75.6, 52.4], [39.1, 52.4]], 0, 9, 2], [[[42.9, 0], [57.1, 0], [57.1, 4.7], [42.9, 4.7]], 9, 13, 1], [[[42.9, 4.7], [57.1, 4.7], [57.1, 45.6], [42.9, 45.6]], 9, 21, 3], [[[73, 4.5], [89.8, 4.5], [89.8, 52.4], [73, 52.4]], 9, 32, 6],
+  [[[75.6, 0], [94, .7], [107.8, .8], [107.7, 23.9], [89.8, 52.4], [75.6, 52.4]], 0, 9, 2], [[[94, .7], [107.9, .8], [107.7, 23.9], [93.8, 23.8]], 9, 21, 3], [[[107.9, .8], [121.4, 1], [107.7, 23.9]], 0, 5, 1]];
+export function* build(city, mat, night) {
+  const shop = workshop(city, night), t = tools(shop, 0), f = frame([493.32, 419.32], -.7101); let seed = 0;
+  // a grid of stone: deep frames, a third of the posts left out so that fields of two sizes arise, the topmost storeys now and then joined
+  const grid = (k, y0, y1, n) => { const h = (y1 - y0) / n, m = Math.max(1, Math.round(k.L / 1.95)), c = k.L / m, D = .75, s = ++seed; k.pane(0, k.L, y0, y1, -D, .5); k.rect(0, k.L, y0, y1, -D - .08, STEEL, L.smooth); /* behind the glass, or the sun shines right through the house */ for (let j = 0; j <= n; j++) { const y = y0 + h * j, a = Math.max(y0, y - .24), b = Math.min(y1 + .28, y + .24); if (j > 0 && j === n - 1 && n > 4) { for (let i = 0; i < m; i++) if (rnd(i >> 1, s) > .45) k.box(c * i, c * (i + 1), a, b, -D, 0, STONE, L.plaster); } else k.box(0, k.L, a, b, -D, 0, STONE, L.plaster); }
+    for (let j = 0; j < n; j++) for (let i = 0; i <= m; i++) { const edge = i === 0 || i === m; if (!edge && rnd(i * 3 + 1, j * 7 + s) < .16 && n > 1) { k.box(c * i - .03, c * i + .03, y0 + h * j, y0 + h * (j + 1), -D, -D + .09, STEEL, L.metal); continue; } const u = Math.min(k.L - .2, Math.max(.2, c * i)); k.box(u - .19, u + .19, y0 + h * j, y0 + h * (j + 1), -D, -.02, STONE, L.plaster); } };
+  const glass = (k, y0, y1, n) => { k.rect(0, k.L, y0, y1, -.08, STEEL, L.smooth); const h = (y1 - y0) / n, m = Math.max(1, Math.round(k.L / 2.9)), c = k.L / m; for (let j = 0; j < n; j++) for (let i = 0; i < m; i++) k.pane(c * i, c * (i + 1), y0 + h * j, y0 + h * (j + 1), 0, 1); for (let j = 0; j <= n; j++) k.box(0, k.L, Math.max(y0, y0 + h * j - .13), Math.min(y1, y0 + h * j + .13), 0, .05, STEEL, L.metal); for (let i = 0; i <= m; i++) k.box(Math.max(0, c * i - .03), Math.min(k.L, c * i + .03), y0, y1, 0, .08, STEEL, L.metal); k.box(0, k.L, y1, y1 + .28, -.3, .1, STONE, L.plaster); for (const u of [0, k.L - .22]) k.box(u, u + .22, y0, y1 + .28, -.3, .12, STONE, L.plaster); };
+  // is this wall inside a neighbour that is at least as high?
+  const inside = (x, y, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
+  for (const [r, y0, y1, n, kind] of PARTS) { r.forEach((p, i) => { const q = r[(i + 1) % r.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]), d = [(q[0] - p[0]) / l, (q[1] - p[1]) / l], m = [(p[0] + q[0]) / 2 + d[1] * .6, (p[1] + q[1]) / 2 - d[0] * .6], by = PARTS.filter(o => o[0] !== r && inside(...m, o[0]) && o[1] <= y0).reduce((s, o) => Math.max(s, o[2]), y0); if (by >= y1 - .3) return; const h = (y1 - y0) / n, k0 = Math.ceil((by - y0) / h - .05), lo = Math.max(y0 + k0 * h, by), k = t.kit(f(...p), f(...q)), rows = Math.max(1, n - k0); if (lo > by + .1) k.wall([0, k.L, by, lo], STONE, L.plaster); if (kind !== 'glass' && Math.abs(d[0]) > .7) grid(k, lo, y1, rows); else glass(k, lo, y1, rows); });
+    t.top(r.map(p => f(...p)), y1, { col: y1 > 20 ? '#3b4145' : '#a8a69f', edge: .3, rim: '#c4c1b9' }); yield; }
+  // plant and sun cells on the tall roofs, gardens on the low ones
+  for (const [u0, u1, v0, v1, y] of [[4, 35, 3, 11, 50], [12.5, 25, 25, 49, 24], [45.5, 54.5, 9, 42, 21], [76, 87, 9, 48, 32]]) { const nu = Math.round((u1 - u0) / 4.4), nv = Math.round((v1 - v0) / 4.4); for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = u0 + (u1 - u0) * i / nu, b = v0 + (v1 - v0) * j / nv, r = [f(a, b), f(a + (u1 - u0) / nu - .4, b), f(a + (u1 - u0) / nu - .4, b + (v1 - v0) / nv - .4), f(a, b + (v1 - v0) / nv - .4)]; t.slabOf(r, y + .1, y + .34, '#23313d', L.smooth); } }
+  for (const [u0, u1, v0, v1] of [[58.5, 71.5, 17, 34], [29, 38, 24, 50], [58.5, 71.5, 38, 50]]) { t.slabOf([f(u0, v0), f(u1, v0), f(u1, v1), f(u0, v1)], 9, 9.22, GREEN, L.grass); for (let i = 0; i < 7; i++) t.slabOf([f(u0 + 1.4 + (i % 2) * 1.2, v0 + 1.5 + i * 1.9), f(u0 + 5 + (i % 2) * 1.2, v0 + 1.5 + i * 1.9), f(u0 + 5 + (i % 2) * 1.2, v0 + 2.3 + i * 1.9), f(u0 + 1.4 + (i % 2) * 1.2, v0 + 2.3 + i * 1.9)], 9.22, 9.3, '#bdbab2', L.plaster); }
+  yield { ...shop.finish(mat, 64), lamps: [] };
+}

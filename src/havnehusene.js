@@ -1,0 +1,35 @@
+// Havnehusene on Aarhus Ø: one ring of flats round a green yard, in blocks of four to eleven storeys of light brick, with small steel balconies hung out at random, some of them behind orange glass, and little greenhouses on the roofs.
+// Outline from OpenStreetMap; where the blocks begin and end, and what lies on their roofs, from the aerial photo. Judged from eight open pictures: storeys, brick, windows, balconies, greenhouses. By rule: which window and which balcony sits where.
+import { workshop } from './workshop.js';
+import { hex } from './kit.js';
+import { LAYER as L } from './textures.js';
+import { flat, grow, len, mid, rnd, tools, V } from './marks/kit.js';
+import { clearRails, stacked } from './masonry.js';
+const BRICKS = ['#b5a596', '#ab9c8f', '#bcae9e'].map(hex), FRAME = '#2f3335', STEEL = hex('#9ba1a2'), SH = 2.95;
+// the four sides from the southern corner on: outer corner, then [metres along, storeys, roof] for each block
+const RING = [[1099.1, 1047.7], [1166.7, 1114.3], [1128.6, 1172.3], [1051.1, 1097.8]], SIDES = [
+  [[18, 11, 'green'], [33, 6, 'brown'], [52, 8, 'grey'], [66, 6, 'grey'], [95, 7, 'solar']],
+  [[15, 7, 'solar'], [30, 5, 'glass'], [48, 8, 'grey'], [70, 7, 'grey']],
+  [[15, 7, 'grey'], [28, 6, 'glass'], [39, 4, 'grey'], [55, 5, 'glass'], [70, 5, 'glass'], [84, 4, 'brown'], [108, 5, 'green']],
+  [[20, 5, 'green'], [36, 6, 'glass'], [52, 7, 'grey'], [70, 11, 'green']]];
+export function* build(city, mat, night) {
+  const shop = workshop(city, night), t = tools(shop, 0), { pen } = shop, clear = []; shop.own([172574244, 330272313], () => true);
+  const inner = grow(RING, -13.4), parts = []; SIDES.forEach((s, i) => { const a = RING[i], b = RING[(i + 1) % 4], c = inner[(i + 1) % 4], d = inner[i], l = len(a, b), at = m => mid(a, b, Math.min(1, m / l)), n = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l], back = m => { const p = at(m); return [p[0] - n[0] * 13.4, p[1] - n[1] * 13.4]; }; let q = 0; s.forEach(([e, f, roof], j) => { const last = j === s.length - 1; parts.push({ r: [at(q), last ? b : at(e), last ? c : back(e), j ? back(q) : d], y1: f * SH + .75, f, roof, side: i, j }); q = e; }); });
+  // a balcony of steel and glass
+  const hang = (k, u, y, w, amber) => { const a = u - w / 2, b = u + w / 2, o = 1.35, c = amber ? hex('#c28a3a') : STEEL, h = 1.08; k.box(a, b, y - .12, y, 0, o, STEEL.map(v => v * .8), L.metal); k.box(a, b, y + h - .05, y + h, o - .05, o, c, L.metal); for (const e of [a, b - .05]) { k.box(e, e + .05, y, y + h, o - .05, o, c, L.metal); k.box(e, e + .05, y + h - .05, y + h, 0, o - .05, c, L.metal); } if (amber) { const g = hex('#b98338'); k.rect(a, b, y, y + h - .05, o - .02, g, L.smooth); t.back(k, a, b, y, y + h - .05, o - .04, g); for (const e of [a + .02, b - .02]) t.side(k, e, y, y + h - .05, 0, o - .04, g); } else for (const [p, q] of [[[a, o - .02], [b, o - .02]], [[a + .02, 0], [a + .02, o]], [[b - .02, 0], [b - .02, o]]]) clear.push([k.at(p[0], y + .03, p[1]), k.at(q[0], y + .03, q[1]), k.at(q[0], y + h - .06, q[1]), k.at(p[0], y + h - .06, p[1])]); };
+  let count = 0; const jobs = []; stacked(t, parts, (k, p, h, i) => jobs.push([k, p, h, i])); yield;
+  for (const [k, p, h, i] of jobs) { const W = BRICKS[(p.side + p.j) % 3], n = Math.max(1, Math.round((k.L - .6) / 3.15)), c = (k.L - .6) / n, first = Math.ceil((h - .3) / SH), key = p.side * 40 + p.j * 7 + i; const out = i === 0, holes = [];
+    if (k.L > 2) for (let f = first; f < p.f; f++) for (let m = 0; m < n; m++) { const u = .3 + c * (m + .5), y = .55 + f * SH, q = rnd(key + m * 1.7, f * 3.1), s = (rnd(key + m, f + 40) - .5) * .5; if (f === 0) { if (!out && q < .5) continue; const w = q < .6 ? 2 : 1; k.win(u, w, .12, 2.75, { cols: w > 1 ? 2 : 1, rows: 1, frame: FRAME, deep: .22, bar: .08 }); continue; }
+        if (i === 1 || i === 3) { if (q < .6) k.win(u + s, .95, y + .75, y + 2.1, { cols: 1, rows: 1, frame: FRAME, deep: .18, bar: .08 }); continue; }
+        if (q < .4) { k.win(u + s, 1.45, y, y + 2.15, { cols: 2, rows: 1, frame: FRAME, deep: .18, bar: .08 }); holes.push([u + s, y, rnd(m, f) < .3 ? 2.7 : 1.95, rnd(key + f, m * 5) < .24]); } else k.win(u + s, q < .62 ? .8 : 1.4, y + (q < .62 ? .3 : .72), y + 2.15, { cols: 1, rows: 1, frame: FRAME, deep: .18, bar: .08 }); }
+    k.wall([0, k.L, h > .1 ? h - .05 : -.3, p.y1], W, L.brick); for (const [u, y, w, amber] of holes) hang(k, Math.max(w / 2 + .1, Math.min(k.L - w / 2 - .1, u)), y - .04, Math.min(w, k.L - .3), amber); k.box(0, k.L, p.y1 - .02, p.y1 + .22, -.3, .05, hex('#4a4b4b'), L.metal); if (++count % 6 === 0) yield; }
+  // ---------- the roofs ----------
+  for (const p of parts) { const COL = { green: ['#6e7a48', L.grass], brown: ['#7b5f43', L.grass], grey: ['#6a6d6f', L.plaster], solar: ['#6a6d6f', L.plaster], glass: ['#777a7b', L.slab] }[p.roof]; flat(pen, p.r, p.y1, hex(COL[0]), COL[1]); const [a, b, c, d] = p.r, P = (s, v) => mid(mid(a, b, s), mid(d, c, s), v), box = (s0, s1, v0, v1, y0, y1, col, lay) => t.slabOf([P(s0, v0), P(s1, v0), P(s1, v1), P(s0, v1)], y0, y1, col, lay);
+    if (p.roof === 'solar') { const n = Math.floor(len(a, b) / 1.35); for (let i = 1; i < n - 1; i++) for (const [v0, v1] of [[.1, .46], [.54, .9]]) { const s0 = i / n, s1 = (i + .72) / n, q = [P(s0, v0), P(s0, v1), P(s1, v1), P(s1, v0)]; pen.quad(V(q[3], p.y1 + .25), V(q[2], p.y1 + .25), V(q[1], p.y1 + .62), V(q[0], p.y1 + .62), [0, 1, 0], [0, 0, 5, 0, 5, 1, 0, 1], hex('#2c3a50'), L.smooth, 0); } }
+    else if (p.roof !== 'glass') for (const [s, v] of [[.3, .45], [.55, .6], [.62, .3]]) box(s, s + .07, v, v + .09, p.y1, p.y1 + .75, '#d3d5d3', L.metal);
+    if (p.roof === 'glass' || p.roof === 'brown') { // three small gables of glass side by side, and a low house with grass on it
+      const y = p.y1, W = len(a, b), g0 = .06, g1 = g0 + 3.2 / W, bays = 4, hh = 2.05, top = 3.15, white = '#e6e8e6'; for (let i = 0; i < bays; i++) { const v0 = .12 + i * .19, v1 = v0 + .19, m = (v0 + v1) / 2, X = (s, v, z) => { const q = P(s, v); return [...q, z]; }, G = l => clear.push(l.map(q => V(q, q[2]))); for (const s of [g0, (g0 + g1) / 2, g1]) { t.rod(X(s, v0, y), X(s, v0, y + hh), .035, white, 4); t.rod(X(s, v0, y + hh), X(s, m, y + top), .03, white, 4); t.rod(X(s, m, y + top), X(s, v1, y + hh), .03, white, 4); if (i === bays - 1) t.rod(X(s, v1, y), X(s, v1, y + hh), .035, white, 4); } for (const [v, z] of [[v0, hh], [m, top], [v1, hh], [v0, 1]]) t.rod(X(g0, v, y + z), X(g1, v, y + z), .03, white, 4); for (const s of [g0, g1]) G([X(s, v0, y), X(s, v1, y), X(s, v1, y + hh), X(s, m, y + top), X(s, v0, y + hh)]); G([X(g0, v0, y + hh), X(g1, v0, y + hh), X(g1, m, y + top), X(g0, m, y + top)]); G([X(g0, m, y + top), X(g1, m, y + top), X(g1, v1, y + hh), X(g0, v1, y + hh)]); }
+      if (p.roof === 'glass') { const q = [P(.5, .2), P(.82, .2), P(.82, .72), P(.5, .72)]; t.round(q, k => { k.rect(0, k.L, y, y + 2.7, 0, hex('#8d8478'), L.brick); }); flat(pen, q, y + 2.7, hex('#6e7a48'), L.grass); t.round(q, k => k.box(0, k.L, y + 2.6, y + 2.85, -.2, .05, hex('#4a4b4b'), L.metal)); } } }
+  yield; { const m = clearRails(clear); if (m) shop.group.add(m); }
+  yield { ...shop.finish(mat, 48), lamps: [] };
+}

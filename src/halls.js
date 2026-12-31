@@ -1,4 +1,4 @@
-// The other rooms one can walk into: the town hall, the theatre, the tropical greenhouse, Dokk1, the foyer of Musikhuset, the crypt church below Vor Frue Kirke and a merchant's rooms in Den Gamle By.
+// The other rooms one can walk into: the town hall, the theatre, the tropical greenhouse, Dokk1, the foyer of Musikhuset, the crypt church below Vor Frue Kirke, a merchant's rooms in Den Gamle By and the food hall in Nicolinehus.
 // Here is only what has to be known before one comes near: where the doors are, the light by the hour, what to fetch. inside.js has the doors and the change of scene, hall-<id>.js the rooms themselves (in a worker), hall-room.js how they are drawn.
 // Own coordinates of a house: u in through its door, w to the left, z up from `base`. A door: [u, w, which way in (0 = u), half its width, height, floor, more]. A spot: [u, w, z, heading, tilt].
 import { MINT } from './moentmester.js';
@@ -47,4 +47,5 @@ export const HALLS = [
   hall({ id: 'foyer', name: 'Musikhuset', at: [-489.2, -373.3], turn: Math.atan2(.5296, -.8483), base: 3.32, doors: [[0, 0, 0, 1.5, 2.5, 0]], spots: { start: [2.6, 0, 0, -.75, .12] }, lamps: [.5, 1, 1, .85], bright: 1.1, glow: .6, sign: 'Musikhuset, the foyer', sound: { echo: 2.6, talk: .07, piano: [6.6, 6.2, 1] } }),
   hall({ id: 'krypt', name: 'the crypt church', sign: 'Sankt Nikolaj, the crypt church', at: [-138, 223.2], turn: Math.atan2(.996, .088), base: .15, sunny: false, doors: [[0, 0, 0, .75, 2.1, 0]], spots: { start: [11.2, .7, -2.9, -PI / 2, .06] }, lamps: [.8, .95, 1, .9], tint: [1, .68, .40], glow: .7, sound: { echo: 2.2, talk: 0 } }),
   hall({ id: 'stue', name: 'the Mintmaster’s house', sign: 'Møntmestergården', at: MINT.at, turn: MINT.turn, base: MINT.base, doors: [[0, 0, 0, .56, 2.0, 0, { deep: .3, reach: 1.7 }]], spots: { start: [1.5, 0, 0, 0, 0], shop: [4, -4.4, 0, -PI / 2, 0] }, lamps: [.45, .9, 1, .8], tint: [1, .70, .42], glow: .6, bright: 2.3, sound: { echo: .5, talk: 0, clock: 1 } }),
+  hall({ id: 'mad', name: 'the food hall in Nicolinehus', sign: 'Nicolinehus, Markedshallen', at: [953.5, 954.6], turn: Math.atan2(1, .0161), base: .13, doors: [[0, 0, 0, 1.25, 2.4, 0]], spots: { start: [2.4, 0, 0, .35, .02] }, lamps: [.6, .95, 1, .9], tint: [1, .78, .52], glow: .55, bright: 1.6, sound: { echo: 1.1, talk: .1 } }),
 ];

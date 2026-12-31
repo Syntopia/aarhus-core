@@ -8,6 +8,9 @@ import { HALLS } from './halls.js';
 import { DOME as DOMEN, RING, RINGZ, toTown as inHall } from './aros-plan.js';
 import { DECK, DLG, DOME, toTown as onBridge } from './sydhavn-plan.js';
 import { toTown as onRoof } from './rooftop-plan.js';
+import { ARCHED } from './marks/plan.js';
+// Ringgadebroen: metres along the bridge, and across it (the yard of Volume Village lies on the minus side)
+const arched = (u, v) => { const c = Math.cos(ARCHED.a), s = Math.sin(ARCHED.a); return [ARCHED.at[0] + c * u - s * v, ARCHED.at[1] + s * u + c * v]; };
 const nave = (u, w, z, ...more) => [...inChurch(u, w), z, ...more], round = (a, r = 24.4) => [RING[0] + r * Math.cos(a), RING[1] + r * Math.sin(a)];
 // how: fly   keys: [x, y, height, where to look, pace]. Where to look: a point [x, y, z], or [heading, tilt]. Pace: how fast here compared with the other keys; all of it is fitted to `secs`
 //      drive path along the street, v from and to in m/s, lane: metres to the right of it, view as with key C, or film: where a camera stands that follows the car
@@ -38,7 +41,7 @@ export const CLIPS = [
   { name: 'Aarhus H', how: 'fly', secs: 6, sky: [0, 2], keys: [[-451.7, -748.6, 13.5, [.248, -.089], 1], [-385, -738.8, 6, [-290, -714, -1.5], 1.2], [-325, -727, -1.6, [-262, -710, -2.6], 1.1], [-291, -717.9, -2.7, [-238, -703, -1.9], .8], [-281, -715.75, -2.7, [-232, -702, -1.6], .7], [-269.5, -712.9, -2.7, [-222, -699, -.9], .65], [-257, -709.8, -2.5, [-212, -696, 0], .6], [-236, -703.6, -1.9, [-196, -688, 1.6], .5], [-218, -698.2, -1.5, [-176, -677, 2.4], .4]] },
   { name: 'Experience typical Danish weather', how: 'drive', secs: 5.6, sky: [2, 1], path: [[29.1, -28.2], [39.6, -42.5], [51, -58.2], [74, -87.9], [97, -117.5], [115.3, -134], [163.9, -163.9]], lane: -.75, from: 6, v: [11, 14], empty: 35, view: 2 },
   { name: 'Your rainbow panorama', how: 'walk', secs: 5.4, sky: [1, 2], floor: RINGZ, ledge: 'ring', path: Array.from({ length: 12 }, (_, i) => round(-.46 + i * .07, 24.1)), v: 2.2, look: [-.32, -.05] },
-  { name: 'Kystvejen', how: 'drive', secs: 5.4, sky: [3, 3], path: [[432, 487], [423, 457], [400, 380], [384, 328], [359, 235]], lane: 0, v: [15, 17], film: [408, 433.5, .9] },
+  { name: 'Aarhus Stadion', how: 'fly', secs: 6.7, sky: [0, 2], on: [-680, -2688], keys: [[-744, -2724, 21, [-676, -2690, 5], 1], [-716, -2723, 12.5, [-664, -2688, 5.5], 1], [-683, -2716, 10.4, [-666, -2687, 7.6], .8]] },
   // from the user's picture: waiting in the rain at Nørreport beside a bus, while the tram crosses in front on its way north past Navitas; another bus waits on the far side
   { name: 'Letbanen at Navitas', how: 'drive', secs: 8.4, sky: [1, 1], path: [[363.2, 487.77], [405.48, 466.07], [422.71, 457.24]], from: 48, lane: -2.2, v: [9, 0], stop: 2, view: 0, empty: 50, tram: { line: 1, s: 2966, v: 11.3 }, lights: [433.06, 463.59, 1],
     cars: [{ type: 'bus', path: [[363.2, 487.77], [405.48, 466.07], [422.71, 457.24]], from: 62, lane: 2.3, v: 0, stop: 0 }, { type: 'bus', path: [[495.88, 473.39], [481.13, 471.04], [475.54, 470.52], [468.65, 470.34], [463.2, 470.74], [445.89, 472.88]], from: 22, lane: 2, v: 0, stop: 0 }, { type: 'estate', path: [[495.88, 473.39], [481.13, 471.04], [475.54, 470.52], [468.65, 470.34], [463.2, 470.74], [445.89, 472.88]], from: 24, lane: -2.2, v: 0, stop: 0 }] },
@@ -57,10 +60,13 @@ export const CLIPS = [
   { name: '... but drive carefully!', how: 'drive', secs: 5.2, sky: [0, 3], wide: 10, path: [[-550.2, 1674], [-558.4, 1633], [-562.6, 1612]], lane: 0, v: [15, 22], view: 0, real: { keys: ['KeyW'], after: ['KeyS'], slow: [.17, .7] }, round: { r: 6.4, high: 1.5, from: 2.5, turn: .7 },
     cars: [{ type: 'poli', call: true, path: [[-516, 1651], [-540.3, 1641.8], [-556.5, 1635.3], [-572.8, 1628.6], [-625, 1605.7]], v: 9, secs: 9, meet: [-557.6, 1634.9] }, { type: 'ambu', call: true, path: [[-497, 1658], [-516, 1651], [-540.3, 1641.8], [-556.5, 1635.3]], from: 8, v: [14, 1] }] },
   { name: 'Kulbroen and TRÆ', how: 'walk', secs: 8.4, sky: [0, 2], floor: DECK, ledge: 'kulbro', path: [onBridge(88, -2.2), onBridge(80, -2.3)], v: .8, look: [[0, -2.2, .04], [1.6, -2, .03], [3.1, -1.8, 1.05], [4.1, -1.8, 1.05], [5.6, -1.9, -.42], [5.9, -1.9, -.42], [7.5, -.3, -.07], [8.4, -.3, -.07]] },
+  // by night: along the red arches, over the traffic on the bridge between two masts, down over the yard, and round to look back at the house and the arches
+  { name: 'Ringgadebroen and Volume Village', how: 'fly', secs: 8.4, sky: [2, 3], bank: [.1, .1], on: [-1424, -732], keys: [[...arched(22, 62), 14, [...arched(62, 0), 6], 1], [...arched(56, 36), 13, [...arched(92, 0), 6], 1], [...arched(85, 4), 20.5, [...arched(108, -40), 1], 1.1], [...arched(108, -44), 13, [...arched(118, -30), 2], 1], [...arched(112, -59), 5.6, [...arched(124, -30), 2.4], .8], [...arched(121, -60), 3.2, [...arched(118, -18), 3.4], .6], [...arched(127, -52.5), 3.2, [...arched(112, -8), 4], .5]] },
   still('Aarhus Teater', [230, -30], 2.07, 75, 5, 13, [1, 2]),
   still('Aarhus Brandstation', [-276, 585], -.62, 24, 3.4, 6.5, [0, 3], 2),
   still('Rådhuset', [-281, -383], 2.35, 92, 15, 30, [0, 2]),
   still('Badeanstalten Spanien', [208, -481], 2.6, 13, 2.2, 4.2, [2, 3], 2.4), // by night, for the neon over the doors
+  still('Aarhus Street Food', [108, -512], 2.7, 34, 6, 3, [1, 3], 2),
   still('Vor Frue Kirke, Ryesgade', [-177, -500], -.16, 58, 22, 26, [3, 2]),
   still('Politigården', [214, -364], -.6, 24, 3, 9, [0, 1], 2),
   still('Musikhuset', [-530, -345], -.75, 120, 12, 9, [1, 2]),
@@ -71,14 +77,16 @@ export const CLIPS = [
   still('AARhus', [1292, 775], -2.3, 190, 22, 30, [0, 2]),
   still('Salling Tårnet', [996, 902], -2.3, 36, 4, 8, [1, 2]),
   still('The greenhouses', [-880, 442], -2.36, 64, 11, 7, [0, 2]),
+  still('Kampanilen', [1211, 886], 2.17, 66, 4, 33, [1, 2], 2),
   still('The post mill', [-864, 384], -1.9, 21, 3, 7, [0, 2]),
   still('Møntmestergården', [-915, 375], -2.6, 30, 3, 8, [0, 3]),
   still('Retten i Aarhus', [-414, -210], -2.3, 50, 5, 11, [1, 2], 2),
   still('The water tower on Randersvej', [-712, 3050], -1.0, 86, 5, 26, [0, 2]),
-  { name: 'Aarhus Stadion', how: 'fly', secs: 6.7, sky: [0, 2], on: [-680, -2688], keys: [[-744, -2724, 21, [-676, -2690, 5], 1], [-716, -2723, 12.5, [-664, -2688, 5.5], 1], [-683, -2716, 10.4, [-666, -2687, 7.6], .8]] },
   still('Marselisborg Slot', [-287, -3136], 2.15, 46, 5, 8, [0, 2]),
+  still('Ole Rømer Observatoriet', [-888, -3150], 3, 28, 3.4, 5, [3, 2], 2),
   still('Mindeparken', [63.1, -2916.8], -1.11, 46, 5, 3, [0, 2]),
   still('Marselisborg Havn', [540, -1900], -1, 170, 22, 4, [3, 2]),
+  still('Jydsk Væddeløbsbane', [-862, -3004], 1.2, 62, 8, 7, [0, 2], 2),
   still('Varna Palæet', [538, -3476], -.31, 55, 6, 7, [3, 2]),
   still('Dyrehaven', [594, -3930], 1.6, 24, 2.4, 1, [0, 2]),
   still('Storcenter Nord', [-1159, 1492], -1.6, 75, 7, 9, [0, 2]),

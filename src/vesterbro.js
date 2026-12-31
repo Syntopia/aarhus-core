@@ -1,0 +1,64 @@
+// Vesterbro Torv: gravel with red winding seats, tables, rows of old kerbstones and planted hollows; along its northern side the brick office house in a frame of ribs and two older houses of yellow-red brick; to the south the long brick house with its round corner of brown metal.
+// Outlines are OpenStreetMap's, the ground also after the aerial photo (which shows the square dug up; the pictures show it with its seats). Judged from eight open pictures: storeys, windows, roofs, colours, how the furniture lies. By rule: the yards, which tree has a frame, what the shops sell. No shop's name.
+import { workshop } from './workshop.js';
+import { hex } from './kit.js';
+import { LAYER as L } from './textures.js';
+import { frame, mid, rect, tools } from './marks/kit.js';
+import { bands, mansard, rail, rooflight, stacked } from './masonry.js';
+import { bowl, picnic, slats, snake, treeframe } from './outside.js';
+import { growth } from './hedge.js';
+import { leafOf } from './trees.js';
+
+const RED = hex('#8a4334'), RIB = '#79402f', OCHRE = hex('#a9714a'), GREY = '#aeb3b1', TILE = '#9c4a35', WHITE = '#eeece5', DARK = '#26292a', METAL = hex('#8d6f43');
+const F = frame([-573.6, 252.7], Math.atan2(17.9, 56.9)); // along the northern houses, u to the east, v into them
+const YOUNG = [[-530.82, 254.57], [-534.53, 242.83], [-524.1, 246.73], [-504.27, 245.33]];
+export function* build(city, mat, night) {
+  const shop = workshop(city, night), t = tools(shop, 0), green = [], glass = (k, u, w, y1, i, dark) => { k.win(u, w, .35, y1, { lit: null, cols: Math.max(1, Math.round(w / 1.5)), rows: 1, frame: DARK, deep: .28, bar: .07 }); (dark ? shop.cafefront : shop.shopfront)(k, u - w / 2 - .1, u + w / 2 + .1, .28, y1 + .1, -.3, (i * .17 + .09) % 1); };
+  // ---------- the brick office house: five bays between ribs, an arcade below ----------
+  { const W = 26.8, D = 9.5, G = 4.1, S = 3.05, H = G + S * 4 + .55, n = 5, c = W / n, front = t.kit(F(0, 0), F(W, 0)); shop.own([54869034328, 54869034329], () => true);
+    for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) { const y = G + j * S + .95, u0 = i * c + .55, w = (c - 1.1) / 2; for (const e of [0, 1]) front.win(u0 + w * (e + .5), w - .06, y, y + 1.6, { cols: 2, rows: 1, frame: WHITE, deep: .16, bar: .08 }); front.box(u0 + w * .5 - .5, u0 + w * .5 + .5, y - .62, y - .08, 0, .04, hex(i % 2 === j % 2 ? '#9fb4bf' : '#8b9ba2'), L.metal); }
+    front.wall([0, W, G, H], RED, L.brick); for (let i = 0; i <= n; i++) { const u = Math.min(W - .4, Math.max(0, i * c - .2)); front.box(u, u + .4, 0, H + .1, -.4, .32, hex(RIB), L.plaster); t.stop(...F(u + .2, -.1), .3); } for (let j = 0; j <= 4; j++) front.box(0, W, G + j * S - .16, G + j * S + .14, 0, .16, hex(RIB), L.plaster);
+    const inner = t.kit(F(0, 2.6), F(W, 2.6)); for (let i = 0; i < n; i++) glass(inner, (i + .5) * c, c - .9, 3.3, i, i === 3); inner.wall([0, W, 0, G], hex('#6d3a2d'), L.brick); t.under(rect(F, 0, W, 0, 2.6), G - .15, '#b9b1a4', L.plaster); for (const u of [0, W]) { const k = u ? t.kit(F(W, 2.6), F(W, 0)) : t.kit(F(0, 0), F(0, 2.6)); if (u) k.wall([0, 2.6, 0, G], RED, L.brick); }
+    const end = t.kit(F(0, D), F(0, 0)); for (let j = 0; j < 4; j++) end.win(2.2, .9, G + j * S + 1, G + j * S + 2.4, { cols: 1, rows: 2, frame: WHITE, deep: .16 }); end.wall([0, D - 2.6, 0, G], RED, L.brick); end.poly([[0, G], [D, G], [D, H], [D / 2, H + 4.3], [0, H]], [], 0, RED, L.brick); { const e2 = t.kit(F(W, 0), F(W, D)); e2.poly([[0, 13], [D, 13], [D, H], [D / 2, H + 4.3], [0, H]], [], 0, RED, L.brick); }
+    const back = t.kit(F(W, D), F(0, D)); t.rows(back, { floors: 5, y0: .4, h: 3.2, sill: 1, bay: 2.9, w: 1.6, wh: 1.4, cols: 2, rows: 1, frame: WHITE, deep: .15 }); back.wall([0, W, 0, H], RED, L.brick); t.pitch(rect(F, 0, W, 0, D), H, H + 4.3, { col: TILE, bare: [1, 1], over: .45, verge: .05 });
+    // the corner of the yard behind it is one low storey
+    const low = [F(-2.6, D), F(W, D), F(26.2, 19.4)]; t.round(low, (k, i) => { if (i) { if (i === 1) glass(k, k.L / 2, 2.4, 2.4, 1); k.wall([0, k.L, 0, 3.5], hex('#a08c7a'), L.plaster); } }); t.top(low, 3.5, { col: '#5d6061', edge: .15 }); }
+  yield;
+  // ---------- two older houses: grey shops, yellow-red brick, steep tiled roofs with dormers ----------
+  { const house = (u0, u1, floors, seed, corner) => { const G = 4.1, S = 3.25, H = G + floors * S + .35, W = u1 - u0, D = 9.7, r = [F(u0, 0), F(u1, 0), F(u1 + (corner ? .9 : 0), D), F(u0, D)], n = Math.round(W / 2.75), c = W / n;
+      t.round(r, (k, i) => { const face = i === 0 || i === 1 && corner, m = Math.max(1, Math.round((k.L - .8) / 2.75)), e = (k.L - .8) / m; if (i === 3 && seed || i === 1 && !corner) { k.wall([0, k.L, 0, H], OCHRE, L.brick); return; } if (face) { for (let j = 0; j < Math.max(1, Math.floor(k.L / 4)); j++) { const q = k.L / Math.max(1, Math.floor(k.L / 4)); glass(k, q * (j + .5), q - .9, 2.95, j + seed, (j + seed) % 4 === 2); } k.wall([0, k.L, 0, G - .1], hex(GREY), L.plaster); k.box(0, k.L, G - .85, G - .3, 0, .1, hex('#8f9694'), L.plaster); k.box(0, k.L, G - .3, G - .05, 0, .26, hex(GREY), L.stone); }
+        for (let j = 0; j < m; j++) for (let f = face ? 0 : -1; f < floors; f++) { const y = G + f * S + .75; k.win(.4 + e * (j + .5), 1.4, y, y + 1.85, { cols: 2, rows: 2, frame: WHITE, deep: .14, sill: '#8d8d86' }); if (face) k.box(.4 + e * (j + .5) - .85, .4 + e * (j + .5) + .85, y + 1.9, y + 2.12, 0, .05, hex('#8f5c3c'), L.brick); }
+        k.wall([0, k.L, face ? G - .1 : 0, H], face ? OCHRE : hex('#9b6d50'), L.brick); if (face) { for (const u of [0, k.L - .7]) for (let y = G + .1; y < H - .6; y += .62) k.box(u, u + .7, y, y + .44, 0, .06, hex('#9a6442'), L.brick); k.box(0, k.L, H - .5, H - .2, 0, .14, hex('#cfc8b6'), L.stone); k.box(0, k.L, H - .2, H + .06, 0, .3, hex('#d9d4c6'), L.stone); } });
+      mansard(t, r, H, H + 2.6, H + 4.4, { run: 1.25, col: TILE, over: .35, hip: corner ? 3 : 1.2 }); const k = t.kit(r[0], r[1]); for (let j = 0; j < n; j++) if ((j + seed) % 5 !== 4) t.dormer(k, c * (j + .5), H + .35, { w: 1.55, h: 1.7, o: -.25, deep: 1.7, col: WHITE, roof: TILE, round: false, cols: 3, rows: 1 }); if (corner) { const q = t.kit(r[1], r[2]); for (const u of [2.6, 5.2, 7.8]) t.dormer(q, u, H + .35, { w: 1.5, h: 1.7, o: -.25, deep: 1.7, col: WHITE, roof: TILE, round: false, cols: 3, rows: 1 }); }
+      t.stack(F(u0 + W * .3, D * .55), H + 3.4, H + 6, { a: F.a, w: 1.2, d: .7, col: '#8a4a38', lay: L.brick }); return { H, r }; };
+    house(26.8, 43.2, 3, 1); const { H } = house(43.2, 59.6, 4, 2, 1);
+    // its short wing up Langelandsgade
+    const w = [[-517.1, 275.7], [-524.43, 283.5], [-530.7, 278.7], F(50.4, 9.7)]; t.round(w, (k, i) => { if (i === 3) return; t.rows(k, { floors: 5, first: i ? 0 : 1, y0: .9, h: 3.25, sill: .75, bay: 2.7, w: 1.35, wh: 1.8, cols: 2, rows: 2, frame: WHITE, deep: .14 }); if (!i) glass(k, k.L / 2, k.L - 1.6, 2.95, 5); k.wall([0, k.L, 0, H], OCHRE, L.brick); }); t.top(w, H, { col: '#5f6162', edge: .2 }); }
+  yield;
+  // ---------- the long brick house to the south, with windows in threes and two rows of panes in its roof ----------
+  { const a = [-497.7, 232.6], b = [-545.5, 207.7], N = [.462, -.887], D = 15.3, back = p => [p[0] + N[0] * D, p[1] + N[1] * D], r = [a, b, back(b), back(a)], G = 4, S = 3.2, H = 20; shop.own([1180218312], () => true);
+    t.round(r, (k, i) => { const front = i === 0, m = Math.max(1, Math.round((k.L - 1) / 3.6)), c = (k.L - 1) / m; if (i === 1) { k.wall([0, k.L, 0, H], RED, L.brick); return; } if (front) { for (let j = 0; j < Math.round(k.L / 4.5); j++) { const e = k.L / Math.round(k.L / 4.5); glass(k, e * (j + .5), e - .8, 3, j, j % 5 === 3); } k.wall([0, k.L, 0, G], hex('#3a3633'), L.stone); k.box(0, k.L, G - .85, G - .12, 0, .12, hex('#24282a'), L.metal); }
+      for (let j = 0; j < m; j++) for (let f = front ? 0 : -1; f < 5; f++) { const y = G + f * S + .85; k.win(.5 + c * (j + .5), i === 3 ? .9 : 2.1, y, y + 1.5, { cols: i === 3 ? 1 : 3, rows: 2, frame: WHITE, deep: .14, sill: '#6e3a2d' }); } bands(k, [0, 1, 2, 3, 4].map(f => G + f * S + .62), .1, .03, hex('#7a3b2e'), L.brick); k.wall([0, k.L, front ? G : 0, H], RED, L.brick); if (front) k.box(0, k.L, H - .25, H + .02, 0, .2, hex('#6e3a2d'), L.brick); });
+    t.pitch(r, H, H + 6.2, { col: TILE, over: .35, wall: '#8a4334', verge: .1 });
+    const k = t.kit(a, b), sl = 6.2 / (D / 2); for (const [d0, d1] of [[1, 2.5], [4, 5.2]]) for (let j = 0; j < 15; j++) rooflight(t, k, H, sl, 1.6 + j * 3.55, 1.6 + j * 3.55 + 2, d0, d1, { n: 2, m: 1, frame: '#33393b', glass: '#4f6068' });
+    for (const u of [9, 24, 40]) t.stack([...mid(r[0], r[1], u / 53.9)].map((v, i) => v + N[i] * D * .55), H + 4.6, H + 7.6, { a: F.a, w: 1.6, d: .8, col: '#7a3b2e', lay: L.brick }); }
+  yield;
+  // ---------- its round corner: brown metal, tall windows, a storey set back on top ----------
+  { const ids = [1180218313, 1180218314, 1180218315, 1180240359, 1180240360], list = ids.flatMap(id => { const b = shop.B(id); return b ? [{ r: b.r[0].map(p => [...p]), y1: b.H, id }] : []; }); shop.own(ids, () => true); for (const id of ids) { const b = shop.B(id); if (b) b.noRoof = true; }
+    stacked(t, list, (k, p, from) => { const n = Math.max(0, Math.round(k.L / 2.3)), c = k.L / Math.max(1, n), low = from < 1; if (n && k.L > 1.2) for (let j = 0; j < n; j++) { for (let f = 0; f < 8; f++) { const y = f ? 4 + (f - 1) * 3.15 : .3, y0 = f ? y + .35 : .3, y1 = f ? y + 2.65 : 3.1; if (y0 < from + .1 || y1 > p.y1 - .3) continue; if (!f) { k.win(c * (j + .5), c - .35, y0, y1, { lit: null, cols: 1, rows: 1, frame: DARK, deep: .25, bar: .07 }); shop.shopfront(k, c * j + .1, c * (j + 1) - .1, .2, y1 + .1, -.28, (j * .19) % 1, 'grocer'); } else k.win(c * (j + .5), Math.min(1.35, c - .5), y0, y1, { cols: 1, rows: 1, frame: '#4a3d2a', deep: .2, bar: .08 }); } }
+      k.wall([0, k.L, low ? 0 : from, p.y1], METAL, L.metal); for (let f = 0; f < 8; f++) { const y = 4 + f * 3.15; if (y > from + .3 && y < p.y1 + .1) k.box(-.05, k.L + .05, y - .12, y + .12, 0, .12, hex('#a5854f'), L.metal); } });
+    for (const p of list) { t.top(p.r, p.y1, { col: p.id === 1180218313 ? '#a9a89f' : '#565859', edge: .12, rim: '#8d6f43' }); if (p.id !== 1180218314) rail(t, [...p.r, p.r[0]].map(q => [...q, p.y1 + .1]), { h: 1, step: 2.4, bars: 3, col: '#6f6350' }); } }
+  yield;
+  // ---------- the square ----------
+  const arc = (x, y, r, a0, a1, n = 7) => Array.from({ length: n }, (_, i) => { const a = a0 + (a1 - a0) * i / (n - 1); return [x + r * Math.cos(a), y + r * Math.sin(a)]; });
+  for (const [x, y, a, two] of [[-548, 236, .3, 1], [-541, 246.5, 2.6, 0], [-518, 249.5, .1, 1], [-547, 251, -.4, 0], [-531, 247, 1.2, 0]]) { const f = frame([x, y], a), put = l => l.map(p => f(...p)); snake(t, put([...arc(0, 1.9, 1.9, -2.6, -1.57, 5), [2, 0], ...arc(3.9, 1.5, 1.5, -1.4, two ? 1.4 : -.2, two ? 9 : 5)])); }
+  for (const [x, y, a] of [[-545.4, 251.3 - 3.4, .35], [-523, 259.4, .3], [-537.5, 251.8, 1], [-513, 253.5, -.3], [-554, 247.5, .2], [-526, 241.8, .5]]) picnic(t, [x, y], a, { col: '#c08a4a' });
+  for (const [x, y, a] of [[-516.5, 264.2, F.a + Math.PI], [-528, 260.2, F.a + Math.PI], [-552, 252.4, F.a + Math.PI], [-510, 251.2, .5], [-543, 233.8, .48]]) slats(t, [x, y], a);
+  // rows of old kerbstones, sunk into the gravel in long bends
+  for (let r = 0; r < 4; r++) { const A = [-556 + r * 1.2, 239 + r * 2], B = [-535, 236.5 + r * 2.3], E = [-512 + r * .4, 250 + r * 2.4], at = s => [0, 1].map(i => (1 - s) ** 2 * A[i] + 2 * s * (1 - s) * B[i] + s * s * E[i]); let s = .02; for (let i = 0; i < 60 && s < .97; i++) { const p = at(s), q = at(s + .024), d = Math.hypot(q[0] - p[0], q[1] - p[1]), f = frame(p, Math.atan2(q[1] - p[1], q[0] - p[0])), l = Math.min(d * .94, 1.05); const o = f(l / 2, 0); if (!(i % 11 === 7) && !near(o)) t.slabOf(rect(f, 0, l, -.14, .14), .02, .17, ['#8f8c86', '#a19e97', '#7d7a75'][(i * 7 + r) % 3], L.granite); s += .024; } }
+  function near(p) { return [[-548, 236], [-541, 246.5], [-518, 249.5], [-547, 251], [-531, 247], [-543, 233.8]].some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < 2.6); }
+  for (const [x, y] of YOUNG) treeframe(t, [x, y], { z: .12 }); for (const [x, y, r] of [[-567.4, 247.6, .8], [-560, 224.4, .7], [-555.5, 226.2, .8], [-551, 229, .7], [-500, 253.6, .8]]) bowl(t, green, [x, y], { z: .12, r, h: .5 });
+  // the planted hollows: rough growth, low at the edge
+  for (const [x, y, w, d] of [[-507, 260.8, 3.6, 3.6], [-526, 254.6, 4.4, 1.5], [-561, 234.6, 4.4, 2.3], [-567, 243.3, 3, 1.7]]) for (let i = 0; i < 26; i++) { const a = i * 2.4, k = Math.sqrt((i + .5) / 26), p = [x + w * k * Math.cos(a), y + d * k * Math.sin(a)], s = Math.abs(Math.sin(i * 12.99)); green.push([p[0], .02, p[1], .28 + .3 * s * (1.2 - k), s, 1.1 + s]); }
+  shop.group.add(...growth(green, leafOf(), true)); yield { ...shop.finish(mat, 64), lamps: [] };
+}

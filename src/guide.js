@@ -1,0 +1,190 @@
+// All names, stories and sources are local. Only the links in the open card can leave the game.
+import { Vector3 } from 'three';
+import catalogue from './guide-data.json';
+import { directory, symbol, isMarker, layout, projectAnchor, visible } from './guide-layout.js';
+import './guide.css';
+
+const { places, sources } = catalogue;
+const paths = {
+  house: 'M3 21V8l9-5 9 5v13H3Zm5 0v-7h8v7M8 9v1m8-1v1',
+  art: 'M12 2l9 9-9 9-9-9zM3 22h18M9 10l3-3 3 3',
+  hall: 'M2 9l10-6 10 6H2Zm3 3v6m5-6v6m4-6v6m5-6v6M2 21h20',
+  church: 'M12 2v7M9 5h6M3 21v-8l9-5 9 5v8H3Zm7 0v-5h4v5',
+  close: 'M6 6l12 12M6 18 18 6',
+  arrow: 'M19 12H5m7-7-7 7 7 7',
+};
+const icon = key => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[key]}"/></svg>`;
+const distance = d => d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1).replace('.', ',') + ' km';
+function el(tag, parent, text, cls) {
+  const o = document.createElement(tag);
+  if (text) o.textContent = text;
+  if (cls) o.className = cls;
+  parent.append(o);
+  return o;
+}
+function control(parent, key, title, action) {
+  const b = el('button', parent);
+  b.innerHTML = icon(key);
+  b.setAttribute('aria-label', title);
+  b.title = title;
+  b.onclick = action;
+  return b;
+}
+
+export function cityGuide({ camera, solid, rise, nave, free, button, canvas }) {
+  const root = el('div', document.querySelector('#hud'), '', 'byguide');
+  root.lang = 'da';
+  root.hidden = true;
+  const panel = el('dialog', document.body, '', 'guide-panel');
+  panel.lang = 'da';
+  panel.setAttribute('aria-labelledby', 'guide-title');
+  panel.onclick = e => {
+    if (e.target !== panel) return;
+    const r = panel.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) panel.close();
+  };
+  panel.onkeydown = e => {
+    e.stopPropagation();
+    if (e.code === 'KeyI' && !e.metaKey && !e.ctrlKey) panel.close();
+  };
+  const labels = new Map(), eye = {}, v = new Vector3();
+  const measure = document.createElement('canvas').getContext('2d');
+  measure.font = '600 13px system-ui';
+  const all = places.map(p => ({ ...p, z: p.h + (p.room ? 0 : rise(p.x, p.y)),
+    width: Math.min(256, Math.ceil(measure.measureText(p.name).width) + 99) }));
+  const markers = all.filter(isMarker);
+  const rooms = { cathedral: 'Aarhus Domkirke', dokk: 'Dokk1', aros: 'ARoS Kunstmuseum', stue: 'Møntmestergården',
+    raadhus: 'Aarhus Rådhus', krypt: 'Kryptkirken', foyer: 'Musikhuset Aarhus', teater: 'Aarhus Teater', mad: 'Markedshallen', tropic: 'Væksthusene' };
+  const homes = Object.fromEntries(Object.entries(rooms).map(([id, name]) => [id, all.find(p => p.name === name)]));
+  const from = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+  const range = p => p.room ? (p.room === nave.where ? from(eye, p) : Infinity) : from(nave.inside ? homes[nave.where] || eye : eye, p);
+  function open(title, caption, back) {
+    free();
+    panel.replaceChildren();
+    const row = el('header', panel);
+    if (back) control(row, 'arrow', 'Tilbage', back);
+    el('span', row, caption);
+    control(row, 'close', 'Luk', () => panel.close());
+    el('h2', panel, title).id = 'guide-title';
+    if (!panel.open) panel.showModal();
+    panel.scrollTop = 0;
+    row.lastChild.focus({ preventScroll: true });
+  }
+  function card(p, back) {
+    eye.x = camera.position.x; eye.y = -camera.position.z;
+    const d = range(p);
+    open(p.name, p.kind + (isFinite(d) && (!nave.inside || p.room) ? '  /  ' + distance(d) : ''), back);
+    const art = symbol(p) === 'art', details = el('dl', panel);
+    function field(k, value) {
+      el('dt', details, k);
+      el('dd', details, value || 'Ikke oplyst', value ? '' : 'unsure');
+    }
+    field(art || !/^\d{3,4}/.test(p.year || '') && p.year ? 'År' : 'Byggeår', p.year);
+    field(art ? 'Kunstner' : 'Arkitekt', p.by);
+    field(art || !/\d/.test(p.address) ? 'Placering' : 'Adresse', p.address);
+    let subject = p;
+    if (!p.story) {
+      subject = all.filter(a => a.story && !a.room && a !== p && a.rank > 1)
+        .sort((a, b) => from(p, a) - from(p, b))[0];
+    }
+    const note = el('section', panel);
+    el('h3', note, p.story ? 'På stedet' : 'I nærheden · ' + distance(from(p, subject)));
+    if (!p.story) el('b', note, subject.name);
+    for (const paragraph of subject.story.split('\n')) el('p', note, paragraph);
+    if (!p.story) el('button', note, 'Se stedet  →').onclick = () => card(subject, () => card(p, back));
+    const works = all.filter(a => a.room && homes[a.room] === p);
+    if (works.length) {
+      const related = el('section', panel);
+      el('h3', related, 'Værker i bygningen');
+      for (const work of works) el('button', related, work.name + '  →').onclick = () => card(work, () => card(p, back));
+    }
+    const links = el('footer', panel);
+    el('b', links, 'Kilder');
+    const used = new Set();
+    for (const index of new Set([...p.refs, ...subject.refs])) {
+      const url = new URL(sources[index]), name = url.hostname.replace(/^www\./, '');
+      const link = el('a', links, name + (used.has(name) ? ' ⁺' : ''));
+      link.href = url.href;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.title = url.href;
+      used.add(name);
+    }
+  }
+
+  let on = false, last = -Infinity, room;
+  function toggle() {
+    on = !on;
+    if (panel.open) panel.close();
+    free();
+    root.hidden = !on;
+    canvas.classList.toggle('guide-drag', on);
+    button.setAttribute('aria-pressed', on);
+    if (!on) { for (const b of labels.values()) b.remove(); labels.clear(); }
+    last = -Infinity;
+  }
+  function project(p, w, h) {
+    if (!projectAnchor(v, camera, p)) return false;
+    p.left = (v.x + 1) * w / 2;
+    p.top = (1 - v.y) * h / 2;
+    return p.left > p.width / 2 + 6 && p.left < w - p.width / 2 - 6 && p.top >= 65 && p.top < h - 8;
+  }
+  function insideView(p) {
+    // Rooms use local metres. Stop at partitions and at solid floors.
+    if (p.room === 'dokk' && eye.z < 5.5) return false;
+    // The altar's own communion rail is several metres in front of the artwork.
+    let atWork = true;
+    for (let i = 0; i < p.d; i++) {
+      const t = i / p.d;
+      if (nave.inn.free(p.x + (eye.x - p.x) * t, p.y + (eye.y - p.y) * t, nave.floor) >= 0) atWork = false;
+      else if (!atWork || i > 5) return false;
+    }
+    return true;
+  }
+  function tick(now, blocked) {
+    root.hidden = blocked;
+    if (blocked || panel.open) { last = -Infinity; return; }
+    const w = innerWidth, h = innerHeight, small = w < 700 || h < 480;
+    const c = camera.position;
+    eye.x = c.x; eye.y = -c.z; eye.z = c.y;
+    if (now - last >= 120 || room !== nave.where || now < last) {
+      last = now;
+      room = nave.where;
+      const candidates = [], blocks = [{ l: 0, t: 0, r: w, b: w < 701 ? 100 : 59 },
+        { l: 0, t: h - (small ? 161 : 248), r: small ? 165 : 239, b: h },
+        { l: w - 152, t: h - 153, r: w, b: h }];
+      for (const p of markers) {
+        if (p.room !== room) continue;
+        const d = from(p, eye), rank = p.rank || 1;
+        if (d < 1 || d > (room ? 86 : [0, 125, 275, 540][rank])) continue;
+        // Approach a tall facade at street level without losing the label above the screen.
+        p.aim = Math.min(p.z, c.y + d * (rank === 3 ? .23 : .19));
+        if (!project(p, w, h)) continue;
+        p.score = d / rank + Math.abs(v.x) * 55 - (rank === 3 ? 46 : 0) - (labels.has(p) ? 18 : 0);
+        p.d = d;
+        candidates.push(p);
+      }
+      const chosen = layout(candidates, blocks, small ? 5 : 10, p =>
+        room ? insideView(p) : visible(eye, p, p.d, solid, rise));
+      for (const [p, b] of labels) if (!chosen.includes(p)) { b.remove(); labels.delete(p); }
+      for (const p of chosen) {
+        let b = labels.get(p);
+        if (!b) {
+          b = control(root, symbol(p), p.name, () => card(p));
+          b.className = 'guide-pin';
+          b.style.width = p.width + 'px';
+          el('span', b, p.name);
+          el('small', b);
+          labels.set(p, b);
+        }
+        const text = distance(p.d);
+        if (b.lastChild.textContent !== text) b.lastChild.textContent = text;
+      }
+    }
+    for (const [p, b] of labels) {
+      b.hidden = !project(p, w, h);
+      if (!b.hidden) b.style.transform = 'translate3d(' + Math.round(p.left - p.width / 2) + 'px,' + Math.round(p.top - 58) + 'px,0)';
+    }
+  }
+  return { toggle, tick, directory: () => directory(all, homes, card), get on() { return on; }, get reading() { return panel.open; } };
+}

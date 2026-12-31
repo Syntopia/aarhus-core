@@ -1,0 +1,29 @@
+// Pakhusene on Pier 2 to 4: office towers of eight to twelve storeys in dark burnt brick, with windows of three widths that jump from storey to storey, glass round some corners, tall fields of glass over several storeys, a slot of glass between each pair and a top storey all of glass; the ground floor is large panes towards street and quay.
+// Outlines, storeys and heights are OpenStreetMap's, the roofs from the aerial photo. The rhythm of the facades is judged from six pictures. By rule: which window sits where, where the tall fields are on the sides no picture shows. Tenants' names are left out.
+import { workshop } from './workshop.js';
+import { hex } from './kit.js';
+import { LAYER as L } from './textures.js';
+import { frame, rect, rise, rnd, tools } from './marks/kit.js';
+import { stacked } from './masonry.js';
+import { NAMED } from './named-plan.js';
+const BRICK = [hex('#5a4038'), hex('#654539'), hex('#523b36')], GLASS = hex('#2f4a58'), FR = '#1f2426', G = 4.05, S = 3.17;
+export function* build(city, mat, night) {
+  const shop = workshop(city, night), ids = NAMED.pakhusene.ids, t = tools(shop, rise(1306, 1074) + .1), { B } = shop, lamps = []; shop.own(ids, () => true); const DEEP = -.5, slot = id => [1217042944, 1217042946, 1220487950].includes(id), group = id => id > 1220000000 ? 2 : id >= 1217042945 || id === 1217042941 ? 1 : 0;
+  const parts = ids.map(B).filter(Boolean).map(b => ({ id: b.id, r: b.r[0], y0: 0, y1: b.H })), work = []; stacked(t, parts, (k, p, y, i) => work.push([k, p, y, i])); let c = 0;
+  const glazed = (k, a, e, y0, y1, o) => { const n = Math.max(1, Math.round((e - a) / 1.35)); k.rect(a, e, y0, y1, o - .04, GLASS, L.smooth); for (let y = y0; y < y1 - .3; y += S) { k.pane(a + .05, e - .05, y + .1, Math.min(y1, y + S) - .1, o, 1); k.box(a, e, y - .05, y + .05, o - .04, o + .07, hex(FR)); } for (let j = 0; j <= n; j++) { const u = Math.min(e - .035, Math.max(a + .035, a + (e - a) * j / n)); k.box(u - .035, u + .035, y0, y1, o - .04, o + .09, hex(FR)); } };
+  for (const [k, p, y0, side] of work) {
+    if (c++ % 4 === 3) yield; const H = p.y1, m = k.L, seed = p.id % 97 + side * 11, wall = BRICK[group(p.id)];
+    if (p.id === 1217042942) { const n = Math.max(1, Math.round(m / 2.6)); for (let j = 0; j < n; j++) k.win(m * (j + .5) / n, m / n - .3, .1, 2.8, { cols: 2, rows: 1, frame: FR, deep: .2 }); k.wall([0, m, DEEP, H], wall, L.brick); continue; }
+    if (slot(p.id) && (m < 7 || y0 > 8)) { const a = y0 ? y0 - .05 : 0; if (!a) k.rect(0, m, DEEP, .05, -.05, hex('#3b3f41'), L.metal); if (m > .3) glazed(k, 0, m, Math.max(a, .05), H - .3, -.05); k.box(0, m, H - .32, H + .05, -.2, .06, hex(FR), L.metal); if (!y0 && m > 2.4) { k.box(m / 2 - .95, m / 2 + .95, 2.35, 2.45, 0, .1, hex('#9aa3a6'), L.metal); k.box(m / 2 - .02, m / 2 + .02, .1, 2.35, 0, .08, hex('#9aa3a6'), L.metal); t.text(k, group(p.id) + 1 + 'F', m / 2, 2.6, .7, { ink: '#9ed3c4', o: .12, lamp: 1, font: '500 130px Helvetica,Arial,sans-serif' }); lamps.push([...k.plan(m / 2, 1.2), 3]); } continue; }
+    const F = Math.floor((H - .5 - G) / S), big = m > 9 && !y0 ? { a: m * (seed % 2 ? .3 : .6), f: 2 + seed % 4 } : null, tall = [seed % 3 === 0 ? 0 : 1, seed % 5 < 2 ? 1 : 0], used = [];
+    if (big) { const a = big.a - 1.7, e = big.a + 1.7, b0 = G + big.f * S + .3, b1 = Math.min(H - 1, b0 + 3 * S - .5); used.push([a, e, b0, b1]); k.holes.push([[[a, b0], [e, b0], [e, b1], [a, b1]], .15]); glazed(k, a, e, b0, b1, -.12); }
+    // glass round the corners, some of it two storeys high
+    if (m > 5 && !y0) for (const q of [0, 1]) for (let f = 1; f < F; f += tall[q] ? 3 : 2) { const a = q ? m - 1.35 : 0, e = q ? m : 1.35, b0 = G + f * S + .55, b1 = b0 + (tall[q] && f % 2 ? S : 0) + 2.1; if (b1 > H - .5) continue; used.push([a, e, b0, b1]); k.holes.push([[[a, b0], [e, b0], [e, b1], [a, b1]], .06]); k.rect(a, e, b0, b1, -.06, GLASS, L.smooth); k.pane(a + .04, e - .04, b0 + .04, b1 - .04, -.03, 1); for (const [x0, x1, h0, h1] of [[a, e, b0, b0 + .07], [a, e, b1 - .07, b1], q ? [a, a + .07, b0, b1] : [e - .07, e, b0, b1], q ? [e - .05, e, b0, b1] : [a, a + .05, b0, b1]]) k.box(x0, x1, h0, h1, -.05, .02, hex(FR)); }
+    for (let f = 0; f < F; f++) { const y = G + f * S; if (y < y0 - .1) continue; let u = .6 + rnd(seed, f) * .7; for (let j = 0; u < m - .8; j++) { const q = rnd(j + seed, f * 3 + 1), w = q < .3 ? .55 : q < .7 ? 1.05 : 1.7; if (u + w > m - .45) break; if (!used.some(([a, e, b0, b1]) => u < e + .3 && u + w > a - .3 && y + .5 < b1 + .2 && y + 2.7 > b0 - .2)) k.win(u + w / 2, w, y + .6, y + 2.7, { cols: 1, rows: 1, frame: FR, deep: .26, bar: .05 }); u += w + (rnd(j, f + seed) < .4 ? .45 : 1.05); } }
+    if (!y0) { const n = Math.max(1, Math.round(m / 4.2)), w = m / n; if (m > 2) for (let j = 0; j < n; j++) k.win(w * (j + .5), w - .85, .1, 3.35, { cols: Math.max(1, Math.round(w / 1.6)), rows: 1, frame: FR, deep: .3 }); }
+    k.wall([0, m, y0 ? y0 - .05 : DEEP, H], wall, L.brick); k.box(0, m, H - .06, H + .1, -.25, .05, hex('#2b2d2e'), L.metal);
+  } yield;
+  for (const p of parts) { t.top(p.r, p.y1, { col: p.id === 1217042942 ? '#8a6a4c' : '#4d5256', edge: p.id === 1217042942 ? .12 : .3, rim: '#2f3132' }); if (p.id === 1217042942 || slot(p.id)) continue; const m = [0, 1].map(i => p.r.reduce((s, q) => s + q[i], 0) / p.r.length), f = frame(m, -.74), box = (u, v) => p.r.every((q, i) => { const e = p.r[(i + 1) % p.r.length], a = f(u, v), l = Math.hypot(e[0] - q[0], e[1] - q[1]); return ((e[0] - q[0]) * (a[1] - q[1]) - (e[1] - q[1]) * (a[0] - q[0])) / l > 1.4; });
+    for (let v = -12; v < 12; v += 2.3) for (let u = -16; u < 16; u += 2.05) if (Math.hypot(u, v) > 2.6 && [[u, v], [u + 1.95, v], [u + 1.95, v + 1.5], [u, v + 1.5]].every(q => box(...q))) t.slabOf(rect(f, u, u + 1.95, v, v + 1.5), p.y1 + .12, p.y1 + .34, '#1f2c40', L.smooth); t.slabOf(rect(f, -1.4, 1, -1, 1), p.y1, p.y1 + 1.5, '#8d9496', L.metal); }
+  yield { ...shop.finish(mat, 48), lamps };
+}

@@ -35,7 +35,62 @@ export const NAMED = {
   dgi: { ids: [231542412, 231542416, 231542417, 231542419], at: [-80, -793], r: 52 },
   statsbib: { ids: run(1009135726, 1009135730), at: [-507, 1590], r: 60 },
   prispark: { ids: [1010369843], at: [-960, 172], r: 45 }, // the car park behind Prismet (prispark-plan.js)
+  ostbane: { ids: [408543633], at: [552, 804], r: 34 }, // Østbanegården
+  meulengracht: { ids: [1538950804], at: [1, 203], r: 28 },
+  romerhus: { ids: [4477273], at: [64, 45], r: 30 },
+  nicolinehus: { ids: [...run(1220511172, 1220511196), 122051118701, 122051118702, 1118939474], at: [930, 925], r: 110 }, // with the hut by the containers (nicolinehus-plan.js)
+  kampanilen: { ids: [1217533602, 1217533603], at: [1211, 886], r: 22 },
+  ship: { ids: [797904409], at: [1171, 1280], r: 90 },
+  sejl: { ids: [596549661], at: [1150, 1417], r: 45 }, // Sejlsportscentret
+  bestseller: { ids: [318940107, 1013162293, 1013162300, 1013162303, 1013162304], at: [552, 403], r: 78 },
+  rutebil: { ids: [51265475, 107368138], at: [100, -458], r: 55 }, // the bus station
+  streetfood: { ids: [231539645, 231539650, 231539649, 231539640], at: [105, -510], r: 34 },
+  biograf: { ids: [391006805], at: [516, 1604], r: 18 }, // Trøjborg Biograf
+  connection: { ids: [], at: [405, 66], r: 12 }, // Endless Connection
+  salling: { ids: [107363057], at: [-20, -175], r: 55 },
+  havnebad: { ids: [], at: [1085, 853], r: 60 }, // the harbour bath (havnebad-plan.js)
+  regina: { ids: [1411268600], at: [-100, -301], r: 48 },
+  grundfos: { ids: [230539246], at: [1030, 999], r: 26 },
+  vesterbro: { ids: [54869034328, 54869034329, 1180218312, 1180218313, 1180218314, 1180218315, 1180240359, 1180240360], at: [-539, 234], r: 62 }, // Vesterbro Torv (squares-plan.js)
+  perle: { ids: [231350117], at: [686, 696], r: 30 }, // Havnens Perle
+  moelle: { ids: [1009188240, 1182252562], at: [-441, 15], r: 85 }, // the old main library and Mølleparken
+  hipster: { ids: [321450260, 16256414, 1432131370], at: [182, 281], r: 26 },
+  elviras: { ids: [1434962519, 1434962523, 1434962525, 1434962526], at: [-76, 398], r: 75 }, // the chocolate factory
+  via: { ids: [321454999, 1013200395, 321454997, 389003253, 389003247, 389003250, 389003251], at: [-1040, -40], r: 85 }, // VIA Campus C
+  traehavn: { ids: [132454362, 407480790, 407480798, 407480800, 540068334], at: [918, 1405], r: 80 }, // the sheds of Træskibshavnen
+  moellestien: { ids: [1182252623, 1182252622, 1182252591, 1182252621, 1182252599, 1182252620, 1182252614, 111649619, 1182252613, 1182252612, 1182252615, 1182266840, 1182266839, 1182266838, 1182266837, 1182270199, 107356014], at: [-365, 62], r: 75 },
+  paradis: { ids: [1433975414], at: [121, 454], r: 28 }, // Øst for Paradis
+  mediehus: { ids: [701044930], at: [321, -665], r: 48 },
+  havnehusene: { ids: [172574244, 330272313], at: [1111, 1108], r: 80 },
+  storehavnehus: { ids: [230539249], at: [1059, 1027], r: 30 },
+  centralvaerkstedet: { ids: [188516385, 231542414, 231542423, 231542425, 231542427, 107623856], at: [12, -678], r: 60 },
+  brobjerg: { ids: [440323099, 89451553], at: [-485, -502], r: 50 },
+  knudris: { ids: run(105406484500, 105406484508), at: [278, 750], r: 45 },
+  mejlen: { ids: [107196596], at: [-203, -257], r: 20 },
+  trods: { ids: [694064692], at: [192, -238], r: 32 },
+  mengel: { ids: [716668270], at: [190, 698], r: 20 },
+  jyske: { ids: run(8849661900, 8849661904), at: [-838, 105], r: 45 },
+  skou: { ids: [468773791, 1009135731, 1243717395], at: [-228, 1030], r: 62 },
   johannes: { ids: run(1416507083, 1416507104), at: [167, 1461], r: 40 },
+  // the fourth list of twenty places
+  atlantic: { ids: [51264909, 254080167], at: [275, -395], r: 62 },
+  pressejernet: { ids: [1516018828], at: [246, -146], r: 22 },
+  postpalaeet: { ids: [108152071], at: [205, -56], r: 36 },
+  nikolaj: { ids: [51337776], at: [-441, -572], r: 25 }, // the church in Frederiks Allé
+  arrest: { ids: [269773605, 1214282883, 1214282884], at: [-391, -178], r: 45 },
+  ceresplaza: { ids: run(54663090800, 54663090815), at: [-902, 107], r: 70 }, // heights in ceresplaza-plan.js
+  kollegiet: { ids: [1225418538, 1225418539, ...run(1225688508, 1225688525)], at: [-1103, -479], r: 65 },
+  aeggepakkeriet: { ids: [701043144, 1009362978, 701043146], at: [-890, -215], r: 80 },
+  gruppe38: { ids: [696936160], at: [1241, 800], r: 36 },
+  generationernes: { ids: [845764700, ...run(84576470001, 84576470008)], at: [1231, 1009], r: 65 }, // Thitshus in the map
+  pakhusene: { ids: [...run(1217042940, 1217042946), 1220487949, 1220487950, 1220487951], at: [1295, 1075], r: 62 },
+  nordrekapel: { ids: [5126530800, 5126530801], at: [476, 1289], r: 18 },
+  knudstorv: { ids: [...run(8931384002, 8931384004), 268544455], at: [-110, -508], r: 62 }, // cut out of one long house by scripts/sunk.mjs
+  klostertorv: { ids: [107343714, 1444004227], at: [-70, 255], r: 40 },
+  jaegergaard: { ids: [1543042, 108610284], at: [-456, -866], r: 62 },
+  frederiks: { ids: [...run(1480642892, 1480642895), 1481054504, 1481162356, 546872266, 546872267, 939078622], at: [92, -730], r: 85 },
 };
 const ring = (x, y, r) => [Array.from({ length: 8 }, (_, i) => [x + r * Math.cos(i * Math.PI / 4), y + r * Math.sin(i * Math.PI / 4)])];
 export const TALL = [[486.6, 693.1, 3, 31], [360.9, -37, 4.5, 21], [243.5, -467.4, 6, 28.3], [-135.2, 235.5, 1.8, 32], [-619.4, 510.5, 4.6, 28], [-783.2, -209.3, 2, 24], [-840.6, -290, 5, 14.5], [-797.2, -238.5, 4, 9], [-10.4, -798, 26, 17.4], [298, -585, 8, 15.4], [-912.5, -423.7, 3, 11], [-909, -437, 4, 5.4], [-1039, -523, 5, 6]].map(([x, y, r, H]) => ({ r: ring(x, y, r), H, y: 0, roof: { flat: 1 } })); // the towers of Mejlborg, Toldboden and the baths, the spire of Vor Frue Kirke, the tower of Sankt Markus Kirke, the turret of Godsbanen, Jægergården, the brick house by Turbinehallen, the tower and two of the houses at Institut for (X)
+// the car on the roof of Havnens Perle: x, y, heading, and the height its wheels stand at
+export const ROOFCAR = [679.36, 701.32, .886, 4.6];

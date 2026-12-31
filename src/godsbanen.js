@@ -1,9 +1,11 @@
 // Godsbanen: the goods station of 1923 with its long red house under tiles, a green onion turret and two brick sheds with roofs that reach far out over the ramps, and between them the culture house of 2012, whose folded concrete roof rises to two peaks with round skylights.
-// Outlines and where the sheet of concrete folds are OpenStreetMap's; heights of the old house and the sheds are from the city model of 2006. The two peaks, the round windows and both ends are judged from six pictures the user gave and open ones on Wikimedia Commons (RhinoMind, Hans Klysner, Villy Fink Isaksen, Ciara Ní Riain, CC BY-SA) and Mapillary (beer119, tryl, CC BY-SA), all for reference only; there is no aerial photo. By rule: the front to Skovgaardsgade, the inner sides of the sheds, the south-eastern windows, benches and tables, the hut in the yard. All painting on the walls is left out. The roof cannot be walked on.
+// Outlines and where the sheet of concrete folds are OpenStreetMap's; heights of the old house and the sheds are from the city model of 2006. The two peaks, the round windows and both ends are judged from six pictures the user gave and open ones on Wikimedia Commons (RhinoMind, Hans Klysner, Villy Fink Isaksen, Ciara Ní Riain, CC BY-SA) and Mapillary (beer119, tryl, CC BY-SA), all for reference only; there is no aerial photo. By rule: the front to Skovgaardsgade, the inner sides of the sheds, the south-eastern windows, benches and tables, the hut in the yard. The ramp pieces and gable painting are original, inspired by a photo from the user. The roof cannot be walked on.
+import { yard } from './yard.js';
+import { graffiti } from './graffiti.js';
 import { workshop } from './workshop.js';
 import { arch, face, hex } from './kit.js';
 import { LAYER as L } from './textures.js';
-import { V, flat } from './shapes.js';
+import { V, flat, rnd } from './shapes.js';
 import { canvas } from './art.js';
 import { frame, rect, tools } from './marks/kit.js';
 import { rail, turned } from './masonry.js';
@@ -31,12 +33,34 @@ export function* build(city, mat, night) {
   // ---------- the low links between the head house and the sheds ----------
   for (const [u0, u1, v0] of [[-3, 16.7, -14.4], [52.2, 67.9, -15.1]]) { const r = rect(f, u0, u1, v0, -10); t.round(r, (k, i) => { if (i === 2) return; if (k.L > 8) storeys(k, .6, k.L - .6, 3, [[1.9, 3.7]]); else if (i === 3 && u0 < 0) { k.win(k.L / 2, 1.4, .9, 2.9, { kind: 'round', cols: 2, rows: 4, frame: '#4b3b30', deep: .35, bar: .08 }); } k.wall([0, k.L, 0, 5], BRICK, L.brick); k.box(0, k.L, 0, .8, 0, .08, STONE, L.stone); k.box(0, k.L, 4.7, 5, 0, .16, hex('#cfc9ba'), L.plaster); }); flat(pen, r, 5.01, hex(FELT), L.plaster); }
   // ---------- the two sheds: brick, a ramp, a broad roof on slanting timbers, and a strip of glass along the ridge ----------
+  const paint = graffiti(shop.group, 'Godsbanen');
   const shed = (u0, u1, v0, v1, out /* the side the roof reaches out on: -1 or 1 */, reach) => {
     const base = 1.15, m = (u0 + u1) / 2, e = 5, S = .48, top = e + S * (u1 - u0) / 2 /* slope and heights as in the city model */, xo = out < 0 ? u0 : u1, xi = out < 0 ? u1 : u0, So = 1.35 / reach, eo = e - So * reach, bay = 6.1, n = Math.round((v1 - v0) / bay), c = (v1 - v0) / n;
     const outer = out < 0 ? K(xo, v1, xo, v0) : K(xo, v0, xo, v1), inner = out < 0 ? K(xi, v0, xi, v1) : K(xi, v1, xi, v0);
     for (const [k, w] of [[outer, 1], [inner, 0]]) { for (let i = 0; i < n; i++) { const u = c * (i + .5); if (i % 2 === 0) k.win(u, 2.7, base + .02, base + 2.75, { cols: 3, rows: 3, frame: '#353a3d', deep: .3, bar: .07, lit: .7 }); else for (const s of [-1.1, 1.1]) k.win(u + s, 1.2, base + 1, base + 2.6, { kind: 'low', cols: 2, rows: 3, frame: WHITE, deep: .22, sill: '#8f8a80' }); } k.wall([0, k.L, 0, e], BRICK, L.brick); k.box(0, k.L, 0, base - .02, 0, .1, STONE, L.stone); for (let i = 0; i <= n; i++) k.box(Math.max(0, c * i - .3), Math.min(k.L, c * i + .3), base, e - .25, 0, .12, BAND, L.brick);
       if (w) { k.box(.4, k.L - .4, base - .22, base, 0, 2.6, CONC, L.plaster); k.box(.4, k.L - .4, 0, base - .22, 0, 2.3, hex('#7a7771'), L.stone); for (let i = 0; i <= n; i++) { const u = Math.min(k.L - .3, Math.max(.3, c * i)), P = (o, y) => [...k.plan(u, o), y]; t.bar(P(.1, base + 1.7), P(reach - .5, eo + .05), .16, .2, TIMBER, L.wood); t.bar(P(.05, eo + .12), P(reach - .15, eo - .02), .16, .2, TIMBER, L.wood); } } }
     for (const [v, w] of [[v0, 1], [v1, 0]]) { const k = w ? K(u0, v, u1, v) : K(u1, v, u0, v), h = k.L / 2; if (w) { k.win(h, 3.2, .1, 3.9, { cols: 4, rows: 3, frame: '#353a3d', deep: .3, bar: .08 }); for (const s of [-1, 1]) k.win(h + s * 5, 1.6, base + .6, base + 2.6, { kind: 'low', cols: 3, rows: 4, frame: WHITE, deep: .24, sill: '#8f8a80' }); } k.wall([[0, 0], [k.L, 0], [k.L, e], [h, top], [0, e]], BRICK, L.brick); if (w) for (const u of [.35, k.L * .3, k.L * .7, k.L - .35]) k.box(u - .35, u + .35, 0, e - .2, 0, .14, BAND, L.brick); }
+    // Continuous paint on the concrete loading dock. Earlier pieces survive in the gaps.
+    const bays = Math.ceil(outer.L / 3.2);
+    for (let j = 0; j < bays; j++) {
+      const step = (outer.L - 1) / bays;
+      paint.cover(outer, .5 + j * step, .5 + (j + 1) * step, .01, .94 + .1 * rnd(j, out), 2.307);
+    }
+    const pieces = out < 0 ? [[131, 0], [127.4, 3], [136, 6], [29, 1], [34, 5]] : [[23, 7], [74, 4], [78.6, 2]];
+    for (const [u, i] of pieces) paint.panel(outer, i, u, u + (i === 3 ? 3.2 : 4.5), .03, base - .24, 2.314);
+    // Tags bunch up around the ends of the ramps and trail off along the middle.
+    const runs = out < 0 ? [[4, 5], [22, 6], [39, 3], [59, 4], [85, 7], [113, 10], [140, 3]] :
+      [[3, 7], [17, 4], [27, 6], [53, 3], [67, 5], [83, 7], [111, 6]];
+    for (const [start, count] of runs) for (let j = 0; j < count; j++) {
+      const u = start + j * 1.54, h = .46 + .4 * rnd(u, out);
+      paint.tag(outer, u, .04 + (.84 - h) * rnd(u), 1.1 + rnd(u, j), h, 2.323 + j % 2 * .007);
+    }
+    if (out < 0) {
+      const end = K(u0, v0, u1, v0);
+      paint.panel(end, 24, .45, end.L - .45, 4.09, e - .28, .015, top - .5);
+      for (const [a, b, h] of [[.72, 4, 2.64], [4, 5.32, 1.65], [6.2, 8, 3.7], [11.4, 13.2, 3.35], [14, 15.4, 1.65], [15.4, 18.68, 3.1]]) paint.cover(end, a, b, .04, h);
+      for (const u of [1.7, 3.3, 7, 12.4, 15, 17.3]) paint.tag(end, u, .22 + rnd(u) * .44, 1.65, .9);
+    }
     // the slopes, with the strip of glass standing up from them
     const q = 3.1, y = u => out * (u - xo) > 0 ? e - So * out * (u - xo) : top - S * Math.abs(u - m), a0 = v0 - .45, a1 = v1 + .1, left = out < 0 ? u0 - reach : u0 - .35, right = out > 0 ? u1 + reach : u1 + .35, P = (u, v, d = 0) => V(f(u, v), y(u) + .1 + d), gz = top - .2;
     for (const [a, b] of [[left, u0], [u0, m - q], [m + q, u1], [u1, right]]) { face(pen, P(b, a1), P(a, a1), P(a, a0), P(b, a0), hex(FELT), L.plaster); face(pen, P(b, a0, -.12), P(a, a0, -.12), P(a, a1, -.12), P(b, a1, -.12), hex('#7c7467'), L.wood); }
@@ -56,8 +80,24 @@ export function* build(city, mat, night) {
   for (const [n, q] of T.entries()) { if (n === 9) { for (let i = 0; i < 40; i++) { const a = i * 1.2, l = cut(cut(q, 1, -107 + a, 1), 1, -107 + a + 1.2, -1); if (l.length > 2) sheet(l, hex(['#9ca4a7', '#a5acae', '#949ca0'][i * 7 % 3]), L.metal); } continue; } for (let i = 0; i < 8; i++) for (let j = 0; j < 32; j++) { const u = 17 + i * 4.5, v = -107 + j * 2.4 + (i % 2) * 1.2 - 1.2, l = cut(cut(cut(cut(q, 0, u, 1), 0, u + 4.5, -1), 1, v, 1), 1, v + 2.4, -1); if (l.length > 2) { const k = .93 + .12 * (Math.abs(Math.sin(i * 12.9 + j * 78.2) * 43758.5) % 1); sheet(l, CONC.map(c => c * k), L.plaster); } } }
   // round windows on broad conical rims: eight in the large slope and three in the steep one, placed from a photo; three by rule in the slope to the south-east
   for (const [u, v, r] of [[36.2, -65.8, 1.15], [29.4, -67, 1.2], [25, -64, 1.25], [34.8, -59.8, 1.15], [27.8, -60.6, 1.25], [33.4, -52.6, 1.2], [28, -54.4, 1.3], [28, -49.6, 1.3], [33.6, -38.6, 1.15], [34.6, -43.6, 1.15], [36.6, -49.6, 1.15], [44.5, -40, 1.2], [47, -47.5, 1.2], [47.6, -57, 1.2]]) { const n = 20, gu = (height(u + .3, v) - height(u - .3, v)) / .6, gv = (height(u, v + .3) - height(u, v - .3)) / .6, m = Math.hypot(gu, gv, 1), z = height(u, v), ring = (q, o) => Array.from({ length: n }, (_, i) => { const x = q * Math.cos(i / n * 6.2832), y = q * Math.sin(i / n * 6.2832); return V(f(u + x - gu / m * o, v + y - gv / m * o), z + gu * x + gv * y + o / m); }), a = ring(r * 1.17, -.1), b = ring(r, .5), c = ring(r * .7, .52), d = ring(r * .7, .34); for (let i = 0; i < n; i++) { const j = (i + 1) % n, h = ring(0, .34)[0]; face(pen, a[i], a[j], b[j], b[i], hex('#b4b1a8'), L.plaster); face(pen, b[i], b[j], c[j], c[i], hex('#d3d3cd'), L.plaster); face(pen, c[j], d[j], d[i], c[i], STEEL, L.metal); face(pen, d[i], d[j], h, h, hex('#7fa3b8'), L.smooth); } }
-  // red benches where people sit
-  for (const [i, [u, v]] of [[33, -87.2], [35.4, -82], [31.4, -75.2], [28, -78.4], [24.6, -77.8], [21.2, -76.2], [20.6, -71.8], [24, -70.8], [33, -70.4], [38.2, -69.2], [31.2, -63.2], [37.2, -59.8], [23.6, -60.6], [29.6, -57.4], [24.6, -53], [21, -56], [31.6, -47.2], [24.8, -48.4], [21.4, -49.4]].entries()) { const w = .85, a = (i * 1.7 % 1 - .5) * .5, q = [[-w, -.36], [w, -.36], [w, .36], [-w, .36]].map(([x, y]) => f(u + x * Math.cos(a) - y * Math.sin(a), v + x * Math.sin(a) + y * Math.cos(a))), h = height(u, v - .3) + .3; flat(pen, q, h + .1, hex('#b5382b'), L.wood); q.forEach((p, j) => { const o = q[(j + 1) % 4]; face(pen, V(p, h - .12), V(o, h - .12), V(o, h + .1), V(p, h + .1), hex('#93291f'), L.wood); const c = f(u, v), i = z => V(c.map((m, n) => m + (z[n] - m) * .8), h - .6), k = z => V(c.map((m, n) => m + (z[n] - m) * .8), h - .1); face(pen, i(p), i(o), k(o), k(p), hex('#5a2a25'), L.wood); }); }
+  const { locals, guest, stroll, table, chat } = yard();
+  // Red benches face downhill. The animation sits .45 m above its origin.
+  for (const [i, [u, v]] of [[33, -87.2], [35.4, -82], [31.4, -75.2], [28, -78.4], [24.6, -77.8], [21.2, -76.2], [20.6, -71.8], [24, -70.8], [33, -70.4], [38.2, -69.2], [31.2, -63.2], [37.2, -59.8], [23.6, -60.6], [29.6, -57.4], [24.6, -53], [21, -56], [31.6, -47.2], [24.8, -48.4], [21.4, -49.4]].entries()) { const w = .85, a = (i * 1.7 % 1 - .5) * .5, q = [[-w, -.36], [w, -.36], [w, .36], [-w, .36]].map(([x, y]) => f(u + x * Math.cos(a) - y * Math.sin(a), v + x * Math.sin(a) + y * Math.cos(a))), h = height(u, v - .3) + .3;
+    if (i % 6 !== 4) {
+      const bench = frame(f(u, v), f.a + a);
+      for (const x of i % 3 ? [-.41, .41] : [0]) guest(bench(x, .12), h + .1 - .45, bench.a + Math.PI / 2 + x * .55, true, true);
+    }
+    flat(pen, q, h + .1, hex('#b5382b'), L.wood); q.forEach((p, j) => { const o = q[(j + 1) % 4]; face(pen, V(p, h - .12), V(o, h - .12), V(o, h + .1), V(p, h + .1), hex('#93291f'), L.wood); const c = f(u, v), i = z => V(c.map((m, n) => m + (z[n] - m) * .8), h - .6), k = z => V(c.map((m, n) => m + (z[n] - m) * .8), h - .1); face(pen, i(p), i(o), k(o), k(p), hex('#5a2a25'), L.wood); }); }
+  // Keep the paths clear of benches, skylights and the sloping metal screen.
+  for (const [u, v, a] of [[22, -86, .4], [29, -93, 1.1], [34, -99, .65], [28.8, -81, 1.4], [27.9, -73, .3], [22.5, -65, 1], [31, -55.95, .1], [22.8, -45.4, 1.25]]) {
+    for (const s of [-1, 1]) {
+      const x = u + .66 * s * Math.cos(a), y = v + .66 * s * Math.sin(a);
+      guest(f(x, y), height(x, y), f.a + a + (s > 0 ? Math.PI : 0), false, true);
+    }
+  }
+  for (const [u, v, end] of [[18.7, -39, -68], [26.8, -86, -102], [37.2, -76, -93], [32, -40, -50]]) {
+    stroll(f(u, v), f(u, end), t => height(u, v + t * (end - v)), true);
+  }
   // railings along the free edges, and the screen of metal beside the steep side
   { const hi = (...s) => s.map(q => [...f(P[q][0], P[q][1]), P[q][2]]), o = { step: 1.9, bars: 5, h: 1.1 }; rail(t, hi('B', 'A', 'C', 'N'), o); rail(t, hi('N', 'W', 'D', 'Q', 'K', 'S').slice(1), o);
     const n = 24, at = (i, h) => { const q = i / n, u = P.B[0] + (P.E[0] - P.B[0]) * q, v = P.B[1] + (P.E[1] - P.B[1]) * q, z = P.B[2] + (P.E[2] - P.B[2]) * q; return V(f(u + h * .25, v), z + h * 1.15); }; for (let i = 0; i < n; i++) { const c = hex(i % 2 ? '#8e979b' : '#99a1a4'); face(pen, at(i, 0), at(i + 1, 0), at(i + 1, 1), at(i, 1), c, L.metal); face(pen, at(i + 1, 0), at(i, 0), at(i, 1), at(i + 1, 1), c, L.metal); } t.bar(...[0, n].map(i => { const p = at(i, 1); return [p[0], -p[2], p[1]]; }), .1, .07, '#aab0b2'); }
@@ -80,11 +120,14 @@ export function* build(city, mat, night) {
   // the two lattice masts with floodlights
   for (const [u, v] of [[45.5, -124], [21.5, -26]]) { const c = f(u, v), H = 19, n = 24, leg = (j, y) => { const a = j * 2.0944 + .3, q = .42 - .12 * y / H; return [c[0] + q * Math.cos(a), c[1] + q * Math.sin(a), y]; }; for (let j = 0; j < 3; j++) { t.rod(leg(j, 0), leg(j, H), .035, '#8d9598', 4); for (let i = 0; i < n; i++) t.rod(leg(j + i % 2, H * i / n), leg(j + 1 - i % 2, H * (i + 1) / n), .014, '#8d9598', 3); } t.bar([c[0] - .9, c[1] - .5, H], [c[0] + .9, c[1] + .5, H], .05, .08, '#7d8588'); for (const x of [-.8, .8]) t.bar([c[0] + x * .8, c[1] + x * .45, H - .12], [c[0] + x * 1.3, c[1] + x * .72, H - .12], .16, .14, '#33383a'); t.stop(...c, .55); }
   // the court between the old house and the new one: long tables, boxes to sit on, a tree in a tub of rusty steel
-  for (const [u, v, a] of [[24, -24, .1], [30.5, -21.5, -.2], [37, -25.5, .15], [43.5, -22, 0]]) { const g = frame(f(u, v), f.a + a); for (const [y, w, h] of [[0, .4, .74], [-.78, .17, .45], [.78, .17, .45]]) { const r = rect(g, -1.3, 1.3, y - w, y + w); flat(pen, r, h, hex('#c9c6bc'), L.wood); r.forEach((p, i) => { const q = r[(i + 1) % 4]; face(pen, V(p, h - .06), V(q, h - .06), V(q, h), V(p, h), STEEL, L.metal); }); for (const x of [-1.1, 1.1]) t.rod([...g(x, y), 0], [...g(x, y), h], .035, '#8f979a', 4); } t.stop(...g(-.8), .9); t.stop(...g(.8), .9); }
+  for (const [u, v, a] of [[24, -24, .1], [30.5, -21.5, -.2], [37, -25.5, .15], [43.5, -22, 0]]) { const g = frame(f(u, v), f.a + a); table(g, 0, .78, .5, u); for (const [y, w, h] of [[0, .4, .74], [-.78, .17, .45], [.78, .17, .45]]) { const r = rect(g, -1.3, 1.3, y - w, y + w); flat(pen, r, h, hex('#c9c6bc'), L.wood); r.forEach((p, i) => { const q = r[(i + 1) % 4]; face(pen, V(p, h - .06), V(q, h - .06), V(q, h), V(p, h), STEEL, L.metal); }); for (const x of [-1.1, 1.1]) t.rod([...g(x, y), 0], [...g(x, y), h], .035, '#8f979a', 4); } t.stop(...g(-.8), .9); t.stop(...g(.8), .9); }
   for (const [i, [u, v]] of [[21.5, -20], [27, -26.5], [28.2, -27.6], [33.6, -26.6], [34.4, -19.4], [40.4, -27.8], [41.2, -20.8], [46.5, -25.4]].entries()) { const g = frame(f(u, v), f.a + i), r = rect(g, -.24, .24, -.24, .24), c = hex(i % 2 ? '#5f7d35' : '#c47a3a'); flat(pen, r, .46, c, L.wood); r.forEach((p, j) => { const q = r[(j + 1) % 4]; face(pen, V(p, 0), V(q, 0), V(q, .46), V(p, .46), c, L.wood); }); }
+  for (const [u, v, a] of [[26, -21, .5], [34, -24, 1], [39, -19, -.5]]) chat(...f(u, v), f.a + a);
+  stroll(f(24, -16), f(44, -16));
   // Poetisk Klubhus in the yard: only its outline is known, so a low hut of boards by rule
   { const r = shop.B(1539385516)?.r[0]; if (r) { t.round(r, (k, i) => { if (k.L > 4) for (let j = 0; j < 2; j++) k.win(k.L * (.3 + .4 * j), 1.1, i % 2 ? 1 : .1, 2.2, { cols: 1, rows: 1, frame: '#3b3f40', deep: .12, bar: .06 }); k.wall([0, k.L, 0, 2.9], hex('#6b5846'), L.wood); k.box(-.1, k.L + .1, 2.75, 3, -.1, .15, hex('#3b3f40'), L.metal); }); flat(pen, r, 3.01, hex(FELT), L.plaster); } }
   // the sign of rusty steel at the corner
   { const k = K(-7, -8.6, -7, -9.8); k.slab([[0, 0], [1.1, 0], [1.1, 6.4], [0, 6.4]], -.08, .08, hex('#7a4227'), L.metal); t.back(k, 0, 1.1, 0, 6.4, -.08, hex('#7a4227'), L.metal); t.stop(...k.plan(.55), .5); }
-  yield { ...shop.finish(mat, 64), lamps: [] };
+  paint.finish();
+  yield { ...shop.finish(mat, 64), locals, lamps: [] };
 }

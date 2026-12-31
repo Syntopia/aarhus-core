@@ -1,9 +1,10 @@
 // Where streets and tracks of the outer town cross above each other: how high the upper one must lie, and how it comes down again. OpenStreetMap says what crosses what; the heights are by rule.
 // The terrain has the lower street hardly lower, so the upper one is lifted: 5.3 m above the ground where it crosses a street or a track, 3.3 above a path, or as high as the street really lies there. From there everything joined to it falls 1 in 20 until it is down.
+import { ARCHED } from '../src/marks/plan.js';
 import { P, r2 } from './shapes.mjs';
 import { LAT0, LON0, KX, KY } from './geo.mjs';
 import { wid, isRoad, passable } from './ward.mjs';
-export const UP = 5.3, PATH = 3.3, SLOPE = .05, STEP = 8;
+export const UP = 5.3, PATH = 3.3, SLOPE = .05, STEP = 8, STAIR = .4; // a flight of steps falls 2 in 5: at 1 in 20 the bridge's height ran on down the steps at Ringgadebroen and lifted every path below it
 const key = p => Math.round(p[0] * 100) + ',' + Math.round(p[1] * 100);
 class Heap { constructor() { this.a = []; } push(v) { const a = this.a; let i = a.push(v) - 1; while (i && a[i - 1 >> 1][0] > v[0]) { a[i] = a[i - 1 >> 1]; i = i - 1 >> 1; } a[i] = v; } pop() { const a = this.a, t = a[0], v = a.pop(); if (a.length) { let i = 0; for (;;) { let c = i * 2 + 1; if (c >= a.length) break; if (c + 1 < a.length && a[c + 1][0] < a[c][0]) c++; if (a[c][0] >= v[0]) break; a[i] = a[c]; i = c; } a[i] = v; } return t; } get n() { return this.a.length; } }
 // els: the map; keep(p): the inner town, whose streets stay as they are. Changes els: raised pieces no longer count as streets on the ground.
@@ -29,9 +30,12 @@ export function raise(els, keep, land) {
   // a bridge is at least as high as a straight line between its two ends
   for (const [w, [a, b]] of ends) { const g = fine.get(w); let L = 0, s = 0; for (let i = 1; i < g.length; i++) L += Math.hypot(g[i][0] - g[i - 1][0], g[i][1] - g[i - 1][1]); g.forEach((p, i) => { if (i) s += Math.hypot(p[0] - g[i - 1][0], p[1] - g[i - 1][1]); if (!keep(p)) q.push([-(a + (b - a) * s / L), p[2]]); }); }
   // in heights above the sea: evenly down, whatever the ground does, until the ground is met
-  while (q.n) { const [m, k] = q.pop(); if (ex.has(k)) continue; const p = where.get(k), g = -m - land.rise(p[0], p[1]), e = Math.min(g, cap.has(k) ? Math.max(0, cap.get(k) - 26) * .11 : 99); if (g <= .001) continue; ex.set(k, e); for (const [j, l] of nodes.get(k)) { if (!ex.has(j)) q.push([m + l * SLOPE, j]); } }
+  while (q.n) { const [m, k] = q.pop(); if (ex.has(k)) continue; const p = where.get(k), g = -m - land.rise(p[0], p[1]), e = Math.min(g, cap.has(k) ? Math.max(0, cap.get(k) - 26) * .11 : 99); if (g <= .001) continue; ex.set(k, e); for (const [j, l, w] of nodes.get(k)) { if (!ex.has(j)) q.push([m + l * (w.t.highway === 'steps' ? STAIR : SLOPE), j]); } }
   // ---------- decks, and what is left on the ground ----------
   const LEAST = .02, decks = [], up = new Map(), gone = new Map(), back = ([x, y]) => ({ lat: y / KY + LAT0, lon: x / KX + LON0 }), lower = under.map(([w]) => w), half = w => w.rail ? 2.5 : isRoad(w) ? wid(w) / 2 + (/motorway|_link|service/.test(w.t.highway) ? .9 : 2.1) : wid(w) / 2 + .5;
+  // Ringgadebroen is one deck: its roadways and pavements, ways of their own in the map, share one even profile between the outermost arches, where each by itself came out up to 1.3 m from the next
+  { const { at, a, feet } = ARCHED, c = Math.cos(a), t = Math.sin(a), pts = [], u0 = feet[0] + 12, u1 = feet.at(-1) + 22; for (const w of touched) if (!w.rail) for (const p of fine.get(w)) { const x = p[0] - at[0], y = p[1] - at[1], u = x * c + y * t, v = y * c - x * t, e = ex.get(p[2]) || 0; if (Math.abs(v) < 13 && e > 4 && u > u0 - 40 && u < u1 + 40) pts.push([u, e + land.rise(p[0], p[1]), p, isRoad(w)]); }
+    const even = u => { let s = 0, n = 0; for (const [q, z, , road] of pts) if (road && Math.abs(q - u) < 40) { const k = Math.exp(-(((q - u) / 14) ** 2)); s += k * z; n += k; } return n ? s / n : null; }, plan = pts.map(([u, z, p]) => { const k = Math.max(0, Math.min(1, (u - u0 + 14) / 14, (u1 + 14 - u) / 14)), y = even(u); return y === null || !k || Math.abs(z - y) > 2 ? null : [p, z + (y - z) * k - land.rise(p[0], p[1])]; }); for (const q of plan) if (q) ex.set(q[0][2], q[1]); }
   for (const w of touched) { const g = fine.get(w).map(p => [p[0], p[1], ex.get(p[2]) || 0]); if (!g.some(p => p[2] > LEAST)) continue; up.set(w.id, g); const flat = [], high = []; let f = null, u = null;
     for (let i = 1; i < g.length; i++) { const a = g[i - 1], b = g[i]; if (a[2] > LEAST || b[2] > LEAST) { if (!u) { u = [a]; high.push(u); } u.push(b); } else u = null; if (a[2] < .3 && b[2] < .3) { if (!f) { f = [a]; flat.push(f); } f.push(b); } else f = null; }
     for (const l of high) decks.push([r2(half(w)), w.rail ? 1 : isRoad(w) ? 0 : 2, w.t.oneway === 'yes' || /motorway|_link/.test(w.t.highway) || w.rail || !isRoad(w) ? 0 : 1, ...l.flatMap(p => p.map(r2))]); gone.set(w.e, flat.map(l => ({ ...w.e, geometry: l.map(back), nodes: undefined }))); }
@@ -41,5 +45,7 @@ export function raise(els, keep, land) {
   // ---------- pillars, clear of whatever passes below ----------
   const piers = [], segs = [...new Set(lower)].concat(touched.filter(w => !up.has(w.id))).flatMap(w => w.g.slice(1).map((b, i) => [w.g[i], b, (w.rail ? 2.6 : wid(w) / 2) + 1])), off = p => segs.every(([a, b, m]) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t) > m; });
   for (const [m, kind, , ...n] of decks) { let s = 9; for (let i = 3; i < n.length; i += 3) { const l = Math.hypot(n[i] - n[i - 3], n[i + 1] - n[i - 2]); s += l; if (s < 14 || Math.min(n[i + 2], n[i - 1]) < 3.2) continue; const a = Math.atan2(n[i + 1] - n[i - 2], n[i] - n[i - 3]), c = Math.cos(a), t = Math.sin(a), x = (n[i] + n[i - 3]) / 2, y = (n[i + 1] + n[i - 2]) / 2, o = m > 3 ? m - 1.5 : 0, legs = (o ? [-o, o] : [0]).map(v => [x - t * v, y + c * v]); if (!legs.every(off) || piers.some(p => Math.hypot(p[0] - x, p[1] - y) < 5)) continue; for (const p of legs) piers.push([r2(p[0]), r2(p[1]), r2(a)]); s = 0; } }
+  // Ringgadebroen stands on arches of its own (src/marks/ringgadebroen.js)
+  { const { at, a, feet } = ARCHED, c = Math.cos(a), t = Math.sin(a); for (let i = piers.length; i--;) { const x = piers[i][0] - at[0], y = piers[i][1] - at[1], u = x * c + y * t, v = y * c - x * t; if (u > feet[0] - 6 && u < feet.at(-1) + 6 && Math.abs(v) < 14) piers.splice(i, 1); } }
   return { decks, piers, up };
 }

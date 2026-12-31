@@ -42,7 +42,7 @@ export function* build(city, mat, night) {
       yield; }
     flat(pen, r, b.H + .02, hex('#44464a'), L.plaster); }
   // plant on the roofs, kept from the edges
-  for (const [u, t, w, d, H] of [[22, 4.8, 16, 4, south.H], [24, 16.5, 18, 4, north.H]]) pen.box(V(at(u, t), H), [E[0], -E[1]], [E[1], E[0]], w, 2.6, d, DEEP, L.metal, 0, 1);
+  for (const [u, t, w, d, H] of [[22, 4.8, 16, 4, south.H], [24, 20.5, 18, 4, north.H]]) pen.box(V(at(u, t), H), [E[0], -E[1]], [E[1], E[0]], w, 2.6, d, DEEP, L.metal, 0, 1);
   // the low house behind: glass and dark metal under a paved roof
   if (low) { const r = low.r[0]; r.forEach((p, i) => { const k = kit(p, r[(i + 1) % r.length]), m = k.plan(k.L / 2, -.4); if (k.L < .5 || inside(...m, north.r[0])) return; const n = Math.max(1, Math.round(k.L / 3.2)), w = k.L / n; for (let j = 0; j < n; j++) { k.pane(j * w, (j + 1) * w, .3, low.H - .9, -.2, 1); k.box(j * w - .12, j * w + .12, 0, low.H - .9, -.25, .02, BAR, L.metal); } k.rect(0, k.L, 0, .3, -.1, CONC, L.plaster); k.box(0, k.L, low.H - .9, low.H + .5, -.3, .08, SKIN[1], L.metal); }); flat(pen, r, low.H, PAVE, L.slab); }
   yield;

@@ -27,6 +27,6 @@ export function* build(city, mat, night) {
   // the older way in, in Ridderstræde: a low porch of dark metal before the glass of the stair, behind a wall of concrete
   { const k = t.kit(r[30], r[31]), P = [k.plan(-.2, .02), k.plan(-.2, 3.4), k.plan(k.L + 1, 3.4), k.plan(k.L + 1, .02)]; t.fence(P[1], P[2]); t.round(P, (q, i) => { if (q.L > 3) { q.pane(.6, q.L - .6, .2, 2.7, .02, 1); for (let u = .6; u < q.L - .5; u += .9) q.box(u - .03, u + .03, .1, 2.75, .02, .08, BROWN, L.metal); } q.rect(0, q.L, 0, 2.85, 0, BROWN, L.metal); }); const c = P.reduce((s, p) => [s[0] + p[0] / 4, s[1] + p[1] / 4], [0, 0]), lid = P.map(p => [c[0] + (p[0] - c[0]) * 1.22, c[1] + (p[1] - c[1]) * 1.18]); t.slabOf(lid, 2.85, 3.35, '#3c332f', L.metal); t.under(lid, 2.85, '#6f665e', L.metal); }
   flat(pen, r, H - .02, hex('#6b6c6a'), L.plaster);
-  for (const [x, y, a, w, d, h] of [[190, -326, -.366, 12, 5, 2.4], [213, -357, -.366, 9, 6, 2.8], [198, -388, 1.2, 8, 5, 2.2]]) { const c = Math.cos(a), s = Math.sin(a), R = [[-w, -d], [w, -d], [w, d], [-w, d]].map(([u, v]) => [x + (c * u - s * v) / 2, y + (s * u + c * v) / 2]); t.slabOf(R, H, H + h, '#8a8d8d', L.metal); }
+  for (const [x, y, a, w, d, h] of [[190, -326, -.366, 12, 5, 2.4], [221.8, -355.6, 1.2, 8, 5, 2.8], [198, -388, 1.2, 8, 5, 2.2]]) { const c = Math.cos(a), s = Math.sin(a), R = [[-w, -d], [w, -d], [w, d], [-w, d]].map(([u, v]) => [x + (c * u - s * v) / 2, y + (s * u + c * v) / 2]); t.slabOf(R, H, H + h, '#8a8d8d', L.metal); }
   yield { ...shop.finish(mat, 64), lamps: [] };
 }

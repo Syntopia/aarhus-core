@@ -4,7 +4,7 @@ import { LAYER as L } from './textures.js';
 import { hex, face } from './kit.js';
 import { beam } from './shapes.js';
 import { rise } from './levels.js';
-import { LOW, side } from './over.js';
+import { LOW, goesOn } from './over.js';
 const TAR = hex('#77787a'), WALK = hex('#a9a69d'), CONC = hex('#a8a49b'), UNDER = hex('#8c8983'), GREY = hex('#7d8588'), LINE = hex('#dcdad2'), BALLAST = hex('#7d7062'), STEEL = hex('#8d8a86'), THICK = .85;
 // one mesh for each group of bridges that lie together. Gives [[mesh, x, y, reach]]
 export function overpasses({ decks, piers }, mat) {
@@ -22,7 +22,7 @@ export function overpasses({ decks, piers }, mat) {
       if (kind !== 1) strip(-road, road, .02 + hair, TAR, L.asphalt);
       if (kind === 0) { for (const o of [-road + .3, road - .3]) strip(o - .06, o + .06, .036 + hair, LINE, L.asphalt); if (both && Math.round(s / 8) % 2) strip(-.06, .06, .036 + hair, LINE, L.asphalt); }
       if (kind === 1) for (const o of [-.72, .72]) { strip(o - .036, o + .036, .16, STEEL, L.smooth); strip(o + .036, o + .037, .16, STEEL, L.smooth); }
-      for (const k of [-1, 1]) { const A = at(i - 1, half * k), B = at(i, half * k), mx = (A[0] + B[0]) / 2 + (N[i][0]) * .3 * k, my = (A[1] + B[1]) / 2 + N[i][1] * .3 * k, e = (a[2] + b[2]) / 2; if (e < .1 || side(mx, my) > .05) continue; // another raised street goes on here
+      for (const k of [-1, 1]) { const A = at(i - 1, half * k), B = at(i, half * k), mx = (A[0] + B[0]) / 2 + (N[i][0]) * .3 * k, my = (A[1] + B[1]) / 2 + N[i][1] * .3 * k, e = (a[2] + b[2]) / 2; if (e < .1 || goesOn(mx, my, e)) continue; // another raised street goes on here
         const low = p => { const q = p === A ? a : b; return q[2] < LOW + .25 ? rise(p[0], p[1]) - .4 : p[2] - THICK; }, f = [[...B, B[2]], [...A, A[2]]]; const wall = (p, q, z0, z1, Z0, Z1, c) => k < 0 ? face(P, [p[0], z0, -p[1]], [q[0], Z0, -q[1]], [q[0], Z1, -q[1]], [p[0], z1, -p[1]], c, L.plaster) : face(P, [q[0], Z0, -q[1]], [p[0], z0, -p[1]], [p[0], z1, -p[1]], [q[0], Z1, -q[1]], c, L.plaster);
         wall(A, B, low(A), A[2] + .22, low(B), B[2] + .22, CONC); const A2 = at(i - 1, (half - .3) * k), B2 = at(i, (half - .3) * k); wall(B2, A2, B2[2] - .05, B2[2] + .22, A2[2] - .05, A2[2] + .22, CONC); { const p = k < 0 ? [A, B, B2, A2] : [A2, B2, B, A]; face(P, ...p.map(q => [q[0], q[2] + .22, -q[1]]), CONC, L.plaster); }
         if (e > .6) { const r = i => at(i, (half - .15) * k), p = r(i - 1), q = r(i); for (const z of [.55, .85, 1.12]) beam(P, [p[0], p[1], p[2] + z], [q[0], q[1], q[2] + z], .05, .05, GREY, L.metal); for (const t of [0, .33, .67]) { const x = p[0] + (q[0] - p[0]) * t, y = p[1] + (q[1] - p[1]) * t, z = p[2] + (q[2] - p[2]) * t; beam(P, [x, y, z + .2], [x, y, z + 1.14], .06, .06, GREY, L.metal); } } }

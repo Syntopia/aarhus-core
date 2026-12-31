@@ -1,7 +1,9 @@
 // Pieces of old brickwork the named houses share: friezes of small arches, round windows, stepped gables, and turned roofs such as onions and spires.
+import * as THREE from 'three';
 import { face, hex } from './kit.js';
 import { LAYER as L } from './textures.js';
-import { V } from './shapes.js';
+import { V, flat } from './shapes.js';
+import { C, ccw, grow, inside, len } from './marks/kit.js';
 
 export const disc = (u, v, r, n = 24) => Array.from({ length: n }, (_, i) => [u + r * Math.cos(i / n * 2 * Math.PI), v + r * Math.sin(i / n * 2 * Math.PI)]);
 // a frieze of small round arches between u0 and u1. top: its upper edge, a height or a function of u for a slope
@@ -52,4 +54,39 @@ export function mansard(t, r, eave, knee, ridge, { run = 1.5, over = .4, col, la
   const c = [0, 1].map(i => r.reduce((s, p) => s + p[i], 0) / 4), ax = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; }, d = ax(r[0], r[1]), n = ax(r[0], r[3]), out = m => r.map((p, i) => { const s = i === 1 || i === 2 ? 1 : -1, q = i > 1 ? 1 : -1; return [p[0] + d[0] * s * m + n[0] * q * m, p[1] + d[1] * s * m + n[1] * q * m]; }), A = out(over), B = out(-run), K = hex(col), y = t.z; void c;
   A.forEach((p, i) => { const q = A[(i + 1) % 4], a = B[i], b = B[(i + 1) % 4]; face(t.pen, V(p, y + eave), V(q, y + eave), V(b, y + knee), V(a, y + knee), K, lay); face(t.pen, V(q, y + eave - .02), V(p, y + eave - .02), V(r[i], y + eave - .02), V(r[(i + 1) % 4], y + eave - .02), hex('#b9b4a8'), L.smooth); const k = t.kit(p, q); k.box(0, k.L, eave - .18, eave + .02, -.06, .03, hex(trim), L.smooth); });
   t.pitch(B, knee, ridge, { col, lay, over: .12, hip, trim: col, thick: .1 });
+}
+// a roof round any outline: from the eaves in to a ridge or a flat top `run` metres further in. Turned: the outline is a yard, and the roof falls inwards. Gives the upper outline
+export function skirt(t, r, eave, top, run, { over = .45, col, lay = L.pantile, trim = '#d9d5ca', yard = false, thick = .16 } = {}) {
+  const s = yard ? -1 : 1, lo = eave - over * (top - eave) / run, A = grow(r, over * s), B = grow(r, -run * s), K = C(col); A.forEach((a, i) => { const j = (i + 1) % A.length, b = A[j]; if (len(a, b) < .05) return; const q = [V(a, t.z + lo), V(b, t.z + lo), V(B[j], t.z + top), V(B[i], t.z + top)]; face(t.pen, ...(yard ? [q[1], q[0], q[3], q[2]] : q), K, lay); const k = yard ? t.kit(b, a) : t.kit(a, b); k.box(0, k.L, lo - thick, lo + .02, -.07, .02, C(trim), L.smooth); const u = [V(b, t.z + lo - .02), V(a, t.z + lo - .02), V(r[i], t.z + eave - .06), V(r[j], t.z + eave - .06)]; face(t.pen, ...(yard ? [u[1], u[0], u[3], u[2]] : u), C('#b9b4a8'), L.smooth); }); return B;
+}
+// a gable that stands up through the eaves over a wall, with a small roof running back into the large one. D: how far back
+export function gable(t, k, u, w, eave, tip, { col, lay = L.brick, roof, D = 4, o = .1, edge = '#d9d5ca', step = .28 } = {}) {
+  k.poly([[u - w / 2, eave - .3], [u + w / 2, eave - .3], [u + w / 2, eave], [u, tip], [u - w / 2, eave]], [], o, C(col), lay); const R = C(roof), f = (...q) => { face(t.pen, ...q, R, L.pantile); };
+  for (const s of [-1, 1]) { const e = w / 2 + step, y = eave - step * (tip - eave) / (w / 2), p = [k.at(u + s * e, y + .12, o + .25), k.at(u, tip + .12, o + .25), k.at(u, tip + .12, -D), k.at(u + s * e, y + .12, -.4)]; f(...(s > 0 ? p : [...p].reverse())); const n = 6; for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n; k.strip([u + s * e * (1 - a), y + (tip - y) * a], [u + s * e * (1 - b), y + (tip - y) * b], .2, o, o + .24, C(edge), L.smooth); } }
+}
+// a bay of three sides on a wall, with a window in each side of every storey
+export function bay(t, k, u, w, out, y0, floors, h, { col = '#e6e3da', lay = L.plaster, frame = '#f1efe8', sill = .8, wh = 1.75, round = false, foot = .5, cap = '#8b8f8d' } = {}) {
+  const p = [k.plan(u - w / 2, 0), k.plan(u - w * .27, out), k.plan(u + w * .27, out), k.plan(u + w / 2, 0)], top = y0 + floors * h; for (let i = 0; i < 3; i++) { const q = t.kit(p[i], p[i + 1], k.z); for (let j = 0; j < floors; j++) q.win(q.L / 2, q.L - .34, y0 + j * h + sill, y0 + j * h + sill + wh, { kind: round ? 'low' : 'flat', cols: i === 1 ? 2 : 1, rows: 2, frame, deep: .1, bar: .06 }); q.wall([0, q.L, y0 - foot, top + .15], C(col), lay); q.box(0, q.L, top + .1, top + .3, 0, .12, C(cap), L.metal); for (let j = 0; j <= floors; j++) q.box(0, q.L, y0 + j * h - .05, y0 + j * h + .1, 0, .07, C(col), lay); }
+  const z = t.z; t.z = k.z; flat(t.pen, p, t.z + top + .28, C(cap), L.metal); t.under(p, y0 - foot, col, lay); t.z = z;
+}
+// thin clear sheets in one draw: rails of glass. Each a list of points [x, height, z]
+export function clearRails(rails) {
+  const pos = [], nor = [], idx = [];
+  for (const l of rails) { if (l.length < 3) continue; const i = pos.length / 3, [a, b, c] = [l[0], l[1], l[2]], e = b.map((v, j) => v - a[j]), f = c.map((v, j) => v - a[j]), n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], m = Math.hypot(...n) || 1; for (const p of l) { pos.push(...p); nor.push(...n.map(v => v / m)); } for (let j = 1; j + 1 < l.length; j++) idx.push(i, i + j, i + j + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#8fb0ae', roughness: .12, metalness: 0, transparent: true, opacity: .26, depthWrite: false, side: THREE.DoubleSide })); m.name = 'glass rails'; return m;
+}
+// A house in parts of different height, each { r, y0, y1 }: f(wall, part, from which height it shows, number of the side) for every stretch of wall that no neighbour hides. A wall is cut where the neighbour changes
+export function stacked(t, list, f, { min = .3 } = {}) {
+  for (const p of list) { p.r = ccw(p.r); p.y0 ||= 0; } for (const p of list) p.r.forEach((a, i) => { const b = p.r[(i + 1) % p.r.length], l = len(a, b); if (l < .15) return; const whole = t.kit(a, b), n = Math.max(1, Math.round(l / .6)), by = j => { const q = whole.plan(l * (j + .5) / n, .3); let h = p.y0; for (const o of list) if (o !== p && o.y0 <= h + .1 && o.y1 > h && inside(...q, o.r)) h = o.y1; return h; }; let s = 0, h = by(0); for (let j = 1; j <= n; j++) { const e = j < n ? by(j) : null; if (e === h) continue; if (h < p.y1 - .2 && (j - s) * l / n > min) f(t.kit(whole.plan(l * s / n), whole.plan(l * j / n)), p, h, i); s = j; h = e; } });
+}
+// an outline with every side moved in by its own distance: ds[i] belongs to the side from corner i to the next
+export function inset(r, ds) {
+  const n = r.length, side = r.map((p, i) => { const q = r[(i + 1) % n], l = len(p, q), d = [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; return { d, p: [p[0] - d[1] * ds[i], p[1] + d[0] * ds[i]] }; });
+  return r.map((c, i) => { const a = side[(i + n - 1) % n], b = side[i], x = a.d[0] * b.d[1] - a.d[1] * b.d[0]; if (Math.abs(x) < .05) return b.p; const s = ((b.p[0] - a.p[0]) * b.d[1] - (b.p[1] - a.p[1]) * b.d[0]) / x; return [a.p[0] + a.d[0] * s, a.p[1] + a.d[1] * s]; });
+}
+// a balcony like a tray: a deep plate, closed sides and a front of glass, or a front of the same stuff with glass on it
+export function tray(t, k, u, y, w, out, { col = '#c9c4b8', lay = L.plaster, high = 1.1, thick = .28, glass = '#a4b6ba', edge = .13, front = 0 } = {}) {
+  const c = C(col), a = u - w / 2, b = u + w / 2; k.box(a, b, y - thick, y, 0, out, c, lay); for (const [p, q] of [[a, a + edge], [b - edge, b]]) k.box(p, q, y, y + high, 0, out, c, lay); if (front) k.box(a + edge, b - edge, y, y + front, out - .14, out, c, lay);
+  k.rect(a + edge, b - edge, y + front + .02, y + high, out - .06, C(glass), L.smooth); t.back(k, a + edge, b - edge, y + front + .02, y + high, out - .08, C(glass)); k.box(a + edge, b - edge, y + high - .04, y + high, out - .1, out - .04, C('#8d9596'), L.metal);
 }

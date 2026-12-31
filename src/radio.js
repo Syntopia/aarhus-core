@@ -11,6 +11,19 @@ export const SONGS = [
   ['harbour', 'Harbour Lights', 'Deep house'],
   ['glass', 'Glass Pavilion', 'Electronic lounge'],
   ['nattog', 'Nattog over Spanien', 'Nordic jazz noir'],
+  ['ringroad', 'Ring Road Arpeggios', 'Minimalism'],
+  ['salme', 'Hymn for a Grey Morning', 'Nordic piano'],
+  ['tidewater', 'Tidewater Pulse', 'Symphonic minimalism'],
+  ['twelve', 'Twelve Beats from Shore', 'Symphonic minimalism'],
+  ['driftphase', 'Two Trains, One Track', 'Symphonic minimalism'],
+  ['slowlight', 'Slow Light over the Bay', 'Symphonic minimalism'],
+  ['afterrain', 'After the Rain Comes Down', 'Eighties rock'],
+  ['brassfire', 'Green Light Saturday', 'Eighties pop'],
+  ['mirrorlane', 'Someone in the Mirror', 'Eighties rock'],
+  ['longwayhome', 'Take the Long Way Round', 'Eighties ballad'],
+  ['northgate', 'The Gates of the North', 'Romantic symphony'],
+  ['stormriders', 'Riders on the Bay', 'Romantic symphony'],
+  ['lastlight', 'Last Light, Rising', 'Romantic symphony'],
 ];
 const CSS = `#radio{position:fixed;left:24px;bottom:250px;z-index:3;display:flex;align-items:center;gap:10px;background:#15262ce6;color:#fff;border-radius:8px;padding:8px 8px 8px 14px;font-size:13px;line-height:1.3;transition:opacity .5s}#radio.away{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .5s,visibility 0s .5s}#radio b{display:block;font-size:14px}#radio button{width:36px;height:36px;padding:0;border:0;border-radius:6px;background:#2c4049;color:#fff;cursor:pointer;display:grid;place-items:center}#radio button:hover{background:#3a555f}#radio button:focus-visible{outline:2px solid #fff}#radio svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 body.touring #radio{display:none}body.touch #radio{left:18px;bottom:auto;top:74px}@media(max-width:700px){#radio{bottom:170px}}`;

@@ -1,0 +1,37 @@
+// Teatret Gruppe 38 on the quay of Bassin 7: a low house whose whole front is glass in two rows, some panes of them pale, under a broad roof with slats of dark timber on its slanting underside and the theatre's name on it in red neon; before it a deck, tubs and a standing sign of rusty steel.
+// The outline is OpenStreetMap's, the rows of solar cells from the aerial photo. The front, its height and the roof's fall are judged from five pictures (the map says four storeys, which does not fit). By rule: the two other sides, which panes are pale, the tables.
+import { workshop } from './workshop.js';
+import { hex } from './kit.js';
+import { LAYER as L } from './textures.js';
+import { V, face, frame, rise, tools } from './marks/kit.js';
+import { board, bowl, cafe, chair } from './outside.js';
+import { growth } from './hedge.js';
+import { leafOf } from './trees.js';
+const DARK = '#3b2a22', FR = hex('#b9bfc1'), RUST = '#8c4a2c', LOW = 6.4, EDGE = 7.7, OUT = 3.3;
+export function* build(city, mat, night) {
+  const shop = workshop(city, night), t = tools(shop, rise(1241, 800) + .1), { pen } = shop, green = []; shop.own([696936160], () => true); const DEEP = -.5;
+  const R = [[1217.75, 793.59], [1253.76, 768.52], [1265.17, 828.86], [1249.96, 831.04], [1221.06, 797.28]], a = R[0], b = R[1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l], far = p => -((p[0] - a[0]) * n[0] + (p[1] - a[1]) * n[1]), roofAt = p => EDGE + .25 + (far(p) + OUT) * .055;
+  // ---------- the front: two rows of panes ----------
+  const k = t.kit(a, b), N = 26, w = k.L / N, mid = 3.05, pale = [2, 5, 6, 9, 13, 14, 18, 22], doors = [3, 11, 19, 24]; k.rect(0, k.L, DEEP, .12, 0, hex('#6b6f70'), L.metal);
+  for (let i = 0; i < N; i++) { const u0 = w * i + .04, u1 = w * (i + 1) - .04; k.pane(u0, u1, .14, mid - .05, -.06, 1); if (pale.includes(i)) k.rect(u0, u1, mid + .05, LOW, -.05, hex('#b3ada3'), L.smooth); else k.pane(u0, u1, mid + .05, LOW, -.06, 1); if (doors.includes(i)) { k.box(u0, u1, 2.3, 2.38, -.06, .05, FR, L.metal); k.box((u0 + u1) / 2 - .03, (u0 + u1) / 2 + .03, .12, 2.3, -.06, .05, FR, L.metal); for (const s of [-1, 1]) k.box((u0 + u1) / 2 + s * .1 - .015, (u0 + u1) / 2 + s * .1 + .015, .9, 1.4, .02, .08, hex('#5c6164'), L.metal); } }
+  for (let i = 0; i <= N; i++) { const u = Math.min(k.L - .04, Math.max(.04, w * i)); k.box(u - .035, u + .035, .1, LOW, -.08, .05, FR, L.metal); } for (const y of [.12, mid]) k.box(0, k.L, y - .045, y + .045, -.08, .045, FR, L.metal);
+  for (const [u0, u1] of [[13.2, 16.5], [17, 20.4]]) shop.awning(k, u0, u1, 2.95, hex('#b3221f'), null, 1.3); yield;
+  // ---------- the other sides: glass at the corners, dark timber behind ----------
+  for (const [i, j] of [[1, 2], [2, 3], [3, 4], [4, 0]]) { const s = t.kit(R[i], R[j]), y0 = roofAt(R[i]) - .1, y1 = roofAt(R[j]) - .1, m = Math.max(1, Math.round(s.L / 1.7)); for (let q = 0; q < m; q++) { const u = s.L * (q + .5) / m; if (i === 1 && q < 5) { s.win(u, s.L / m - .1, .15, 6.1, { cols: 1, rows: 2, frame: '#b9bfc1', deep: .08 }); } else if (s.L > 6 && q % 5 === 2) s.win(u, 1.3, .1, 2.4, { cols: 1, rows: 1, frame: '#2c2f31', lit: q % 2 ? 0 : null, deep: .15 }); } s.wall([[0, DEEP], [s.L, DEEP], [s.L, y1], [0, y0]], hex('#4a372c'), L.wood); }
+  // ---------- the roof ----------
+  const g = R.map((p, i) => { const q = [...p]; if (i < 2) { q[0] += n[0] * OUT; q[1] += n[1] * OUT; } return q; }); g[1] = [g[1][0] + 1.6, g[1][1] - 1.1]; g[0] = [g[0][0] - 1.2, g[0][1] + .9]; const P = (p, d = 0) => V(p, t.z + roofAt(p) + d); for (const [i, j, q] of [[0, 1, 2], [0, 2, 3], [0, 3, 4]]) face(pen, P(g[i]), P(g[j]), P(g[q]), P(g[q]), hex('#3f4442'), L.plaster);
+  g.forEach((p, i) => { const q = g[(i + 1) % 5]; face(pen, P(p, -.3), P(q, -.3), P(q), P(p), hex('#565b5c'), L.metal); });
+  { const A = g[0], B = g[1], at = (s, f) => { const p = [A[0] + (B[0] - A[0]) * s, A[1] + (B[1] - A[1]) * s], q = [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s]; return [q[0] + (p[0] - q[0]) * f, q[1] + (p[1] - q[1]) * f, LOW + (EDGE - LOW) * f]; }, X = (s, f, d = 0) => { const p = at(s, f); return V(p, t.z + p[2] + d); }; face(pen, X(0, 0), X(0, 1), X(1, 1), X(1, 0), hex('#1f1a18'), L.wood); for (let i = 0; i < 24; i++) { const f = (i + .5) / 24, p = at(0, f), q = at(1, f); t.bar([p[0], p[1], p[2] - .05], [q[0], q[1], q[2] - .05], .075, .05, DARK, L.wood); }
+    for (const s of [0, 1]) face(pen, ...(s ? [V(b, t.z + LOW), X(1, 1), P(g[1], -.3), V(b, t.z + roofAt(b) - .1)] : [X(0, 1), V(a, t.z + LOW), V(a, t.z + roofAt(a) - .1), P(g[0], -.3)]), hex(DARK), L.wood); }
+  t.text(k, 'Teatret', k.L * .69, 6.98, .75, { ink: '#ff3b20', o: 2.5, lamp: 1, day: .9, font: 'italic 400 130px "Bradley Hand","Snell Roundhand",cursive' }); t.text(k, 'GRUPPE 38', k.L * .69 + .5, 6.4, .5, { ink: '#ff3b20', o: 2.5, lamp: 1, day: .9, font: 'italic 400 130px "Bradley Hand","Snell Roundhand",cursive' });
+  // solar cells in rows along the front, and hoods
+  const f = frame(a, Math.atan2(b[1] - a[1], b[0] - a[0])), inside = (p, d) => R.every((q, i) => { const e = R[(i + 1) % 5], m = Math.hypot(e[0] - q[0], e[1] - q[1]); return ((e[0] - q[0]) * (p[1] - q[1]) - (e[1] - q[1]) * (p[0] - q[0])) / m > d; }); let c = 0;
+  for (let v = 3; v < 50; v += 3.1) for (let u = 0; u < 48; u += 1.75) { const q = [f(u, v), f(u + 1.65, v), f(u + 1.65, v + 1.6), f(u, v + 1.6)]; if (!q.every(p => inside(p, 1.1)) || v > 22 || c++ > 170) continue; const y = i => t.z + roofAt(q[i]) + (i < 2 ? .1 : .5); face(pen, ...q.map((p, i) => V(p, y(i))), hex('#1f2c40'), L.smooth); face(pen, V(q[2], y(2)), V(q[2], t.z + roofAt(q[2])), V(q[3], t.z + roofAt(q[3])), V(q[3], y(3)), hex('#7f8688'), L.metal); }
+  yield;
+  // ---------- the deck and what stands on it ----------
+  const d = frame(a, f.a), s = v => -v; for (let v = 0; v < 24; v++) board(t, d, .2, k.L - .2, s(.3 + v * .17 + .15), s(.3 + v * .17), .035, v % 3 ? '#8a7766' : '#7f6d5e', .05);
+  for (const u of [3, 10.5, 22.5, 33, 41]) bowl(t, green, d(u, s(5)), { r: .5, h: .5, col: RUST, foot: .95, tall: 1.2 }); for (const [u, v] of [[14.5, 2.2], [18.6, 2.3], [28, 2], [31, 2.6]]) { cafe(t, d(u, s(v)), { col: '#33383a', top: '#4d5355' }); for (const q of [-1, 1]) chair(t, d(u + q * .72, s(v)), d.a + (q > 0 ? 1.57 : -1.57), { col: '#33383a', seat: '#3f7d86' }); }
+  { const p = d(35.5, s(7.4)), e = frame(p, d.a + .5), A = e(-.45, 0), B = e(.45, 0), S = t.kit(A, B), M = t.kit(e(.45, .14), e(-.45, .14)); t.slabOf([A, B, e(.45, .14), e(-.45, .14)], 0, 2.7, RUST, L.plaster); for (const q of [S, M]) { [...'TEATRET'].forEach((ch, i) => t.text(q, ch, q.L / 2, 2.15 - i * .28, .24, { ink: '#1b120e', o: .02, font: '700 130px Arial,Helvetica,sans-serif' })); q.box(.42, .48, .2, .42, .005, .02, hex('#1b120e')); q.strip([.45, .16], [.33, .29], .05, .005, .02, hex('#1b120e')); q.strip([.45, .16], [.57, .29], .05, .005, .02, hex('#1b120e')); } t.stop(...p, .4); }
+  { k.box(22.1, 23.1, .6, 2.6, .05, .09, hex('#e6dcc4'), L.smooth); k.box(23.3, 24.3, .6, 2.6, .05, .09, hex('#d9862f'), L.smooth); k.ring([[23.6, 1], [24, 1], [24, 1.5], [23.6, 1.5]], [[23.5, .9], [24.1, .9], [24.1, 1.6], [23.5, 1.6]], .09, .1, hex('#2a211c'), L.smooth); for (let i = 0; i < 5; i++) k.box(22.25, 22.95 - (i % 2) * .2, 2.2 - i * .25, 2.26 - i * .25, .09, .1, hex('#4a3a30'), L.smooth); }
+  shop.group.add(...growth(green, leafOf(), true)); yield { ...shop.finish(mat, 40), lamps: [[...d(12, s(1.6)), 3], [...d(33, s(1.6)), 3]] };
+}

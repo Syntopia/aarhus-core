@@ -27,6 +27,7 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/oe.js` | Aarhus Ø: Lighthouse and its two wings, Isbjerget, AARhus, the bathing huts, Salling Tårnet, wooden decks and the boulder shore. Outlines and storeys from OpenStreetMap (`data/osm-oe.json`, fetched by `scripts/fetch-osm.sh`), shapes after photos. The harbour part of the map is the `NORTH` outline in `scripts/build-data.mjs` |
 | `src/navitas.js`, `src/navitas-plan.js` | Navitas: white bands and dark glass, arms on columns, yards, solar roofs, the car park's lift houses. The plan is shared with the map builder |
 | `src/rail-plan.js` | The railway's plan: cutting, bridges, track heights. Shared by the map builder and the game |
+| `src/graffiti.js` | Shared procedural paint sheet and wall panels for Godsbanen, Institut for (X), the cutting and Ringgadebroen |
 | `src/railway.js` | Tracks, platforms, stairs, bridges and trains at Aarhus H, and the raised tracks over Spanien |
 | `src/station.js` | Aarhus H: front with clock (real time) and neon wings, round corner, hall across the tracks, train hall |
 | `src/bruun.js` | Bruuns Galleri, EY-Huset and the steel rings |
@@ -40,6 +41,18 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/aarch.js` | Arkitektskolen beside Institut for (X), with A-Huset, C-Huset and ONSITE |
 | `src/koen.js`, `src/folkestedet.js`, `src/kaserne.js`, `src/kommune.js`, `src/klintegaarden.js` | KØN, Folkestedet, Langelandsgades Kaserne, Kommunehospitalet and Klintegården |
 | `src/marks/kro.js`, `christian.js`, `moellevang.js`, `hasle-kirke.js`, `aaby-kirke.js`, `thors.js`, `ballehage.js`, `kampen.js`, `frederikshoej.js` | Sjette Frederiks Kro, Christianskirken, Møllevangskirken, Hasle Kirke, Gammel Åby Kirke, Thors Mølle, Ballehage Søbad, Villa Kampen and Frederikshøj |
+| `src/hotels.js`, `src/rutebil.js`, `src/streetfood.js` with `src/streetfood-plan.js`, `src/romerhus.js`, `src/bestseller.js`, `src/connection.js`, `src/ostbane.js`, `src/biograf.js`, `src/meulengracht.js`, `src/sejl.js`, `src/ship.js` | Hotel Ritz and The Mayor, the bus station, Aarhus Street Food, Rømerhus, Bestseller, the fountain Endless Connection, Østbanegården, Trøjborg Biograf, Meulengracht, Sejlsportscentret and SHiP |
+| `src/squares-plan.js`, `src/outside.js` | Ground, edges and walkable heights of Vesterbro Torv, Mølleparken and Hipsterhøjen; tables, seats, parasols and tubs that squares and gardens share |
+| `src/vesterbro.js`, `src/perle.js`, `src/moelleparken.js`, `src/hipsterhoej.js`, `src/elviras.js`, `src/via.js`, `src/traehavn.js`, `src/regina.js`, `src/grundfos.js`, `src/salling.js`, `src/havnebad.js`, `src/havnebad-plan.js` | Eleven places from `data/references/NEXT-20-2.md` in the inner town; the plan of Havnebadet says where one can walk |
+| `src/moellestien.js`, `src/paradis.js`, `src/mediehus.js`, `src/havnehusene.js`, `src/storehavnehus.js`, `src/centralvaerkstedet.js`, `src/brobjerg.js`, `src/knudris.js`, `src/mejlen.js`, `src/trods.js`, `src/mengel.js`, `src/jyske.js`, `src/skou.js` | Thirteen more places of the inner town, after `data/references/NEXT-20-3.md` |
+| `src/marks/amtssygehus.js`, `langenaes-kirke.js`, `vestervang.js`, `marselisborgcentret.js`, `helligaand.js`, `fredenskirken.js`, `kapel.js` | Seven more places of the outer town, after the same list |
+| `src/atlantic.js`, `src/pressejernet.js`, `src/postpalaeet.js`, `src/nikolaj.js`, `src/arrest.js`, `src/ceresplaza.js`, `src/ceresplaza-plan.js`, `src/kollegiet.js`, `src/aeggepakkeriet.js`, `src/gruppe38.js`, `src/generationernes.js`, `src/pakhusene.js`, `src/nordrekapel.js`, `src/knudstorv.js`, `src/klostertorv.js`, `src/jaegergaard.js`, `src/frederiks.js` | Sixteen more places of the inner town, after `data/references/NEXT-20-4.md` |
+| `src/marks/troejborg.js`, `charlottehoej.js`, `aabytorv.js`, `tangkrogen.js` | Four more places of the outer town, after the same list |
+| `src/marks/systematic.js`, `basecamp.js`, `laessoe.js`, `dmjx.js`, `campus.js`, `aabyhoej.js`, `skoejtehal.js`, `arena.js`, `stakladen.js` | The nine of them in the outer town |
+| `src/nicolinehus.js`, `src/nicolinehus-plan.js` | Nicolinehus with its arcade, terraces and the containers beside it; what was put right in the map there |
+| `src/hall-mad.js` | Markedshallen, the food hall in Nicolinehus, from inside |
+| `src/kampanilen.js` | Kampanilen on Aarhus Ø: the folded tower, its loggias, the glass clocks that show the real time |
+| `src/marks/viby.js`, `ringgadebroen.js`, `blixens.js`, `ole-roemer.js`, `skansen.js`, `skole.js`, `marselis.js`, `bunkeren.js`, `travbane.js` | Viby Torv, Ringgadebroen, Blixens, Ole Rømer Observatoriet, Skansepalæet and Skansen, Frederiksbjerg Skole, Hotel Marselis, Kulturhus Bunkeren and Jydsk Væddeløbsbane |
 | `src/ix.js` | Institut for (X) behind Godsbanen: the containers, the pond, the strings of lamps, and the car park P-hus Nord |
 | `src/pakhus.js`, `src/voxhall.js`, `src/kunsthal.js`, `src/godsbanen.js`, `src/turbinehallen.js`, `src/jaegergaarden.js`, `src/samso.js`, `src/museer.js`, `src/klostervangen.js`, `src/markus.js` | Pakhus 13, VoxHall and Atlas, Kunsthal Aarhus, Godsbanen, Turbinehallen, Jægergården, Samsøgades Skole, the two museums in the university park, Klostervangen and Sankt Markus Kirke; Langenæs is `src/marks/langenaes.js` |
 | `src/katedral.js`, `src/dgi.js`, `src/statsbib.js` | Aarhus Katedralskole, DGI-huset and Statsbiblioteket; Marselisborg Gymnasium and Hasle Vandtårn are `src/marks/margym.js` and `src/marks/hasle.js` |
@@ -76,6 +89,8 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/signals.js` | Traffic lights: phases, lamps, and the answers cars, bikes, trams and people get |
 | `src/plates.js` | Low street signs on two legs; the plates on the walls are in `src/buildings.js` |
 | `src/places.js` | The special places, markers on the map (the first nine also have a number key), with icon and importance |
+| `src/guide.js`, `src/guide-layout.js`, `src/guide.css` | City guide on the map and landmark labels (I) share cards and sources, loaded on demand. The map uses its existing search field. Streets and squares have no labels in the camera view. |
+| `src/guide-data.json` | Danish catalogue covering the building names in `public/data/names.bin` plus landmarks and art. Points use east, north and height above ground or local room coordinates. Each entry's `refs` indexes `sources`. Omit unknown years and creators. Nearby stories are displayed separately. |
 | `src/map.js` | The map: small in the corner; large, zoomable and clickable with a click on it or key P. Markers, groups, names |
 | `src/search.js` | The search field on the large map: narrows places, houses and streets down while one types |
 | `scripts/names.mjs` | The names it searches in, `public/data/names.bin`; run by `npm run outer` |
@@ -110,6 +125,9 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/hall-room.js` | Makes a room something to draw: one shader for all, leaves, glass with the town behind it |
 | `src/hall-sound.js` | Echo, murmur, drops, the bell in Dokk1, piano and clock, all synthesised |
 | `src/glare.js` | The glow round traffic lights and blue lamps |
+| `src/yard.js` | Gatherings at Institut for (X), Godsbanen and Volume Village. Seats, groups and short walks use the street crowd in `life.js` |
+| `src/marks/volume.js`, `src/volume-plan.js` | Volume Village below Ringgadebroen; its axes and the coloured lamps, which the bridge reads as well |
+| `src/floodlight.js` | Coloured light on walls and ground at night, worked out once and laid over them |
 | `src/guests.js` | Visitors: the town's people, standing, sitting or strolling in a room or on a roof |
 | `src/ledge.js` | Floors in the open that the map does not know, on a grid; the terrace and steps of Dokk1 |
 | `src/rooftop-plan.js`, `src/rooftop.js` | Salling Rooftop: where one can stand and the lift; timber seats, plaza, stage, terraces, pavilion and the walk over the street |
@@ -179,6 +197,8 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `scripts/aros-walk.js` | Development only: walks through ARoS by itself to test doors, stairs and floors |
 | `src/uni.js`, `scripts/terrain.mjs` | The university: Aula, grass theatre, Bogtårnet, Søauditorierne, lakes; and the hills under Øgaderne and the park |
 | `src/wind.js` | One shared wind with gusts: trees, flags, awnings, water, rain and loose leaves |
+| `src/cloth.js`, `src/pennants.js` | Bunting and banners: cloth worked out point by point, and how it hangs from its cords |
+| `src/plants.js` | Leafy plants and flowers for tubs and boxes |
 | `src/spill.js` | The light of shops and lamps on the ground at night, drawn once by a worker |
 | `src/skyline.js` | Small things on the roofs: chimney pots, aerials, vents, roof windows, chimney smoke |
 | `src/repairs.js` | Patches, trenches, sunken setts, skid marks and holes, which the car also feels, and the wear along the lanes |

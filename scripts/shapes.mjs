@@ -176,7 +176,7 @@ for (const [bi, b] of B.entries()) {
     for (let k = 0; k + 1 < cs.length; k++) {
       const u0 = cs[k], u1 = cs[k + 1]; if (u1 - u0 < .05) continue;
       // walls buried in, or sharing a plane with, a taller overlapping shape
-      if ([.25, .5, .75].every(f => { const u = u0 + (u1 - u0) * f, c = cell(a[0] + d[0] * u - n[0] * .5, a[1] + d[1] * u - n[1] * .5), o = c < 0 ? -1 : own[c]; return o >= 0 && o !== bi && B[o].minH <= b.minH + .1 && u1 - u0 > 1 && !((onIsles(b.c) || b.minH > 2.5) && B[o].H < b.H - .6); })) continue;
+      if ([.25, .5, .75].every(f => { const u = u0 + (u1 - u0) * f, c = cell(a[0] + d[0] * u - n[0] * .5, a[1] + d[1] * u - n[1] * .5), o = c < 0 ? -1 : own[c]; return o >= 0 && o !== bi && B[o].minH <= b.minH + .1 && u1 - u0 > 1 && !((onIsles(b.c) || b.many || b.minH > 2.5) && B[o].H < b.H - .6); })) continue;
       let base = b.minH, cover = 0, kin = 0;
       for (const f of [.25, .5, .75]) { const u = u0 + (u1 - u0) * f, c = cell(a[0] + d[0] * u + n[0] * .55, a[1] + d[1] * u + n[1] * .55), o = c < 0 ? -1 : own[c]; if (o >= 0 && o !== bi) kin = b.of && b.of === B[o].of || b.t.name && b.t.name === B[o].t.name; if (o >= 0 && o !== bi) cover = f === .25 ? top(B[o], b) : Math.min(cover, top(B[o], b)); else cover = 0, void 0; if (!cover) break; }
       if (cover >= b.H - .3) continue;
@@ -189,7 +189,7 @@ for (const [bi, b] of B.entries()) {
         for (let z = .8; z < 24; z += .7) { const c = cell(a[0] + d[0] * u + dx / m * z, a[1] + d[1] * u + dy / m * z); if (c < 0 || own[c] >= 0 && own[c] !== bi) break; if (aloft[c] || [0, 4, 5, 2].includes(kind[c]) || kind[c] === 1 && z > 2) { street = 1; break; } }
         if (street) break;
       }
-      b.walls.push({ a: [a[0] + d[0] * u0, a[1] + d[1] * u0], b: [a[0] + d[0] * u1, a[1] + d[1] * u1], n, L: u1 - u0, base, street, party: cover && !(kin && (onIsles(b.c) || b.minH > 2.5)) ? 1 : 0, shops: [] });
+      b.walls.push({ a: [a[0] + d[0] * u0, a[1] + d[1] * u0], b: [a[0] + d[0] * u1, a[1] + d[1] * u1], n, L: u1 - u0, base, street, party: cover && !(kin && (onIsles(b.c) || b.many || b.minH > 2.5)) ? 1 : 0, shops: [] });
     }
   }
 }

@@ -9,7 +9,7 @@ import * as A from './art.js';
 import { ROOM, paneMesh } from './rooms.js';
 
 export function workshop(city, night) {
-  const group = new THREE.Group(), pen = new Pen(), glass = [], block = [], glow = [], mats = new Map(), B = id => city.buildings.find(b => b.id === id), solid = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .65 });
+  const group = new THREE.Group(), moving = [] /* what is done anew at every picture, lamps of t.bulbs for one */, pen = new Pen(), glass = [], block = [], glow = [], mats = new Map(), B = id => city.buildings.find(b => b.id === id), solid = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .65 });
   const kit = (a, b) => new Kit(pen, a, b, glass), near = (p, x, y) => Math.hypot(p[0] - x, p[1] - y) < 1.2;
   const own = (ids, test) => ids.forEach(id => { const b = B(id); if (b) { const old = b.skip; b.skip = w => old?.(w) || test(w, b); } }), dress = (ids, d) => ids.forEach(id => { const b = B(id); if (b) b.dress = { ...b.dress, ...d }; });
   const decal = (k, tex, u0, u1, v0, v1, o, { rep, lamp = 0, day = 0, cut = .4 } = {}) => { // picture on a face
@@ -40,7 +40,7 @@ export function workshop(city, night) {
   };
   const finish = (mat, cut) => { // cut: size of the tiles for something spread over a large area
     for (const m of cut ? pen.tiles(mat, cut) : [pen.mesh(mat)]) if (m) { m.castShadow = true; group.add(m); } if (glass.length) group.add(paneMesh(glass)); pen.clear();
-    let last = -1; return { group, block, tick() { if (night.value === last) return; last = night.value; for (const [m, a, b] of glow) m.emissiveIntensity = a + (b - a) * last; } };
+    let last = -1; return { group, block, tick() { for (const f of moving) f(); if (night.value === last) return; last = night.value; for (const [m, a, b] of glow) m.emissiveIntensity = a + (b - a) * last; } };
   };
-  return { group, pen, glass, block, solid, B, kit, near, own, dress, decal, shopfront, cafefront, put, house, awning, ivy, finish };
+  return { group, night, moving, pen, glass, block, solid, B, kit, near, own, dress, decal, shopfront, cafefront, put, house, awning, ivy, finish };
 }
