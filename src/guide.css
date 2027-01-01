@@ -46,7 +46,7 @@
 .guide-pin::before, .guide-pin::after {
   content: '';
   position: absolute;
-  left: 50%;
+  left: calc(50% - var(--slid, 0px));
   top: 100%;
   height: 24px;
   width: 1px;

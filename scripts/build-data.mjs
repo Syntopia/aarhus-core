@@ -19,6 +19,7 @@ import * as PARK from '../src/prispark-plan.js';
 import * as NAVITAS from '../src/navitas-plan.js';
 import * as NICO from '../src/nicolinehus-plan.js';
 import { TABLES } from '../src/streetfood-plan.js';
+import { AKSON } from '../src/sydhavn-plan.js';
 import { BUNKER, FOOTWAYS, MOELLE, MOUND, VENT, VESTER, clearOfSquares } from '../src/squares-plan.js';
 import { FILM, FILMCARS, GRAVEL as FILMYARD, clearOfFilm } from '../src/filmhus-plan.js';
 
@@ -247,7 +248,7 @@ for (const b of B) {
   if (t.name === 'Terrassehusene' || [540068340, 540068342, 1145138433].includes(b.id)) shape = 'flat'; // so on the aerial photo
   if (b.id === 51337776) t['roof:material'] = 'slate'; // Sankt Nikolaj Kirke
   b.n = n; b.shape = shape;
-  b.minH = b.id === 107347242 ? 4.2 : num(t.min_height) || (num(t['building:min_level']) || 0) * 3.2; // that one spans Fiskergade
+  b.minH = AKSON.includes(b.id) ? 25.3 /* the towers stand on the base, which keeps all its own walls */ : b.id === 107347242 ? 4.2 : num(t.min_height) || (num(t['building:min_level']) || 0) * 3.2; // that one spans Fiskergade
   b.H = H > 0 ? H - (shape === 'flat' ? 0 : RH > 0 ? RH : Math.min(5, H * .3)) : n === 1 ? 3.4 : 4 + 3.15 * (n - 1) + .3;
   if (/church|cathedral/.test(t.building) && !(H > 0)) b.H = 13;
   if (M) { b.H = shape === 'flat' && !M.flat ? M.top : M.H; if (shape !== 'flat' && !M.flat) RH = Math.min(11, M.top - M.H); }
@@ -493,7 +494,7 @@ for (let j = 0; j < Hh; j++) { const y = y0 + (j + .5) * C; if (y < -801 || y > 
 // the raised tracks: their banks stop everybody, their bridges do not
 const raised = els.filter(e => e.type === 'way' && /^(rail|light_rail)$/.test(e.tags?.railway || '') && e.geometry).map(e => e.geometry.map(P)).filter(g => g.some(p => p[0] > RAIL.EAST && p[0] < 350 && p[1] < -425 && p[1] > -600) && !g.some(p => p[0] > 200 && p[1] < -600)); for (const g of raised) walk0(g, .5, (x, y) => { const h = RAIL.railAt(x, y) || 0; if (h < .45 || x > RAIL.SPAN[0] && x < RAIL.SPAN[1]) return; const m = 1.9 + h * .5; for (let a = -m; a <= m; a += .4) for (let b = -m; b <= m; b += .4) if (a * a + b * b < m * m) { const c = cell(x + a, y + b); if (c >= 0) prop[c] = 1; } });
 // walls and columns below the two bridges over Spanien
-{ const stop = (x, y, r) => { for (let a = -r; a <= r; a += .15) for (let b = -r; b <= r; b += .15) if (a * a + b * b <= r * r) { const c = cell(x + a, y + b); if (c >= 0) prop[c] = 1; } }; for (const [a, b, r] of RAIL.WALLS) walk0([a, b], .2, (x, y) => stop(x, y, r)); for (const q of RAIL.COLUMNS) stop(...q, .45); }
+{ const stop = (x, y, r) => { for (let a = -r; a <= r; a += .15) for (let b = -r; b <= r; b += .15) if (a * a + b * b <= r * r) { const c = cell(x + a, y + b); if (c >= 0) prop[c] = 1; } }; for (const [a, b, r] of [...RAIL.WALLS, ...RAIL.SLOPES]) walk0([a, b], .2, (x, y) => stop(x, y, r)); for (const q of RAIL.COLUMNS) stop(...q, .45); }
 walk0(RAIL.SPUR.slice(RAIL.SPUREND - 1), .5, (x, y) => { for (let a = -5; a <= 5; a += .4) for (let b = -5; b <= 5; b += .4) if (a * a + b * b < 25) { const c = cell(x + a, y + b); if (c >= 0) prop[c] = 1; } });
 void 0; // // below the deck: its end walls and posts
 for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) if (aloft[j * W + i]) { const x = x0 + (i + .5) * C, y = y0 + (j + .5) * C; if (PIERS.some(p => Math.hypot(p[0] - x, p[1] - y) < .4) || ENDS.some(e => e.some((b, k) => { if (!k) return false; const a = e[k - 1], dx = b[0] - a[0], dy = b[1] - a[1], u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(x - a[0] - dx * u, y - a[1] - dy * u) < .7; }))) prop[j * W + i] = 1; }

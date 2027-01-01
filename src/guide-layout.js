@@ -27,15 +27,28 @@ export function visible(eye, target, distance, solid, rise) {
   return true;
 }
 
+// How far a label is seen, in metres, by the place's rank.
+export const RANGE = [0, 200, 400, 540];
+
 // Keep the names and stems apart, including the controls. Prefer the current set on a near tie.
+// A name in the way slides aside along its own stem, which stays on the building; p.shift says how far.
 export function layout(candidates, blocks, limit, clear) {
+  const hits = (l, r, t, b) => blocks.some(q => l < q.r && r > q.l && t < q.b && b > q.t);
   candidates.sort((a, b) => a.score - b.score);
   const chosen = [];
   for (const p of candidates) {
     if (chosen.length >= limit) break;
-    const l = p.left - p.width / 2 - 5, r = l + p.width + 10, t = p.top - 63, b = p.top + 6;
-    if (blocks.some(q => l < q.r && r > q.l && t < q.b && b > q.t) || !clear(p)) continue;
-    blocks.push({ l, r, t, b });
+    const t = p.top - 60, b = p.top - 17, half = p.width / 2 + 2, most = p.width / 2 - 8;
+    if (hits(p.left - 8, p.left + 8, b, p.top + 6)) continue;
+    // Just clear of each thing beside it, the shortest way first, and on the side where it already is.
+    const ways = [0];
+    for (const q of blocks) if (t < q.b && b > q.t) ways.push(q.r - p.left + half, q.l - p.left - half);
+    const cost = s => Math.abs(s) + (s * (p.shift || 0) < 0 ? 30 : 0);
+    const shift = ways.filter(s => Math.abs(s) <= most).sort((a, b) => cost(a) - cost(b))
+      .find(s => !hits(p.left + s - half, p.left + s + half, t, b));
+    if (shift === undefined || !clear(p)) continue;
+    p.shift = shift;
+    blocks.push({ l: p.left + shift - half, r: p.left + shift + half, t, b }, { l: p.left - 8, r: p.left + 8, t: b, b: p.top + 6 });
     chosen.push(p);
   }
   return chosen;
@@ -45,11 +58,14 @@ export const symbol = p => /Kunst|Monument/.test(p.kind) ? 'art' : /[Kk]irke/.te
   : /Museum|Kultur|Teater|Slot|Uddannelse|Rådhus|Bibliotek/.test(p.kind) ? 'hall' : 'house';
 
 // Indoor coordinates are local to the room. Map them to their host building.
-export function directory(all, homes, card) {
+export function directory(all, homes, card, lang = 'da') {
   return all.map(p => {
     const site = p.room ? homes[p.room] : p;
-    return { x: site.x, y: site.y, name: p.name, kind: 'house', also: [p.by, p.address, p.kind].join(' '),
-      detail: p.address, icon: symbol(p), rank: p.rank || 1, story: !!p.story,
+    const info = lang === 'en' ? { ...p, ...p.en } : p;
+    const alias = p.en?.name && (lang === 'en' ? p.name : p.en.name);
+    const terms = [alias, p.by, p.address, p.kind, p.en?.by, p.en?.address, p.en?.kind];
+    return { x: site.x, y: site.y, name: info.name, kind: 'house', alias, also: terms.filter(Boolean).join(' '),
+      detail: info.address, icon: symbol(p), rank: p.rank || 1, story: !!p.story,
       read() { card(p); } };
   }).sort((a, b) => b.rank - a.rank || b.story - a.story);
 }

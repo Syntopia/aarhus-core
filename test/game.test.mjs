@@ -381,6 +381,12 @@ test('the car reaches 120 km/h and no more, and gets to 100 in a sensible time',
   const { grip, thrust } = await import('../src/tyres.js'), m = { v: 0, side: 0, w: 0, h: 0, steer: 0 }; let t = 0, to100 = 0; for (; t < 40; t += .016) { const sp = m.v; grip(m, { pull: thrust(sp), brake: 0, mu: .95, drag: sp * (.03 + sp * .0009) + .2 }, .016); if (!to100 && m.v > 100 / 3.6) to100 = t; }
   assert.ok(m.v * 3.6 > 119 && m.v * 3.6 < 122, `${m.v * 3.6}`); assert.ok(to100 > 6 && to100 < 12, `${to100}`);
 });
+test('full brakes stop the car about as soon as a real one, dry and wet, and it can still be steered', async () => {
+  const { PEDAL, footing, grip, steering } = await import('../src/tyres.js'), stop = (kmh, mu, turn) => { const m = { v: kmh / 3.6, side: 0, w: 0, h: 0, steer: 0 }; let p = 0, held = 0, x = 0, h = 0; for (let t = 0; t < 20 && m.v > .5; t += .008) { p += (1 - p) * .08; held = p > .85 ? held + .008 : 0; m.steer += (steering(m, turn, mu) - m.steer) * .07; grip(m, { pull: 0, brake: PEDAL * p, keep: footing(held), mu, drag: m.v * .03 + .2 }, .008); x += m.v * .008; if (t < 1) h = m.h; } return [x, h]; };
+  for (const [v, mu, a, b] of [[50, .95, 9.5, 12.5], [50, .62, 13, 16], [80, .95, 24, 29], [80, .62, 33, 39]]) { const [x, h] = stop(v, mu, 0); assert.ok(x > a && x < b, `${v} km/h, ${mu}: ${x} m`); assert.ok(Math.abs(h) < .02); }
+  for (const mu of [.95, .62]) assert.ok(stop(50, mu, 1)[1] > .6);
+});
+
 test('reversing picks up about three times as fast as the tyres alone would, on wet roads too, and stays below 30 km/h', async () => {
   const { grip, reverse } = await import('../src/tyres.js'), run = (mu, boosted) => { const m = { v: 0, side: 0, w: 0, h: 0, steer: 0 }; let to = 0; for (let t = 0; t < 10; t += .016) { const { pull, boost } = reverse(m.v); grip(m, { pull, boost: boosted ? boost : 0, brake: 0, mu, drag: .2 }, .016); if (!to && m.v < -4) to = t; } return [to, m.v]; };
   for (const mu of [.95, .62]) { const [slow] = run(mu, false), [fast, v] = run(mu, true); assert.ok(slow / fast > 2.6 && slow / fast < 3.6, `${slow} ${fast}`); assert.ok(v < -7 && v > -8.2, `${v}`); }
@@ -748,6 +754,25 @@ test('Byguide checks the ray to the displayed point and avoids stacking labels',
   const pin = (left, score) => ({ left, top: 200, width: 120, score });
   const a = pin(100, 1), b = pin(110, 2), c = pin(300, 3), d = pin(500, 4);
   assert.deepEqual(layout([b, a, c, d], [], 2, () => true), [a, c]);
+  // Hotel Ritz behind the town hall's name, as seen from where the game starts: it slides aside and both show
+  const hall = { left: 685, top: 165, width: 195, score: 14 }, ritz = { left: 797, top: 193, width: 161, score: 40 };
+  assert.deepEqual(layout([ritz, hall], [], 10, () => true), [hall, ritz]);
+  assert.equal(hall.shift, 0);
+  assert.ok(ritz.shift > 0 && ritz.shift <= ritz.width / 2 - 8, 'its stem still meets it');
+  assert.ok(ritz.left + ritz.shift - ritz.width / 2 >= hall.left + hall.width / 2);
+  const edge = { left: 90, top: 300, width: 160, score: 1 }, wide = { left: 60, top: 200, width: 400, score: 1 };
+  assert.deepEqual(layout([edge, wide], [{ l: -1e4, r: 4, t: 0, b: 900 }], 10, () => true), [edge, wide]);
+  assert.ok(wide.left + wide.shift - wide.width / 2 >= 4);
+});
+
+test('each junction has one set of lights, and the base of Akson Tower walls all round', () => {
+  const lines = JSON.parse(zlib.gunzipSync(fs.readFileSync(new URL('../public/data/core.bin', import.meta.url)))).junctions.flatMap(j => j.s), open = (dir, f) => { const b = fs.readFileSync(new URL(dir + f, import.meta.url)); return JSON.parse(zlib.gunzipSync(b.subarray(20, 20 + b.readUInt32LE(0)))); }, list = dir => fs.readdirSync(new URL(dir, import.meta.url));
+  // seventeen stood in both towns, each with a clock of its own: everybody waited at green for the other one's red
+  for (const f of list('../public/data/wards/')) { const c = open('../public/data/wards/', f);
+    for (const j of c.junctions || []) for (const s of j.s) assert.ok(!lines.some(l => Math.hypot(l[0] - s[0], l[1] - s[1]) < 4), `two lights at ${s}`);
+    for (const k of ['signals', 'men']) for (const q of c.props[k] || []) assert.ok(c.junctions[q[3]], 'a post without its junction'); }
+  const b = list('../public/data/tiles/').flatMap(f => open('../public/data/tiles/', f).b.v).find(b => b.id === 1223729259), r = b.r[0], long = l => l.reduce((n, [x, y, X, Y]) => n + Math.hypot(X - x, Y - y), 0);
+  assert.ok(Math.abs(long(b.w) - long(r.map((p, i) => [...p, ...r[(i + 1) % r.length]]))) < 1);
 });
 
 test('Volume Village: the paths beside it lie on the ground, and its light keeps its colour and leaves what faces away dark', async () => {

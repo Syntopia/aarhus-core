@@ -428,7 +428,7 @@ async function start() {
     } else {
       me.steer += (steering(me, want, mu) - me.steer) * (1 - Math.exp(-dt * (want ? 9 : 11) * me.ride.quick));
       // the pedal takes a moment to go down: a short press slows the car, a long hard one locks the wheels
-      const foot = slow ? Math.max(+brake, me.v < 0 ? +gas : 0) : 0; me.pedal = (me.pedal || 0) + (foot - (me.pedal || 0)) * Math.min(1, dt * (foot ? 4.5 : 12)); me.held = me.pedal > .85 ? (me.held || 0) + dt : 0;
+      const foot = slow ? Math.max(+brake, me.v < 0 ? +gas : 0) : 0; me.pedal = (me.pedal || 0) + (foot - (me.pedal || 0)) * Math.min(1, dt * (foot ? 10 : 12)); me.held = me.pedal > .85 ? (me.held || 0) + dt : 0;
       const back = !slow && !gas && brake ? reverse(me.v, me.ride) : null, pull = slow ? 0 : gas ? gas * thrust(me.v, me.ride) : back ? back.pull * brake : 0, now = grip(me, { pull, boost: back ? back.boost * brake : 0, brake: PEDAL * me.pedal, hand, keep: footing(me.held), mu, drag: sp * (.03 + sp * .0009) * me.ride.drag + (gas || brake ? .2 : 1.1) }, dt); acc = now.ax; me.locked = moving > 2 && (now.front || now.rear);
       // tyre marks
       if (moving > 2.5 && (me.locked || Math.abs(me.side) > 1.6)) { const c = Math.cos(me.h), s = Math.sin(me.h), black = paved < 4 ? Math.min(.42, .14 + moving * .02) * (1 - wet * .55) : 0; wheels.forEach(({ f, s: q }, i) => { const u = f > 0 ? axF : axB, l = -q * me.ride.track, x = me.x + c * u - s * l, y = me.y + s * u + c * l, slips = (f > 0 ? now.front : now.rear) || Math.abs(me.side + me.w * u - (f > 0 ? me.v * Math.tan(me.steer) : 0)) > 1.8; marks(i, x, y, world.height(x, y, me.up), slips ? black : 0); }); me.marked = true; } else if (me.marked) { for (let i = 0; i < 4; i++) marks(i, 0, 0, 0, 0); me.marked = false; }

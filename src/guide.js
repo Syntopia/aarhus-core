@@ -1,7 +1,7 @@
 // All names, stories and sources are local. Only the links in the open card can leave the game.
 import { Vector3 } from 'three';
 import catalogue from './guide-data.json';
-import { directory, symbol, isMarker, layout, projectAnchor, visible } from './guide-layout.js';
+import { directory, symbol, isMarker, layout, RANGE, projectAnchor, visible } from './guide-layout.js';
 import './guide.css';
 
 const { places, sources } = catalogue;
@@ -158,11 +158,12 @@ export function cityGuide({ camera, solid, rise, nave, free, button, canvas, hop
       room = nave.where;
       const candidates = [], blocks = [{ l: 0, t: 0, r: w, b: w < 701 ? 100 : 59 },
         { l: 0, t: h - (small ? 161 : 248), r: small ? 165 : 239, b: h },
-        { l: w - 152, t: h - 153, r: w, b: h }];
+        { l: w - 152, t: h - 153, r: w, b: h },
+        { l: -1e4, t: 0, r: 4, b: h }, { l: w - 4, t: 0, r: 1e4, b: h }];
       for (const p of markers) {
         if (p.room !== room) continue;
         const d = from(p, eye), rank = p.rank || 1;
-        if (d < 1 || d > (room ? 86 : [0, 125, 275, 540][rank])) continue;
+        if (d < 1 || d > (room ? 86 : RANGE[rank])) continue;
         // Approach a tall facade at street level without losing the label above the screen.
         p.aim = Math.min(p.z, c.y + d * (rank === 3 ? .23 : .19));
         if (!project(p, w, h)) continue;
@@ -172,7 +173,7 @@ export function cityGuide({ camera, solid, rise, nave, free, button, canvas, hop
       }
       const chosen = layout(candidates, blocks, small ? 5 : 10, p =>
         room ? insideView(p) : visible(eye, p, p.d, solid, rise));
-      for (const [p, b] of labels) if (!chosen.includes(p)) { b.remove(); labels.delete(p); }
+      for (const [p, b] of labels) if (!chosen.includes(p)) { b.remove(); labels.delete(p); p.shift = p.slid = 0; }
       for (const p of chosen) {
         let b = labels.get(p);
         if (!b) {
@@ -182,6 +183,7 @@ export function cityGuide({ camera, solid, rise, nave, free, button, canvas, hop
           el('span', b, p.name);
           el('small', b);
           labels.set(p, b);
+          p.slid = p.shift;
         }
         const text = distance(p.d);
         if (b.lastChild.textContent !== text) b.lastChild.textContent = text;
@@ -189,7 +191,12 @@ export function cityGuide({ camera, solid, rise, nave, free, button, canvas, hop
     }
     for (const [p, b] of labels) {
       b.hidden = !project(p, w, h);
-      if (!b.hidden) b.style.transform = 'translate3d(' + Math.round(p.left - p.width / 2) + 'px,' + Math.round(p.top - 58) + 'px,0)';
+      if (b.hidden) continue;
+      // Glide to the new side; the stem stays over the building.
+      p.slid = Math.abs(p.shift - p.slid) < .5 ? p.shift : p.slid + (p.shift - p.slid) * .25;
+      const slid = Math.round(p.slid);
+      if (b.slid !== slid) b.style.setProperty('--slid', (b.slid = slid) + 'px');
+      b.style.transform = 'translate3d(' + (Math.round(p.left - p.width / 2) + slid) + 'px,' + Math.round(p.top - 58) + 'px,0)';
     }
   }
   return { toggle, tick, directory: () => directory(all, homes, card), get on() { return on; }, get reading() { return panel.open; } };
