@@ -88,6 +88,8 @@
 .guide-panel header button { display: grid; place-items: center; height: 34px; width: 34px; border-radius: 50%; background: #e9eee9 }
 .guide-panel header button:hover { background: #d3e2dd }
 .guide-panel h2 { font: 680 29px/1.12 system-ui; letter-spacing: -.8px; margin: 10px 0 20px; overflow-wrap: anywhere }
+.guide-panel .go { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; margin: 0 0 16px; border-radius: 11px; background: #186c5e; color: #fff; font-weight: 650 }
+.guide-panel .go:is(:hover, :focus-visible) { background: #0f5448 }
 .guide-panel dl { margin: 0 0 18px; display: grid; grid-template-columns: auto 1fr; gap: 0 }
 .guide-panel :is(dt,dd) { border-top: 1px solid #dfe4df; padding: 9px 0; margin: 0 }
 .guide-panel dt { font-weight: 550; color: #597177; padding-right: 14px }

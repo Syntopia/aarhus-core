@@ -12,6 +12,7 @@ const paths = {
   church: 'M12 2v7M9 5h6M3 21v-8l9-5 9 5v8H3Zm7 0v-5h4v5',
   close: 'M6 6l12 12M6 18 18 6',
   arrow: 'M19 12H5m7-7-7 7 7 7',
+  there: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Zm0-9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z',
 };
 const icon = key => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[key]}"/></svg>`;
 const distance = d => d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1).replace('.', ',') + ' km';
@@ -31,7 +32,7 @@ function control(parent, key, title, action) {
   return b;
 }
 
-export function cityGuide({ camera, solid, rise, nave, free, button, canvas }) {
+export function cityGuide({ camera, solid, rise, nave, free, button, canvas, hop }) {
   const root = el('div', document.querySelector('#hud'), '', 'byguide');
   root.lang = 'da';
   root.hidden = true;
@@ -74,6 +75,11 @@ export function cityGuide({ camera, solid, rise, nave, free, button, canvas }) {
     eye.x = camera.position.x; eye.y = -camera.position.z;
     const d = range(p);
     open(p.name, p.kind + (isFinite(d) && (!nave.inside || p.room) ? '  /  ' + distance(d) : ''), back);
+    // In the way one moves already, as from the map. To a work indoors: into its house
+    const there = el('button', panel, '', 'go');
+    there.innerHTML = icon('there');
+    there.append(p.room ? 'Gå indenfor' : 'Tag mig derhen');
+    there.onclick = () => { panel.close(); hop(p); };
     const art = symbol(p) === 'art', details = el('dl', panel);
     function field(k, value) {
       el('dt', details, k);

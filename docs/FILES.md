@@ -89,7 +89,7 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/signals.js` | Traffic lights: phases, lamps, and the answers cars, bikes, trams and people get |
 | `src/plates.js` | Low street signs on two legs; the plates on the walls are in `src/buildings.js` |
 | `src/places.js` | The special places, markers on the map (the first nine also have a number key), with icon and importance |
-| `src/guide.js`, `src/guide-layout.js`, `src/guide.css` | City guide on the map and landmark labels (I) share cards and sources, loaded on demand. The map uses its existing search field. Streets and squares have no labels in the camera view. |
+| `src/guide.js`, `src/guide-layout.js`, `src/guide.css` | City guide on the map and landmark labels (I) share cards and sources, loaded on demand. The map uses its existing search field. A card's button goes to the place (`hop` in `src/main.js`): the view of `src/places.js` where it has the same house, else the nearest street, or into the room. Streets and squares have no labels in the camera view. |
 | `src/guide-data.json` | Danish catalogue covering the building names in `public/data/names.bin` plus landmarks and art. Points use east, north and height above ground or local room coordinates. Each entry's `refs` indexes `sources`. Omit unknown years and creators. Nearby stories are displayed separately. |
 | `src/map.js` | The map: small in the corner; large, zoomable and clickable with a click on it or key P. Markers, groups, names |
 | `src/search.js` | The search field on the large map: narrows places, houses and streets down while one types |

@@ -379,7 +379,14 @@ async function start() {
       guideButton.setAttribute('aria-busy', 'true');
       loadingGuide = import('./guide.js').then(({ cityGuide }) => {
         guide = cityGuide({ camera, solid, rise, nave, button: guideButton, canvas: renderer.domElement,
-          free() { walker.free(); fingers.free(); keys.clear(); } });
+          free() { walker.free(); fingers.free(); keys.clear(); },
+          // from an open card to the place itself: as a name found on the map, or into the room the work is in
+          hop(p) {
+            // one of the places looks at the same house: its view was chosen by hand, the nearest street may lie behind it
+            const far = q => Math.hypot(q.tx - p.x, q.ty - p.y), known = p.room ? PLACES.find(q => q.inside?.[0] === p.room && !q.inside[1]) : PLACES.filter(q => !q.inside && far(q) < (q.name.startsWith(p.name.replace(/^Aarhus /, '')) ? 130 : 12)).sort((a, b) => far(a) - far(b))[0];
+            const t = !known && (goal(p.x, p.y) || [p.x, p.y]); list.toggle(false);
+            visit(known || { name: p.name, x: t[0], y: t[1], tx: p.x, ty: p.y, H: p.h, low: true, h: Math.atan2(p.y - t[1], p.x - t[0]) });
+          } });
         return guide;
       }).catch(e => {
         console.warn('City guide', e);
