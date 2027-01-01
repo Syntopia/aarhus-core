@@ -13,7 +13,7 @@ export function temporal(renderer, { pass, draw, half, VIEWPOS, shared }) {
   const where = { ...shared, uShift: V(new THREE.Vector2()), uTurn: V(nowTurn), uPast: V(pastPv), uStep: V(new THREE.Vector3()) };
   const POINT = `${VIEWPOS}
 uniform vec2 uShift;uniform mat4 uTurn,uPast;uniform vec3 uStep;
-vec3 worldAt(vec2 u){float z=zAt(u);return mat3(uTurn)*vec3(((u-uShift)*2.-1.)*-z/uP.xy,z);} // from the camera
+vec3 worldAt(vec2 u){float z=zAt(u);return mat3(uTurn)*vec3(((u-uShift)*2.-1.+uOff)*-z/uP.xy,z);} // from the camera
 vec3 was(vec3 r){vec4 q=uPast*vec4(r,1.);return q.w>0.?vec3(q.xy/q.w*.5+.5,q.w):vec3(-9.,-9.,1.);} // place in the previous picture, and how far away`;
 
   // ---------- where moving things came from: each box is drawn, and what lies inside it moves with it ----------
@@ -60,7 +60,7 @@ vec3 o=hard(fromY(mix(k,c,g)));gl_FragColor=any(isnan(o))||any(isinf(o))?now:vec
   // move the camera a fraction of a pixel to the side; returns what puts it back
   function shift(camera, w, h) {
     const e = camera.projectionMatrix.elements, i = camera.projectionMatrixInverse.elements, keep = [e[8], e[9], i[12], i[13]], j = JITTER[n++ % STEPS]; off = [j[0] / w, j[1] / h];
-    e[8] -= off[0] * 2; e[9] -= off[1] * 2; i[12] = -off[0] * 2 / e[0]; i[13] = -off[1] * 2 / e[5]; return () => { e[8] = keep[0]; e[9] = keep[1]; i[12] = keep[2]; i[13] = keep[3]; };
+    e[8] -= off[0] * 2; e[9] -= off[1] * 2; i[12] = keep[2] - off[0] * 2 / e[0]; i[13] = keep[3] - off[1] * 2 / e[5]; return () => { e[8] = keep[0]; e[9] = keep[1]; i[12] = keep[2]; i[13] = keep[3]; };
   }
   // things: [key, x, height, north, heading, half length, half width, height of the box, 1 for a body whose arms, legs or wings move by themselves]
   function resolve(from, camera, things = []) {

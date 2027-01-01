@@ -63,9 +63,11 @@ export function distanceMesh(g) {
             tint[k*3+1]=dye.g*shade;
             tint[k*3+2]=dye.b*shade;
           }else{
-            tint[k*3] = color.getX(k)*(skin ? 163 : 238);
-            tint[k*3+1] = color.getY(k)*(skin ? 90 : 238);
-            tint[k*3+2] = color.getZ(k)*(skin ? 59 : 238);
+            // Hands already carry the same linear dye as the forearm.
+            const face=part===2&&skin;
+            tint[k*3] = color.getX(k)*(face ? 163 : 238);
+            tint[k*3+1] = color.getY(k)*(face ? 90 : 238);
+            tint[k*3+2] = color.getZ(k)*(face ? 59 : 238);
           }
         }
         index[length++] = mapped[k]-1;

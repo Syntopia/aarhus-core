@@ -101,7 +101,7 @@ export function studio(canvas,refresh=()=>{}) {
     }
     bases={};
     for(const rig of Object.values(next)){
-      bases[rig.gender]={rig,src:template(rig),anim:animate(rig),mats:materials(rig.maps)};
+      bases[rig.gender]={rig,src:template(rig),anim:animate(rig),mats:materials(rig)};
     }
     pinned=custom=null;
   }

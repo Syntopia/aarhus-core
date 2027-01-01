@@ -140,7 +140,10 @@ export function prepareRig(root, sex, clips, poses) {
   // All chair clips share one lower body. Its height row is sufficient
   // to shape the fabric against the seat without moving either shoe.
   const chair=sex==='f'?heights(tracks.sit1.at):null;
-  return { drape, chair, gender:sex==='f'?'female':'male', grip,phone,geometry, groups, names, joint, rest, at, tracks, unit, frames, stride };
+  // Signed distance to the wrist in bind centimetres, mirrored for the right hand.
+  const wrist=at('L Hand'), axis=wrist.clone().sub(at('L Forearm')).normalize();
+  const wristPlane=[...axis,-axis.dot(wrist)];
+  return { drape, chair, gender:sex==='f'?'female':'male', wristPlane, grip,phone,geometry, groups, names, joint, rest, at, tracks, unit, frames, stride };
 }
 
 // Detached bones hold skinning matrices directly. Linear interpolation matches

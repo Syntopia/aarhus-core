@@ -1,5 +1,6 @@
 import { portraitTemplate, crownTemplate } from './subdivision.js';
 import { sculpt, skinTint } from './identity.js';
+import { skinDye } from './fabric.js';
 import * as T from 'three';
 export const vec = (x,y,z) => new T.Vector3(x,y,z);
 export const mix = (a,b,t) => a+(b-a)*t;
@@ -174,13 +175,6 @@ export function template(rig) {
     const key=[...p,...normal,...uv,...ids,...weights].join();
     if(!keys.has(key)){
       keys.set(key,corners.length);
-      if(!part){
-        const h=along(p), anchor=wrist.clone().setX(Math.sign(p.x)*wrist.x);
-        // Match the width of the generated wrist through a palm turn.
-        const taper=rig.gender==='female'?.064:.46;
-        p.lerp(anchor,clamp((3.5-h)/3.7)*taper);
-        p.lerp(anchor,clamp((2-h)/1.8)*(rig.gender==='female'?.042:.28));
-      }
       corners.push({p,normal,uv,w:[ids,weights],hand:part===0});
     }
     parts[part].push(keys.get(key));
@@ -202,7 +196,7 @@ export function template(rig) {
     for(let i=0;i<ring.length;i++)parts[1].push(mid,ring[i],ring[(i+1)%ring.length]);
   }
   roundFace(corners,parts[1],rig.at('Head'));
-  const wrists=rig.gender==='female'?wristRims(rig,parts[0],corners,keyOf):null;
+  const wrists=wristRims(rig,parts[0],corners,keyOf);
   return {gender:rig.gender,corners,parts,wrists};
 }
 
@@ -249,21 +243,32 @@ function wristRims(rig,indices,corners,keyOf){
     if(edges.has(k))edges.delete(k);
     else edges.set(k,a);
   }
-  const rings={'L ':[],'R ':[]};
-  for(const {ids} of edges.values()){
-    const {p}=corners[ids[0]], side=p.x>0?'L ':'R ';
-    const wrist=rig.at(side+'Hand');
+  const rings={'L ':[],'R ':[]}, rim=new Set(edges.values());
+  const female=rig.gender==='female';
+  const depth=female?2.08:2.31, width=female?2.89:3.31;
+  for(const side of Object.keys(rings)){
+    const wrist=rig.at(side+'Hand'), sign=side==='L '?1:-1;
     const axis=rig.at(side+'Forearm').clone().sub(wrist).normalize();
     const u=vec().crossVectors(axis,vec(0,0,1)).normalize(), v=vec().crossVectors(u,axis);
-    const d=p.clone().sub(wrist);
-    // The width of the palm lies along v in bind space. Retain the
-    // oval and the small offset towards the palm as the forearm twists.
-    const inset=side==='L '?-.36:.36;
-    const a=Math.atan2((d.dot(u)-inset)*1.32,d.dot(v));
-    const pos=wrist.clone().addScaledVector(u,inset+2.18*Math.sin(a)).addScaledVector(v,2.89*Math.cos(a));
-    const w=[[rig.joint(side+'Forearm'),rig.joint(side+'Hand'),0,0],[.31,.69,0,0]];
-    for(const i of ids){corners[i].p=pos;corners[i].w=w;}
-    rings[side].push({angle:(a+tau)%tau,p:pos,w,ids});
+    const arm=rig.joint(side+'Forearm'), hand=rig.joint(side+'Hand');
+    for(const point of points.values()){
+      const {ids}=point, {p}=corners[ids[0]];
+      if(sign*p.x<0)continue;
+      const edge=rim.has(point), d=p.clone().sub(wrist);
+      const h=edge?0:-d.dot(axis);
+      if(h>=2.4)continue;
+      // The first palm rows used to jump back to forearm weights after
+      // the seam. Ease out of the same oval and twist over those rows.
+      const inset=-sign*((female?.36:.17)+.29*h);
+      const a=Math.atan2((d.dot(u)-inset)/depth,d.dot(v)/width);
+      const pos=wrist.clone().addScaledVector(axis,-h)
+        .addScaledVector(u,inset+depth*Math.sin(a)).addScaledVector(v,(width+.16*h)*Math.cos(a));
+      pos.lerp(p,T.MathUtils.smoothstep(h,0,2.4));
+      const k=.31*clamp(1-h/2.4);
+      const w=[[arm,hand,0,0],[k,1-k,0,0]];
+      for(const i of ids){corners[i].p=pos;corners[i].w=w;}
+      if(edge)rings[side].push({angle:(a+tau)%tau,p:pos,w,ids});
+    }
   }
   for(const ring of Object.values(rings))ring.sort((a,b)=>a.angle-b.angle);
   return rings;
@@ -346,7 +351,7 @@ export function details(mesh,source,options) {
   const short=!options.hat&&(options.cutName==='bald'||options.cutName==='crew');
   const {parts,corners}=options.portrait?portraitTemplate(source):short?crownTemplate(source,head):source;
   const normals=mesh.hairNormals??[];
-  const skinTone=skinTint(options);
+  const skinTone=skinTint(options), handTone=skinDye(options);
   const covered=['bob','long','curls','sweep'].includes(options.hairstyle);
   // Only hair that hangs past the ear shades the sides of the neck.
   const draped=options.hairstyle==='long'||(options.hairstyle==='bob'&&options.cutName!=='surfer');
@@ -358,7 +363,7 @@ export function details(mesh,source,options) {
   }
   for(const {p,normal,uv,w,hand} of corners){
     const q=p.clone(),n=normal.clone();
-    let c=skinTone;
+    let c=handTone;
     if(!hand){
       const h=p.y-head.y,z=p.z-head.z;
       const globe=uv[1]<.14&&uv[0]>.2&&h>6;

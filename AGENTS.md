@@ -849,6 +849,7 @@ Built 30 December 2026 at the user's wish, to look less like a game. Judged agai
 - Things too fast to be found again are laid on top afterwards, like the rain (`post.out.rain`). Drawn with the rest they would fade away.
 - A material that shows something other than its own surface, like the rooms behind windows, writes alpha 2 and then leans on the newest picture. Alpha up to 1 is still how much ambient occlusion counts.
 - Ambient occlusion is put on before the blend, except when "Before | after" is on.
+- The card of the city guide moves the picture aside (`setViewOffset`). Whatever turns depth back into a place must add that: `uOff` in `VIEWPOS` (`src/look.js`). Until 1 January 2027 it was left out, so with the card open nothing was found again and roofs flickered: 17 to 18 grey levels of 255 on one tiled roof, then 2.1 to 2.2, as without the card.
 - The history stores the distance in its alpha. That is how ground that comes out from behind a car is recognised; without it the car drags a smear.
 - To judge it: compare with the average of 36 pictures shifted within a pixel, standing still and moving. On 25 December 2026, window 1400 × 800 at 1.5×: 2 to 4 ms more per picture, or 1 to 2 ms with 2 edge samples instead of 4.
 

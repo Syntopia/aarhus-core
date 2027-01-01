@@ -178,7 +178,7 @@ const options = { ...defaults, gender: 'female', age: 48, finish: 'flax', hairst
 const rig = await loadRig(options.finish, options.gender);
 const source = template(rig);
 const { skeleton, pose } = animate(rig);
-const mats = materials(rig.maps, options);
+const mats = materials(rig, options);
 const updateFace = complexion(mats[2]);
 updateFace(options);
 const mesh = new THREE.SkinnedMesh(generate(rig, source, options), mats);

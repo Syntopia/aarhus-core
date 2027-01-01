@@ -61,7 +61,8 @@ export function resolution() {
 export const PLAIN = { curve: 0, exposure: 1, contrast: 1, saturation: 1, warmth: 0, vignette: 0, sharpen: 0, grain: 0, eye: false, ao: false, bloom: false, taa: false };
 
 const VERT = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
-const VIEWPOS = `uniform highp sampler2D tDepth;uniform vec4 uP;uniform vec2 uFull;
+// uOff: how far the picture is moved to the side, as by the card of the city guide (setViewOffset)
+const VIEWPOS = `uniform highp sampler2D tDepth;uniform vec4 uP;uniform vec2 uFull,uOff;
 #ifdef USE_REVERSED_DEPTH_BUFFER
 float zAt(vec2 u){return -uP.w/(max(textureLod(tDepth,u,0.).r,1e-7)+uP.z);}
 #define VOID(d) (d<=0.)
@@ -69,7 +70,7 @@ float zAt(vec2 u){return -uP.w/(max(textureLod(tDepth,u,0.).r,1e-7)+uP.z);}
 float zAt(vec2 u){return -uP.w/(textureLod(tDepth,u,0.).r*2.-1.+uP.z);}
 #define VOID(d) (d>=1.)
 #endif
-vec3 posAt(vec2 u){u=(floor(u*uFull)+.5)/uFull;float z=zAt(u);return vec3((u*2.-1.)*-z/uP.xy,z);}
+vec3 posAt(vec2 u){u=(floor(u*uFull)+.5)/uFull;float z=zAt(u);return vec3((u*2.-1.+uOff)*-z/uP.xy,z);}
 vec3 normalAt(vec2 u,vec3 p){vec2 e=1./uFull;vec3 l=p-posAt(u-vec2(e.x,0.)),r=posAt(u+vec2(e.x,0.))-p,d=p-posAt(u-vec2(0.,e.y)),t=posAt(u+vec2(0.,e.y))-p;return normalize(cross(abs(l.z)<abs(r.z)?l:r,abs(d.z)<abs(t.z)?d:t));}`;
 const pass = (fragmentShader, uniforms, more = {}) => new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: 'varying vec2 vUv;\n' + fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false, ...more }));
 
@@ -104,7 +105,7 @@ export function look(renderer, saved = {}, night = { value: 0 }) {
   const paint = new THREE.Color(), s = { ...DEFAULTS, ...saved }, size = new THREE.Vector2(), V = v => ({ value: v }), half = (w, h, o = {}) => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, ...o });
   renderer.toneMapping = THREE.NoToneMapping; renderer.info.autoReset = false; // tone mapping happens at the end, on the whole picture
   let main, lit, over, aoA, aoB, chain = [], built = ''; const out = { rain: null, things: null }; // set by main.js: what is laid on top afterwards, and what moves
-  const shared = { tDepth: V(null), uP: V(new THREE.Vector4()), uFull: V(new THREE.Vector2()) };
+  const shared = { tDepth: V(null), uP: V(new THREE.Vector4()), uFull: V(new THREE.Vector2()), uOff: V(new THREE.Vector2()) };
 
   // horizon based ambient occlusion: how much of the open sky each point can see, looked up along a few lines in the depth image
   const aoU = { ...shared, uR: V(1), uFar: V(1), uH: V(1) };
@@ -205,7 +206,7 @@ gl_FragColor.rgb+=(rnd(gl_FragCoord.xy+uT)-.5)*(1./255.+uGrain*.12);if(uSplit>0.
     const smooth = o.taa && camera.isPerspectiveCamera && (o.view === 0 || o.view === 4), rain = out.rain, falls = smooth && rain?.visible; if (!smooth && time.made) { time.drop(); lit?.dispose(); over?.dispose(); lit = over = null; }
     // rain falls too fast to be found again in the next picture and would be smoothed away, so it is laid on top afterwards
     if (falls) rain.visible = false; const back = smooth && time.shift(camera, size.x, size.y); renderer.autoClear = true; renderer.setRenderTarget(main); renderer.render(scene, camera); if (back) back(); if (falls) rain.visible = true;
-    const p = camera.projectionMatrix.elements; shared.tDepth.value = main.depthTexture; shared.uP.value.set(p[0], p[5], p[10], p[14]); shared.uFull.value.copy(size);
+    const p = camera.projectionMatrix.elements; shared.tDepth.value = main.depthTexture; shared.uP.value.set(p[0], p[5], p[10], p[14]); shared.uOff.value.set(p[8], p[9]); shared.uFull.value.copy(size);
     const wantAo = (o.ao || o.view === 1) && camera.isPerspectiveCamera, wantBloom = o.bloom || o.view === 4;
     if (wantAo) {
       setAO(o);

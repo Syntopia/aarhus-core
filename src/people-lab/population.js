@@ -79,7 +79,7 @@ function create(data, rig, maps, cloth, light) {
   geometry.userData.skirt = skirt;
   geometry.userData.seat = data.seat;
   geometry.userData.hair = data.hair;
-  const mats = materials([maps[bases[o.gender]][0].map,maps[finishes[o.finish]][1].map],o,cloth);
+  const mats = materials(rig,o,cloth,[maps[bases[o.gender]][0].map,maps[finishes[o.finish]][1].map]);
   const gaze=complexion(mats[2])(o);
   const near = groups.at(-1).start + groups.at(-1).count;
   const far = [{ start:near, count:index.length-near, materialIndex:mats.length }];

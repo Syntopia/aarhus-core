@@ -116,10 +116,29 @@ export function textile() {
   return map;
 }
 
-// A single swatch of skin for the generated limbs and open necklines.
-// The cloth atlas is linear and its neutral shade is about 0.72.
+// One linear dye for the generated limbs, hands and open necklines.
+const skinShade=.69;
 export function skinDye(o){
   return skinTint(o).multiply(new T.Color(.81,.46,.32));
+}
+
+// Keep creases and nail detail from the body atlas, with its average
+// palm colour divided out. Fade it in over the first 4 cm of each hand.
+export function hands(mat,rig){
+  const palm=rig.gender==='female'?new T.Color(.68,.38,.27):new T.Color(.61,.32,.21);
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.palmGain={value:new T.Vector3(1/palm.r,1/palm.g,1/palm.b)};
+    shader.uniforms.wristPlane={value:rig.wristPlane};
+    const varying='varying float handDetail;\n';
+    shader.vertexShader=varying+'uniform vec4 wristPlane;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      handDetail=smoothstep(.15,4.,dot(vec4(abs(position.x),position.yz,1.),wristPlane));
+    `);
+    shader.fragmentShader=varying+'uniform vec3 palmGain;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      diffuseColor.rgb=${skinShade}*mix(vec3(1.),diffuseColor.rgb*palmGain,handDetail);
+    `);
+  };
 }
 
 // U in [1,2) identifies printed fabric, [4,5) below the zipper tab
@@ -178,7 +197,7 @@ export function wardrobe(mat){
         if(piece==0. && abs(panel-472.064)<.08){
           // Bare arms and legs use a fixed UV swatch. Vary skin in
           // bind space, independent of the stretch of nearby sleeves.
-          diffuseColor.rgb*=1.+.184*lint+.147*thread;
+          diffuseColor.rgb=vColor.rgb*(${skinShade}+.058*lint);
         }
         if(piece==1.){
           if(outfit.x>.5){
@@ -237,7 +256,7 @@ export function wardrobe(mat){
               *smoothstep(.85,3.8,abs(tailorPos.x))*smoothstep(-.5,4.,tailorPos.z);
             float throat=1.-smoothstep(6.26,9.13,length(tailorPos.xz));
             // Match the throat where the head mesh meets an open neckline.
-            float tint=.69-.035*throat;
+            float tint=${skinShade}-.035*throat;
             diffuseColor.rgb=mix(bareSkin*(tint-.119*hollow+.164*collarBone+.058*lint),diffuseColor.rgb,cloth);
           }
         }

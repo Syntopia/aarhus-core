@@ -764,6 +764,31 @@ test('guide flights clear the published buildings and terrain throughout the cat
   }
 });
 
+test('the lids over the stairs in Gellerup stand on the roofs', async () => {
+  const { default: build } = await import('../src/marks/gellerup.js'), { Kit } = await import('../src/kit.js'), { Pen } = await import('../src/mesh.js');
+  const pen = new Pen(), glass = [], roof = [[-4199.2, 303.9], [-4186.6, 305.9], [-4204.6, 418.9], [-4217.2, 416.9]];
+  build({ pen, glass, block: [], kit: (a, b) => new Kit(pen, a, b, glass), B: () => null }, { lamps: [], moving: [] }).next(); // the first block
+  let far = -99; for (let i = 0; i < pen.n; i++) { const x = pen.P[i * 3], y = -pen.P[i * 3 + 2]; for (const [k, a] of roof.entries()) { const b = roof[(k + 1) % 4]; far = Math.max(far, ((b[1] - a[1]) * (x - a[0]) - (b[0] - a[0]) * (y - a[1])) / Math.hypot(b[0] - a[0], b[1] - a[1])); } }
+  assert.ok(pen.n > 1000 && far < 1, `something stands ${far.toFixed(1)} m outside the walls`); // 7.6 m until 1 January 2027
+});
+
+test('temporal AA follows a picture moved aside for the guide card', async () => {
+  const THREE = await import('three'), { temporal } = await import('../src/taa.js');
+  const camera = new THREE.PerspectiveCamera(58, 2, .1, 1000), time = temporal({}, { pass: (code, uniforms) => ({ code, uniforms }), draw() {}, half() {}, VIEWPOS: '', shared: {} });
+  camera.setViewOffset(1600, 800, 200, 50, 1600, 800);
+  const before = camera.projectionMatrix.clone(), inverse = camera.projectionMatrixInverse.clone();
+  for (let i = 0; i < 16; i++) {
+    const back = time.shift(camera, 1600, 800), one = camera.projectionMatrix.clone().multiply(camera.projectionMatrixInverse).elements;
+    new THREE.Matrix4().elements.forEach((v, k) => assert.ok(Math.abs(one[k] - v) < 1e-9, 'the inverse keeps the offset')); // until 1 January 2027 it was lost
+    back();
+  }
+  assert.deepEqual(camera.projectionMatrix.elements, before.elements);
+  assert.deepEqual(camera.projectionMatrixInverse.elements, inverse.elements);
+  // where a point lands, and back again as worldAt and posAt do it
+  const e = camera.projectionMatrix.elements, p = new THREE.Vector3(3, -2, -40), q = p.clone().applyMatrix4(camera.projectionMatrix);
+  assert.ok(Math.abs((q.x + e[8]) * 40 / e[0] - 3) < 1e-9 && Math.abs((q.y + e[9]) * 40 / e[5] + 2) < 1e-9);
+});
+
 test('a place that comes after the start has a stand-in of its own', async () => {
   const { layDistant } = await import('../src/distant.js');
   const house = (x, more) => { const r = [[x, 0], [x + 10, 0], [x + 10, 10], [x, 10]]; return { id: x, H: 9, y: 0, n: 3, a: 100, c: [x + 5, 5], r: [r], roof: { flat: 1 }, skip: () => true, noRoof: true, w: r.map((p, i) => [...p, ...r[(i + 1) % 4], 0, 0, 0]), ...more }; };
@@ -1181,15 +1206,9 @@ test('Figure studio fits both anatomical bases and keeps the game animation trac
           }
         }
       }
-      // The material boundary at the exposed wrist must stay closed.
       const g=generate(rig,source,{...opts,light:true,style:'cami'});
       const {position,skinWeight,skinIndex}=g.attributes;
-      const seam=i=>[position,skinIndex,skinWeight].flatMap(a=>
-        Array.from({length:a.itemSize},(_,j)=>a.getComponent(i,j))).join(',');
-      const forearms=new Set(Array.from(g.index.array.subarray(0,g.groups[0].count),seam));
-      const {start,count}=g.groups[1];
-      const palms=new Set(Array.from(g.index.array.subarray(start,start+count),seam));
-      assert.equal([...palms].filter(k=>forearms.has(k)).length,24,'two twelve-point wrist seams');
+      checkWrists(g);
       // Trouser backs sit on the same chair for different builds. The
       // cycling fit is independent and neither correction accumulates.
       const standing=position.array.slice();
@@ -1213,8 +1232,29 @@ test('Figure studio fits both anatomical bases and keeps the game animation trac
     }
     // Both sides of the armhole must use the same height for a stripe.
     // The worker has already transferred frames when the shirt is fitted.
+    // Both materials must follow the same joints and have the same
+    // normals and linear skin dye on both sides of each exposed wrist.
+    function checkWrists(g){
+      const {position,skinIndex,skinWeight,normal,color}=g.attributes;
+      const seam=i=>[position,skinIndex,skinWeight,normal,color].flatMap(a=>
+        Array.from({length:a.itemSize},(_,j)=>a.getComponent(i,j))).join(',');
+      const forearms=new Set(Array.from(g.index.array.subarray(0,g.groups[0].count),seam));
+      const {start,count}=g.groups[1], joints=[new Set(),new Set()];
+      const [x,y,z,w]=rig.wristPlane;
+      for(const i of new Set(g.index.array.subarray(start,start+count))){
+        const key=seam(i);
+        if(!forearms.has(key))continue;
+        const px=position.getX(i);
+        joints[px>0?1:0].add(key);
+        assert.ok(Math.abs(Math.abs(px)*x+position.getY(i)*y+position.getZ(i)*z+w)<.15,
+          'hand atlas has zero influence at the wrist');
+      }
+      assert.deepEqual(joints.map(s=>s.size),[12,12],gender+' wrist seams');
+    }
     const shirt={light:true,style:gender==='female'?'blouse':'tee'};
     const plain=generate(rig,source,shirt);
+    checkWrists(plain);
+    checkWrists(generate(rig,source,{...shirt,skin:'#ad7868',light:false},true));
     const striped=generate({...rig,frames:null},source,{...shirt,print:'stripe'});
     assert.deepEqual(striped.index.array,plain.index.array);
     const hem=rig.at('Pelvis').y-2, span=rig.at('Neck').y-1-hem;

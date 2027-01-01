@@ -4,7 +4,7 @@ import { hairstyle, shortLocks } from './hair.js';
 import { proportions } from './identity.js';
 import * as T from 'three';
 import { glasses, beanie } from './glasses.js';
-import { textile, wardrobe, sleeveless, lightweight, isDress } from './fabric.js';
+import { textile, wardrobe, hands, sleeveless, lightweight, isDress } from './fabric.js';
 import { tailor, details } from './mesh.js';
 import { trousers, shoes } from './trousers.js';
 import { torso } from './top.js';
@@ -22,7 +22,7 @@ export const defaults = {
 export function generate(rig,source,options,portrait=false) {
   const o={...defaults,gender:rig.gender,...options}, mesh=tailor(rig,o.light);
   if(rig.gender!==o.gender||source.gender!==o.gender)throw Error('Choose the matching figure base before fitting clothes');
-  if(o.light&&source.wrists)source=lightTemplate(source,rig.at('Head'));
+  if(o.light&&o.gender==='female')source=lightTemplate(source,rig.at('Head'));
   o.portrait=portrait&&!o.light&&!o.standard;
   o.cutName=o.hairstyle;
   o.hairstyle=cuts[o.cutName][1];
@@ -107,11 +107,12 @@ export function generate(rig,source,options,portrait=false) {
   return g;
 }
 
-export function materials(maps,options=defaults,cloth=textile()) {
+export function materials(rig,options=defaults,cloth=textile(),maps=rig.maps) {
   const mats=[cloth,...maps].map((map,i)=>{
     const common={ vertexColors:true, map };
-    return new T.MeshStandardMaterial({...common,roughness:[.89,.83,.68][i],side:i?T.FrontSide:T.DoubleSide});
+    return new T.MeshStandardMaterial({...common,roughness:i===2?.68:.89,side:i?T.FrontSide:T.DoubleSide});
   });
   wardrobe(mats[0])(options);
+  hands(mats[1],rig);
   return mats;
 }

@@ -11,8 +11,8 @@ async function start() {
   await Promise.all(['male', 'female'].map(async gender => {
     const rig = await loadMotion(gender, poses);
     bases[gender] = { rig, source: template(rig) };
-    const { names, frames, tracks, unit, stride, grip, phone } = rig;
-    postMessage({ rig: { gender, names, frames, tracks, unit, stride, grip, phone, guides:armGuides(rig) } }, [frames.buffer]);
+    const { names, frames, tracks, unit, stride, grip, phone, wristPlane } = rig;
+    postMessage({ rig: { gender, names, frames, tracks, unit, stride, grip, phone, wristPlane, guides:armGuides(rig) } }, [frames.buffer]);
   }));
   postMessage({ ready: true });
 }
