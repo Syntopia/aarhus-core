@@ -400,6 +400,10 @@ Numbers 1, 2, 4, 6 and 9 of `data/references/NEXT-20-5.md`, after the pictures b
 - Same day, 957 × 1149, each house shown and hidden in turn, twice: 19.7 to 33 ms without, 20.4 to 32.6 with; 0 to 2 ms more on average. 2 to 5 KB gzipped each, fetched once the houses stand. The Kollegiet leaves nothing behind. The start was not compared.
 - The map's own words are English always; the language button is for stories and names. `L` and the button "Random place" work from the open map, which then closes.
 
+### Stand-ins for houses that come late
+
+A place fetched with `raise` has plain stand-ins of its own (`b.late`, `LATER` in main.js; `late` in `src/distant.js`), shown until that place has come. Until 1 January 2027 one tile of 110 m shared them, so the station's simple roofs stood through the finished station for the first 10 to 15 s, until its last neighbour had come. A new place needs only its line in `src/named-plan.js` and its `raise`.
+
 ### Volume Village (31 December 2026)
 
 After five pictures from the user first of all, then Mapillary (`data/references/volume`, with `used.txt`); reference only. `src/marks/volume.js`; its axes (`site(s, n)`: along the house, out over the yard) and the lamps are `src/volume-plan.js`.

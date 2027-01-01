@@ -764,6 +764,16 @@ test('guide flights clear the published buildings and terrain throughout the cat
   }
 });
 
+test('a place that comes after the start has a stand-in of its own', async () => {
+  const { layDistant } = await import('../src/distant.js');
+  const house = (x, more) => { const r = [[x, 0], [x + 10, 0], [x + 10, 10], [x, 10]]; return { id: x, H: 9, y: 0, n: 3, a: 100, c: [x + 5, 5], r: [r], roof: { flat: 1 }, skip: () => true, noRoof: true, w: r.map((p, i) => [...p, ...r[(i + 1) % 4], 0, 0, 0]), ...more }; };
+  const [tile] = layDistant({ buildings: [house(10), house(30, { late: 4 }), house(50, { late: 7 }), house(70, { late: 4 })] });
+  assert.deepEqual(tile.late, [4, 7]); // until 1 January 2027 all shared one, and the station's stayed until its neighbours had come
+  assert.equal(tile.sets.length, 4);
+  const reach = s => { const x = s.position.filter((_, i) => i % 3 === 0); return [Math.min(...x), Math.max(...x)].map(Math.round); };
+  assert.deepEqual([1, 2, 3].map(i => reach(tile.sets[i])), [[10, 20], [30, 80], [50, 60]]);
+});
+
 test('a label stands on the roof that is really there', async () => {
   const { onRoof, visible } = await import('../src/guide-layout.js');
   const solid = (x, y, z) => Math.hypot(x, y) < 12 && z < 78 ? 78 : 0, rise = () => 0;
