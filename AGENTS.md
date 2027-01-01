@@ -460,6 +460,17 @@ Built 27 December 2026, so that the map can grow and phones can carry it. Distan
 - Development scripts call `settle(x, y)` in `scripts/settle.js`, which goes there and waits until all is in. `zfight`, `tour-check`, `look` and `compare` do it themselves and are all asynchronous now.
 - Measured on 27 December 2026, old and new in turn. Graphics memory after the start, 1400 × 800: 1551 MB, then 1085; phone settings 841, then 401. (Earlier figures left out the daylight map, 150 MB, which `gpu-mem.js` did not count.) Buffers held in ordinary memory: 1153 MB, then about 320; phone 1002, then 218. Time per picture in the street the same, from the air 60 against 72 ms on a busy computer. Flying across the town at 50 m/s: median 16.5 against 22 ms, slowest hundredth 33 to 36 against 45. Start 3.8 against 4.4 s. None of it tried on a real phone.
 
+## The loading page
+
+Built 1 January 2027; the user chose the colours (13F of nineteen and more proposals) and the name "Aarhus – Core Model". It is all in `index.html`: a street map, sage on green, drawn in a small script before anything else is fetched, with the text over it.
+
+- The user wants: plain capitals, both rows of the name equally wide (`title` measures them), an outline **and** a soft shadow behind the text, the map running on below the text, paper texture, and at most 0.5 s more loading.
+- `MAP` is from OpenStreetMap, thinned out by hand-made scripts that are not kept; the scale and the signs are explained beside it. Paper is worked out in about 12 ms (`paper`).
+- The page is busy while it loads, so only `#art .move` moves, by transform. Not on phones or with reduced motion. Map and paper are removed when the game shows.
+- The outline on ordinary text needs Chrome 123 or Safari 17.5 (`@supports`); older ones get the shadow only.
+- The ending of the Tour still says "Aarhus Core": the user has not asked for that to change.
+- Same day, 1440 × 860, finished build, old and new page in turn, seven loads each: 4.74 and 4.89 s on average, medians 4.81 and 4.73. 9 KB more, gzipped.
+
 ## The figures on the start screen
 
 `scripts/figures.mjs` counts buildings (20 m² or more), area, landmarks, rooms and megabytes in the finished town and writes `src/figures.json`; `vite.config.js` puts them into `index.html`, so they show before anything is fetched. `npm run data` and `npm run outer` run it, and `npm test` fails when they no longer hold. Cars and people are an estimate, shown at the end of the Tour only: as many as there would be if every street were as full at once as those round the player (`LIFE`, `living`), plus parked cars, those who sit and the crowd on the stadium. `src/figure-text.js` rounds them down. A landmark built by hand in the inner town needs its name in `BY_HAND` there. The code counts as 3 MB in the total (2.9 measured).
