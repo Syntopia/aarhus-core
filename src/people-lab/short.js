@@ -39,12 +39,12 @@ export function crop(m,o){
     const path=[];
     for(let k=0;k<=5;k++){
       const t=k*.2, arch=Math.sin(t*Math.PI);
-      const drift=.069*Math.sin(seed)+.081*Math.sin(phase);
-      const a=u+drift*t+.098*arch*Math.cos(phase);
-      const b=.958+.057*Math.sin(phase)-row*.26-(1-t)*(crew?.238:.33);
-      path.push(point(a,b,(crew?.42:.57)*arch-.45+.19*t+.03*Number(fine)-.21*u*u));
+      const drift=.061*Math.sin(seed)+.064*Math.sin(phase);
+      const a=u+drift*t+.043*arch*Math.cos(phase);
+      const b=(crew?.919:.946)+.046*Math.sin(phase)-row*.26-(1-t)*(crew?.238:.33);
+      path.push(point(a,b,(crew?.34:.51)*arch-.48+.11*t+.03*Number(fine)-.37*u*u));
     }
-    lock(m,o,path,(fine?32:12)+(i+row*5)%20,crew?2.04:2.42,.94+.22*Math.cos(phase),crew?5:6);
+    lock(m,o,path,(fine?32:12)+(i+row*5)%20,crew?1.69:1.88,.84+.15*Math.cos(phase),crew?5:6);
   }
 }
 
@@ -137,6 +137,15 @@ export function cropped(m,o){
           const sweep=clamp(4.5-i)*Math.sin(Math.PI*clamp(t*1.91));
           p.x+=sweep*(.84*o.asymmetry-.53*o.brow);
           p.y+=sweep*(s*.38*Math.cos(seed*2.7)+.42*Math.sin(2.4*i+seed));
+          // Carry the weight towards one temple. Neighbouring rows
+          // roll at different heights as they meet the close crop.
+          const sidePart=clamp(3-i)*clamp(t*5)*clamp((.88-t)*3.1);
+          p.x+=sweep*.46*Math.cos(seed*2.41);
+          p.x-=sidePart*s*.38;
+          p.z-=sidePart*under*.47;
+          p.y+=sidePart*(.53*Math.sin(6.7*t+seed*3.1+s)-.14);
+          p.y+=sweep*front*(.38*Math.cos(a)-.34);
+          p.z+=sweep*front*.32*Math.sin(a+1.1);
         }
         if(surfer){
           // Keep the part and the turn over the brow. Carry the last
@@ -222,16 +231,16 @@ export function cropped(m,o){
         for(let k=0;k<=7;k++){
           const t=k/7,arch=Math.sin(Math.PI*t);
           const r=t*rows*(.49+.31*d+.053*Math.cos(a)),y=Math.floor(r);
-          const lane=1.68+2.12*d+arch*(.17*Math.cos(a+4*t)-.09);
+          const lane=1.34+2.54*d+arch*(.21*Math.cos(a+4*t)-.09);
           const i=Math.floor(lane);
           const at=j=>grid[j][i].clone().lerp(grid[j][i+1],lane-i);
           const p=at(y).lerp(at(y+1),r-y);
           const n=vec(p.x,p.y-11,p.z-z0).normalize();
           const wave=Math.sin(a+6.01*t);
           p.addScaledVector(n,arch*(.88+.34*wave)-.72);
-          p.y-=arch*(.71+.28*Math.sin(a)-.94*d+.36*fringe);
-          p.x+=arch*s*(.46*wave-.22);
-          p.z+=arch*(.72+.41*Math.cos(8*t+a))-.52*t;
+          p.y-=arch*(.89+.37*Math.sin(a)-1.04*d+.4*fringe);
+          p.x+=arch*s*(.59*wave-.43);
+          p.z+=arch*(.88+.34*Math.cos(8*t+a))-.67*t;
           path.push(p.toArray());
         }
         lock(m,o,path,j===4?33:19+j,j===4?.94:2.55,.71+.12*Math.cos(a),7);

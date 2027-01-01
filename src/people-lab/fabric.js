@@ -236,7 +236,8 @@ export function wardrobe(mat){
             float collarBone=(exp(-1.88*bone*bone)-.73*exp(-.81*(bone-1.21)*(bone-1.21)))
               *smoothstep(.85,3.8,abs(tailorPos.x))*smoothstep(-.5,4.,tailorPos.z);
             float throat=1.-smoothstep(6.26,9.13,length(tailorPos.xz));
-            float tint=.623-.119*throat;
+            // Match the throat where the head mesh meets an open neckline.
+            float tint=.69-.035*throat;
             diffuseColor.rgb=mix(bareSkin*(tint-.119*hollow+.164*collarBone+.058*lint),diffuseColor.rgb,cloth);
           }
         }

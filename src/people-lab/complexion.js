@@ -189,6 +189,13 @@ const fragment=`
     diffuseColor.rgb=vColor.rgb*band*band;
   }else{
     if(!gl_FrontFacing)discard;
+    // The head atlas bakes a warmer, darker neck and a strong shadow
+    // under the jaw. Ease it towards the exposed limbs' linear skin
+    // swatch before lighting. Leave the eye and mouth islands alone.
+    vec3 skin=vec3(.81,.46,.32)*.72*vColor.rgb; // skinDye × neutral fabric
+    float throat=smoothstep(138.,170.,p.y)*(1.-smoothstep(220.,231.,p.y));
+    diffuseColor.rgb=mix(diffuseColor.rgb,skin,.68*throat);
+    vec3 foundation=diffuseColor.rgb;
     vec2 uv=(p+vec2(64.,-40.))/128.;
     if(abs(uv.x-.5)<.5&&abs(uv.y-.5)<.5){
       vec4 fine=vec4(.5,.5,0.,0.);
@@ -213,7 +220,7 @@ const fragment=`
       float fleck=texture2D(ageLines,vec2(pat.x,clamp(pat.y,.019,.476))).b;
       float cheek=exp(-pow(abs((x-30.)*.057),2.)-pow(abs((p.y-106.)*.08),2.));
       float warmth=cheek+.68*exp(-.008*x*x-.018*(p.y-106.)*(p.y-106.));
-      diffuseColor.rgb*=vec3(1.051,1.113,1.178)+warmth*vec3(.099,-.03,-.038);
+      diffuseColor.rgb*=vec3(.94,1.,1.053)+warmth*vec3(.076,-.023,-.031);
       diffuseColor.rgb*=1.+skinMask*((fine.r-.5)*(.55+warmth*.12+.28*old)+(.32+.14*old)*grain+.22*pores);
       float freckles=(1.-smoothstep(.053,.49,fleck))*(.33+.28*sin(features)+.26*old);
       float sunspots=freckles*(.13+.56*old+.76*warmth);
@@ -315,8 +322,8 @@ const fragment=`
         vec3 fibre=mix(dye,vec3(.31,.292,.269),silver);
         fibre*=.32+1.24*growth;
         float amount=stubble==1.?.144+.34*shortHair:.28+.65*growth+.08*comb.r;
-        if(stubble==4.)amount=.18+.58*growth;
-        if(stubble==3.)amount+=.11*lip;
+        if(stubble==4.)amount=.17+.53*growth;
+        if(stubble==3.)amount=mix(amount,.78+.19*growth,lip);
         diffuseColor.rgb=mix(diffuseColor.rgb,fibre,min(.96,density*amount));
         diffuseColor.rgb*=1.+density*((fine.g-.5)*1.31+1.21*(growth-.41)+.42*(strand-.41));
         diffuseColor.rgb+=density*fine.a*vec3(.472,.445,.425)*grey;
@@ -362,8 +369,11 @@ const fragment=`
       float creases=texture2D(ageLines,vec2(.047*p.x+.016*sin(x+v*.45),.23)).g;
       diffuseColor.rgb+=vec3(.073,.053,.041)*glossy*(.17+1.07*grain+.95*creases);
       sheen+=.11*glossy;
-      diffuseColor.rgb*=1.+skinMask*(.047+.038*cheek-.079*old);
+      diffuseColor.rgb*=1.+.022*cheek-.04*old;
       diffuseColor.rgb*=1.-.067*seam;
+      // Feather the whole treatment, including the tint and temple
+      // shading, where the facial detail rectangle ends.
+      diffuseColor.rgb=mix(foundation,diffuseColor.rgb,skinMask);
     }
     // Continue the fine grain and faint creases down the neck.
     if(p.y>154.&&p.y<231.){
@@ -372,10 +382,12 @@ const fragment=`
       float ring=cos(p.y*.77+.002*x*x+.2*g);
       float muscle=x+1.04*(p.y-174.)-46.;
       float curve=exp(-.009*muscle*muscle)-.81*exp(-.018*(muscle-7.)*(muscle-7.));
-      diffuseColor.rgb*=1.+.215*curve*smoothstep(154.,180.,p.y);
-      diffuseColor.rgb*=1.+smoothstep(154.,170.,p.y)*(.75*g+.096*old*ring);
-      float base=portrait.y*smoothstep(182.,197.,p.y);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.431,.244,.171)*vColor.rgb*(1.+g*.28),base);
+      // Keep pores and creases down to the collar. The lowest ring
+      // meets bareSkin in the wardrobe shader on an open neckline.
+      float base=smoothstep(184.,201.,p.y)*throat;
+      diffuseColor.rgb=mix(diffuseColor.rgb,skin*.91,base);
+      float detail=.13*curve+.064*old*ring+.71*g;
+      diffuseColor.rgb*=1.+detail*smoothstep(154.,170.,p.y)*throat*(1.-.55*base);
     }
     // All four heads share a small UV island for the eyes. Draw the
     // limbal ring, radial fibres and the softbox reflected in each cornea.
@@ -464,6 +476,12 @@ const fragment=`
       hairline+=(5.+portrait.y*9.)*smoothstep(27.,48.,x)*(1.-smoothstep(55.,81.,x));
     }
     float hair=1.-smoothstep(hairline-5.-5.*portrait.z,hairline+4.+10.*portrait.z,p.y+1.5*texture2D(ageLines,vMapUv*4.).g);
+    if(portrait.z>.5){
+      // A shaved scalp also has to cover the baked sideburns on the
+      // dark crop texture. Feather them into the skin before the ear.
+      float sideburn=smoothstep(43.,54.,x)*(1.-smoothstep(62.,72.,x));
+      hair=max(hair,sideburn*(1.-smoothstep(120.,140.,p.y)));
+    }
     if(hair>0.){
       float luma=dot(baseColour,vec3(.3,.55,.15));
       float textureLight=clamp(sqrt(luma)*portrait.w,.38,1.12);
@@ -476,12 +494,12 @@ const fragment=`
       textureLight*=.17+1.21*strand.g+.56*strand.a;
       textureLight*=.86+.31*texture2D(ageLines,vMapUv*3.).g;
       float crown=1.-smoothstep(0.,84.,x);
-      vec3 scalp=vColor.rgb*mix(vec3(.562,.295,.206),vec3(.751,.431,.304),crown)*(1.+.085*(strand.a-.5));
+      vec3 scalp=skin*(.98+.11*crown+.085*(strand.a-.5));
       vec3 dye=mix(hairDye*textureLight+.007*strand.g,scalp,portrait.z);
       if(portrait.z>.5){
         float nape=smoothstep(83.,145.,x)*smoothstep(80.,160.,p.y);
         float dots=texture2D(ageLines,vMapUv*5.2).b;
-        dye*=1.+.22*(dots-.63)-.15*nape;
+        dye*=1.+.22*(dots-.63)-.08*nape;
         hair*=1.-.74*nape;
       }
 
@@ -508,7 +526,10 @@ const fragment=`
         float shade=mix(crop,fuzz,.48+.4*crew+.12*side);
         if(locks==1.)shade=.88*fuzz+.32*shortHair.a;
         vec3 root=vec3(.39,.221,.142)*vColor.rgb;
-        float scalp=blend*(.036+.11*side)+crew*.061;
+        // Let some skin show through a short cut. Keep it close in
+        // value to the overlying hair, even with very dark dye.
+        float scalp=blend*(.026+.084*side)+crew*.032;
+        scalp*=.55+.45*smoothstep(.017,.19,hairDye.r);
         dye=mix(hairDye*(.27+.11*(1.-side))*shade*shade,root,scalp);
         if(locks==1.)dye*=1.+.39*(1.-blend);
         float salt=smoothstep(.22,.79,old+.073*cos(features)+.14*side);
@@ -587,11 +608,11 @@ export function complexion(mat){
           float side=smoothstep(48.,70.,x)*smoothstep(62.,80.,p.y)*(1.-smoothstep(151.,178.,p.y));
           specularMask=max(specularMask,side);
         }
-        outgoingLight-=specularMask*totalSpecular*.78;
+        outgoingLight-=specularMask*totalSpecular*.78*(1.-skinMask);
         if(x>104.&&p.y>220.&&vMapUv.x<1.)outgoingLight*=.085;
         if(vMapUv.x<1.&&p.y>=154.&&p.y<220.){
           float fade=smoothstep(154.,180.,p.y);
-          outgoingLight-=totalSpecular*.69*fade*(1.-specularMask);
+          outgoingLight-=totalSpecular*.69*fade*(1.-specularMask)*(1.-skinMask);
         }
         if(skinMask>0. && !closeUp){
           // A slight warm return at grazing angles. Modulate by the
@@ -612,7 +633,7 @@ export function complexion(mat){
             soft+=vec3(.31,.28,.25)*lit*oil*max(0.,sheen);
           #endif
           outgoingLight+=skinMask*(soft-totalSpecular)
-            +totalDiffuse*wrap*vec3(.18,.114,.093);
+            +totalDiffuse*wrap*vec3(.12,.078,.062);
         }
         if(skinMask>0. && closeUp){
           // Wrap the key softly past the terminator. Keep the warm diffuse

@@ -136,8 +136,8 @@ export const locksFragment=`
     if(locks<-1.5&&portrait.y<.5&&!loose){
       fade=smoothstep(.57,.89,t+.14*(hair.g-.5)+.07*(fine.a-.5));
       if(tied)fade=max(fade,max(1.-smoothstep(.14,.37,t),1.-smoothstep(.05,.46,u)));
-      else fade=max(fade,1.-smoothstep(.027,.27,u));
-      coverage*=1.-smoothstep(.52,.98,fade+.52*(hair.a-.5));
+      else fade=max(fade,1.-smoothstep(.047,.288,u+.027*sin(t*24.+features)));
+      coverage*=1.-smoothstep(.52,.98,fade+.63*(hair.a-.5));
     }
     if(locks>1.5&&!loose){
       float crown=smoothstep(.04,.31,min(u,1.-u))*smoothstep(.107,.52,t)*(1.-smoothstep(.73,1.,t));
@@ -204,16 +204,27 @@ export const locksFragment=`
       tone*=loose?.73+.27*outside:.18+.88*outside;
       diffuseColor.rgb=vColor.rgb*tint*tone+.0024*yarn;
     }
+    vec3 roots=hairDye*(.17+.28*hair.r);
     if(locks>1.5){
       float grey=smoothstep(.18,.84,portrait.x+.084*cos(features));
       diffuseColor.rgb+=grey*vec3(.121,.129,.135)*(.44*hair.r+.62*fine.r+.53*hair.a);
+      // Short pale locks need the same cool base as the clipped
+      // hair below them, even as the highlight moves over a tip.
+      vec3 silver=hairDye*(.2+.22*hair.r)+vec3(.11,.119,.124)*(.58+.67*fine.r);
       if(loose)diffuseColor.rgb*=.72+.14*grey+.12*fine.r;
+      diffuseColor.rgb=mix(diffuseColor.rgb,silver,grey*(loose?.81:.61));
+      roots=mix(roots,silver,grey);
+      if(locks>2.5){
+        diffuseColor.rgb+=vec3(.014,.009,.006)*(.5+hair.r);
+        roots+=vec3(.011,.007,.005);
+      }
     }
     if(tied)diffuseColor.rgb+=vec3(.08,.063,.046)*broad.g*hair.g*yarn*root;
     if(thin)diffuseColor.rgb+=vec3(.063,.048,.036)*(.68-.55*coverage);
     sheen=(silky+.52*soft)*(.2+.8*light)*(.21+.79*facing)*(.147+.61*root)*yarn;
     sheen*=loose?.7+.3*outside:outside;
     if(combed)sheen*=.32+.98*fine.r;
-    diffuseColor.rgb=mix(diffuseColor.rgb,hairDye*(.17+.28*hair.r),fade);
+    diffuseColor.rgb=mix(diffuseColor.rgb,roots,fade);
     sheen*=1.-fade;
+    if(locks>1.5)sheen*=.42;
 `;

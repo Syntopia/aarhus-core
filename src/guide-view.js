@@ -17,7 +17,8 @@ const views = {
   'Aarhus Universitet · Universitetsparken': [-1.05, 165, 104, 7],
   'Aarhus Universitetshospital': [-.8, 175, 118, 19],
   'AARhus': [-2.3, 145, 47, 25],
-  'Aarhusgaarden': [-1.7, 24, 11, 10, -102, 32],
+  'Aarhus Kollegiet': [-.78, 84, 36, 10, -4593, 531],
+  'Aarhusgaarden': [.42, 60, 15, 12, -86, 45],
   'ARoS Kunstmuseum': [-.88, 98, 54, 25],
   'Arosgården': [-2.36, 64, 42, 12],
   'As Seen Below – The Dome': [-.62, 36, 15, 5],
@@ -48,6 +49,7 @@ const views = {
   'Godsbanen': [-.87, 100, 54, 10],
   'Havnebadet': [-1.25, 72, 49, 2, 1096, 853],
   'Havnekranen': [-2.1, 67, 29, 21],
+  'Hejmdal': [-.95, 35, 13, 6, 255, 1069],
   'Hipsterhøjen': [2.35, 18, 10, 1],
   'Hotel Ritz': [-2.65, 26, 10, 9, -262, -551],
   'Hotel Royal': [-1.94, 37, 10, 10, 130, 144],
@@ -97,6 +99,7 @@ const views = {
   'Vesterbro Torv': [2.65, 64, 47, 3],
   'Vor Frue Kirke': [-1.1, 62, 24, 15, -144, 238],
   'Væksthusene': [-2.36, 73, 28, 8, -880, 448],
+  'Wormhus': [-2.85, 37, 13, 10, 87, 17],
   'Your rainbow panorama': [-1.17, 58, 60, 42, -487, -240],
 };
 

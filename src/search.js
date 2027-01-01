@@ -43,20 +43,15 @@ export function finder({ add, places, icon, area, found, look, pick }) {
   function run() {
     const text = field.value, r = search(guide || all, text), on = !!text.trim(); hits = r.hits; wipe.hidden = !text; list.hidden = !on; field.setAttribute('aria-expanded', on); list.textContent = ''; list.scrollTop = 0;
     hits.forEach((e, i) => { const o = add('div', { id: 'hit' + i, onclick: () => pick(e), onpointermove: q => { if (q.pointerType === 'mouse' && n !== i) mark(i); } }, list); o.setAttribute('role', 'option'); const [d, c] = icon(e); o.style.setProperty('--c', c); add('i', { innerHTML: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>` }, o); const t = add('span', {}, o); add('b', { textContent: e.name }, t); add('small', { textContent: e.detail || [{ place: 'Place', house: 'Building', street: 'Street' }[e.kind], area(e.x, e.y)].filter(Boolean).join(' · ') }, t); });
-    const da = box.lang === 'da';
-    const note = !guide && state === 1 ? 'Fetching the names …' : !guide && state === 3 ? 'The names could not be fetched. Only the marked places are searched.' : !hits.length ? (da ? 'Ingen resultater' : 'Nothing found') : r.total > hits.length ? da ? `${r.total - hits.length} flere. Skriv mere for at afgrænse søgningen.` : `${r.total - hits.length} more. Keep typing to narrow it down.` : ''; if (note) add('p', { textContent: note }, list).setAttribute('role', 'status');
+    const note = !guide && state === 1 ? 'Fetching the names …' : !guide && state === 3 ? 'The names could not be fetched. Only the marked places are searched.' : !hits.length ? 'Nothing found' : r.total > hits.length ? `${r.total - hits.length} more. Keep typing to narrow it down.` : ''; if (note) add('p', { textContent: note }, list).setAttribute('role', 'status');
     found(on ? hits : null); mark(on && hits.length ? 0 : -1);
   }
   function clear() { if (!field.value && list.hidden) return; field.value = ''; run(); }
   field.addEventListener('focus', fetchNames); field.addEventListener('input', run); box.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
   function useGuide(entries, lang) {
     guide = entries;
-    const da = guide && lang === 'da';
-    box.lang = da ? 'da' : 'en';
-    wipe.title = da ? 'Ryd søgning' : 'Clear the search';
-    wipe.setAttribute('aria-label', wipe.title);
-    list.setAttribute('aria-label', da ? 'Resultater' : 'Found');
-    field.placeholder = !guide ? 'Search buildings and streets' : da ? 'Navn, arkitekt, adresse' : 'Name, architect, address';
+    list.lang = guide && lang === 'da' ? 'da' : 'en'; // the names and details found, not the field's own words
+    field.placeholder = guide ? 'Name, architect, address' : 'Search buildings and streets';
     field.setAttribute('aria-label', field.placeholder);
     if (field.value) {
       if (!guide) fetchNames();

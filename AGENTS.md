@@ -388,6 +388,18 @@ The user's list `data/references/NEXT-20-4.md`, after the pictures beside it (`n
 - Same day, 1400 × 800. The new houses shown and hidden in turn at five places: between 0.8 ms less and 1.1 more. The last commit and everything since, in turn, at Klostertorvet, Sankt Knuds Torv, Ceres Plaza, the station and Frederiks Plads: 24.2 to 32.8 and 26.3 to 35.3 ms, 1 to 3 more. In the outer town (measured before the mending of `hideFar`) 1 to 3 more. Phones and Low were not measured.
 - Flying away and back: no block was there twice. What differs in number is tiles kept or let go at the rim, so compare the blocks themselves, not their count.
 
+### Five places of the fifth list (1 January 2027)
+
+Numbers 1, 2, 4, 6 and 9 of `data/references/NEXT-20-5.md`, after the pictures beside it, two of Wormhus from the user, and open ones on Mapillary (`next20-5m`, reference only). Each file's first lines say what is measured, judged and by rule.
+
+- In the inner town, wired like the named houses: `wormhus.js`, `officersbygningen.js`, `aarhusgaarden.js`, `hejmdal.js`. In `src/marks/`: `aakollegiet.js`, whose blocks are `SPLIT` and `STEPS` in `plan.js`; the map has two outlines without heights. There is no aerial photo of it here.
+- Banken, the food hall in Wormhus, has its plain name over the doors, as the user asked; no logo. Its tables stand at 1.72 m, the boards of the bridge.
+- A wall on a curve must run on behind the last pilaster: at Wormhus it stopped 20 cm short and one saw the sky through the house.
+- Left out: the sunken yard at Hejmdal, the drawings on Banken's panes, the inside of the food hall.
+- The city guide shows the new stadium, which is still being built: opening planned for 24 or 25 March 2027. Change that text (`src/guide-data.json`, `src/guide-en.json`) once it has opened.
+- Same day, 957 × 1149, each house shown and hidden in turn, twice: 19.7 to 33 ms without, 20.4 to 32.6 with; 0 to 2 ms more on average. 2 to 5 KB gzipped each, fetched once the houses stand. The Kollegiet leaves nothing behind. The start was not compared.
+- The map's own words are English always; the language button is for stories and names. `L` and the button "Random place" work from the open map, which then closes.
+
 ### Volume Village (31 December 2026)
 
 After five pictures from the user first of all, then Mapillary (`data/references/volume`, with `used.txt`); reference only. `src/marks/volume.js`; its axes (`site(s, n)`: along the house, out over the yard) and the lamps are `src/volume-plan.js`.

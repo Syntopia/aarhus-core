@@ -89,8 +89,13 @@ export const NAMED = {
   klostertorv: { ids: [107343714, 1444004227], at: [-70, 255], r: 40 },
   jaegergaard: { ids: [1543042, 108610284], at: [-456, -866], r: 62 },
   frederiks: { ids: [...run(1480642892, 1480642895), 1481054504, 1481162356, 546872266, 546872267, 939078622], at: [92, -730], r: 85 },
+  // five of data/references/NEXT-20-5.md, 1 January 2027; the fifth, Aarhus Kollegiet, stands in the outer town (src/marks/aakollegiet.js)
+  wormhus: { ids: [1411266551], at: [87, 17], r: 24 },
+  aarhusgaarden: { ids: [1013278530, 1013278531, 1013278532, 1013278533, 1013278534, 1013278535], at: [-88, 43], r: 42 },
+  officers: { ids: [51264504, 269597928, 269769159, 269769160], at: [-407, -274], r: 44 },
+  hejmdal: { ids: [10018807500, 10018807501], at: [254, 1073], r: 22 },
 };
 const ring = (x, y, r) => [Array.from({ length: 8 }, (_, i) => [x + r * Math.cos(i * Math.PI / 4), y + r * Math.sin(i * Math.PI / 4)])];
-export const TALL = [[486.6, 693.1, 3, 31], [360.9, -37, 4.5, 21], [243.5, -467.4, 6, 28.3], [-135.2, 235.5, 1.8, 32], [-619.4, 510.5, 4.6, 28], [-783.2, -209.3, 2, 24], [-840.6, -290, 5, 14.5], [-797.2, -238.5, 4, 9], [-10.4, -798, 26, 17.4], [298, -585, 8, 15.4], [-912.5, -423.7, 3, 11], [-909, -437, 4, 5.4], [-1039, -523, 5, 6]].map(([x, y, r, H]) => ({ r: ring(x, y, r), H, y: 0, roof: { flat: 1 } })); // the towers of Mejlborg, Toldboden and the baths, the spire of Vor Frue Kirke, the tower of Sankt Markus Kirke, the turret of Godsbanen, Jægergården, the brick house by Turbinehallen, the tower and two of the houses at Institut for (X)
+export const TALL = [[486.6, 693.1, 3, 31], [360.9, -37, 4.5, 21], [243.5, -467.4, 6, 28.3], [-135.2, 235.5, 1.8, 32], [-619.4, 510.5, 4.6, 28], [-783.2, -209.3, 2, 24], [-840.6, -290, 5, 14.5], [-797.2, -238.5, 4, 9], [-10.4, -798, 26, 17.4], [298, -585, 8, 15.4], [-912.5, -423.7, 3, 11], [-909, -437, 4, 5.4], [-1039, -523, 5, 6], [80.1, 15, 3.2, 24.5]].map(([x, y, r, H]) => ({ r: ring(x, y, r), H, y: 0, roof: { flat: 1 } })); // the towers of Mejlborg, Toldboden and the baths, the spire of Vor Frue Kirke, the tower of Sankt Markus Kirke, the turret of Godsbanen, Jægergården, the brick house by Turbinehallen, the tower and two of the houses at Institut for (X)
 // the car on the roof of Havnens Perle: x, y, heading, and the height its wheels stand at
 export const ROOFCAR = [679.36, 701.32, .886, 4.6];

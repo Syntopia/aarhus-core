@@ -348,6 +348,8 @@ export function details(mesh,source,options) {
   const normals=mesh.hairNormals??[];
   const skinTone=skinTint(options);
   const covered=['bob','long','curls','sweep'].includes(options.hairstyle);
+  // Only hair that hangs past the ear shades the sides of the neck.
+  const draped=options.hairstyle==='long'||(options.hairstyle==='bob'&&options.cutName!=='surfer');
   if(options.portrait||mesh.light)lashes(mesh,options,head);
   lining(mesh,corners,parts[1],head,options);
   const offset=mesh.count();
@@ -407,9 +409,9 @@ export function details(mesh,source,options) {
       if(globe)c=color(p.x>0?0xffffff:0xcbffff);
       // The unlit interior of a closed mouth shares the head's material.
       if(uv[1]<.31&&uv[0]<.19&&h<5)c.multiplyScalar(.043);
-      if(covered&&h<7&&!options.hat){
+      if(draped&&h<7&&!options.hat){
         const shade=clamp((5-h)*.3)*clamp((h+4.8)*.35)*clamp((9-z)*.2)*clamp((Math.abs(p.x)-2)*.44);
-        c.multiplyScalar(1-.39*shade);
+        c.multiplyScalar(1-.24*shade);
       }
       if(options.hat||covered){
         // Keep the original crown under the knit or the new hair shell.
@@ -473,7 +475,7 @@ export function details(mesh,source,options) {
           q.x*=base;
           q.z+=(q.z-neck.z-1)*(base-1);
         }
-        c.multiplyScalar(1-(options.straps?.05:.27)*blend);
+        c.multiplyScalar(1-(options.straps?.02:.13)*blend);
         if(options.straps&&options.body.f){
           const k=clamp((neck.y+3.21-q.y)/4.8);
           n.lerp(vec(q.x,1.3+2.38*k,q.z-neck.z-1).normalize(),blend*.92).normalize();

@@ -1212,6 +1212,22 @@ test('Figure studio fits both anatomical bases and keeps the game animation trac
       else panel++;
     }
     assert.ok(panel>100&&sleeve>50);
+    // A close cut must leave the exposed neck as light as a crop.
+    // Sample the jaw-to-collar band of the head atlas on both bases.
+    function neckTint(hairstyle){
+      const g=generate(rig,source,{...shirt,hairstyle});
+      const {uv,color}=g.attributes, {start,count}=g.groups[2];
+      const values=[];
+      for(const i of new Set(g.index.array.subarray(start,start+count))){
+        const row=(1-uv.getY(i))*320;
+        if(uv.getX(i)<1&&row>146&&row<185)values.push(color.getX(i));
+      }
+      assert.ok(values.length>0);
+      return values.reduce((a,b)=>a+b)/values.length;
+    }
+    const exposed=neckTint('crop');
+    for(const cut of ['pixie','back','curls'])assert.equal(neckTint(cut),exposed);
+    assert.ok(neckTint('long')<exposed);
     // Rays across the rear cuff must hit knit before the scalp. The old
     // ponytail socket used to stick through both layers of the fold.
     for(const face of [-1,1]) {

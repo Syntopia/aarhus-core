@@ -57,7 +57,7 @@ export function landmarks(city, mat, night) {
   }
 
   function cathedral() {
-    const all = city.buildings.filter(b => /Domkirke/.test(b.name || '')); all.forEach(b => b.dress = { wall: OLD, lay: L.brick }); const id = 253975939, t = B(id), Q = t.w, p = [150.4, 119.8], q = [146.6, 104.8], r = [159.2, 101.6], s = [163.1, 116.4], pick = c => { const w = Q.find(w => near(w, ...c)); return w ? [w[0], w[1]] : c; }, cor = [p, q, r, s].map(pick);
+    B(107438723).dress = { wall: hex('#9a4f3c'), lay: L.brick }; /* the old bank beside Wormhus: red brick, after the user's picture */ const all = city.buildings.filter(b => /Domkirke/.test(b.name || '')); all.forEach(b => b.dress = { wall: OLD, lay: L.brick }); const id = 253975939, t = B(id), Q = t.w, p = [150.4, 119.8], q = [146.6, 104.8], r = [159.2, 101.6], s = [163.1, 116.4], pick = c => { const w = Q.find(w => near(w, ...c)); return w ? [w[0], w[1]] : c; }, cor = [p, q, r, s].map(pick);
     eastEnd(shop); own([id], () => true); t.noRoof = true; const art = A.tower(false), clock = A.tower(true), stone = '#b9ab93';
     cor.forEach((a, i) => { const k = kit(a, cor[(i + 1) % 4]), W = k.L, c = W / 2, x = W / 15.5, west = !i, y0 = west ? 0 : 7;
       for (const e of [-2.1, 2.1]) { for (const o of [-.52, .52]) k.win(c + (e + o) * x, .78, 34.6, 36.3, { kind: 'round', cols: 1, rows: 1, lit: 0, deep: .5, frame: '#2a2321' }); k.ring(arch(c + e * x, 2.05, 34.5, 36.35), arch(c + e * x, 2.4, 34.5, 36.35), 0, .1, DARKB, L.brick); } k.win(c, .9, 41.4, 42.7, { kind: 'round', cols: 1, rows: 1, lit: 0, deep: .5, frame: '#2a2321' });

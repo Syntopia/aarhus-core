@@ -402,7 +402,7 @@ async function start() {
     const d = p => (p[0] - x) ** 2 + (p[1] - y) ** 2, ok = p => mode === 'fly' || (p.ok ??= car ? clear(p[0], p[1], p[3]) : world.dist(p[0], p[1], p[3]) > .6); return all.filter(p => d(p) < 6400).sort((p, q) => d(p) - d(q)).find(ok) || outer?.street(x, y) || undefined; };
   const arriveAt = t => travel(t[0], t[1], () => arriveNow(t)), arriveNow = t => { nave.cancel(); note('you', 'Went to ' + (t[4] || 'a street')); const [x, y, h, up] = t; if (tour.on) tour.free(true); if (mode === 'drive') clear(x, y, up) ? park(t) : go(x, y, h); else if (mode === 'walk') walker.stand(x, y, h, !!up); else { let z = world.height(x, y) + 24; while (solid(x, y, z)) z += 6; walker.hover(x, y, z, h, -.2); } };
   await stage('Drawing the street map', .85, 3, 3);
-  list = atlas({ loadGuide, city, deck, library: library.outline, places: PLACES, canvas: $('#map'), who, mode: () => mode, goal, go: arriveAt, visit, room: () => nave.where || nave.ledge }); for (const b of document.querySelectorAll('#modes button:not([data-guide])')) b.onclick = () => { if (b.dataset.tour !== undefined) { play(); b.blur(); return; } if (tour.on) tour.free(true); b.dataset.mode === 'drive' && mode === 'walk' ? getIn() : b.dataset.mode ? setMode(b.dataset.mode) : places(); b.blur(); }; const places = () => { walker.free(); if (!list.open) { gfx?.toggle(false); keys.clear(); } list.toggle(); if (list.open) note('you', 'Map opened'); }; $('#map').onclick = places; setMode('drive');
+  list = atlas({ loadGuide, lucky: () => lucky(), city, deck, library: library.outline, places: PLACES, canvas: $('#map'), who, mode: () => mode, goal, go: arriveAt, visit, room: () => nave.where || nave.ledge }); for (const b of document.querySelectorAll('#modes button:not([data-guide])')) b.onclick = () => { if (b.dataset.tour !== undefined) { play(); b.blur(); return; } if (tour.on) tour.free(true); b.dataset.mode === 'drive' && mode === 'walk' ? getIn() : b.dataset.mode ? setMode(b.dataset.mode) : places(); b.blur(); }; const places = () => { walker.free(); if (!list.open) { gfx?.toggle(false); keys.clear(); } list.toggle(); if (list.open) note('you', 'Map opened'); }; $('#map').onclick = places; setMode('drive');
   // The catalogue, layout and styles travel together, only at the first request.
   const guideButton = $('[data-guide]');
   let guide, loadingGuide, guideArrival;
@@ -452,10 +452,12 @@ async function start() {
   };
   guideButton.onclick = toggleGuide;
   async function lucky() {
-    if (tour.on || list.open || loadingGuide || bound) return;
+    if (tour.on || loadingGuide || bound) return;
     help(false);
     const ready = await loadGuide();
-    if (ready && !list.open && !tour.on && !ready.reading) ready.lucky();
+    if (!ready || tour.on || ready.reading) return;
+    if (list.open) list.toggle(false); // from the map too: it closes, and one flies there
+    ready.lucky();
   }
   // K stops the world but not the one who looks: one can turn round, walk or fly among those who stand still. They get a step of almost nothing (MOMENT, never 0: some divide by it),
   // and stay round the place where it was stopped (held.at), so that nobody is taken away or put down while one looks around
@@ -617,6 +619,7 @@ async function start() {
   raise(() => import('./arrest.js'), NAMED.arrest.ids); raise(() => import('./ceresplaza.js'), NAMED.ceresplaza.ids); raise(() => import('./kollegiet.js'), NAMED.kollegiet.ids); raise(() => import('./aeggepakkeriet.js'), NAMED.aeggepakkeriet.ids);
   raise(() => import('./gruppe38.js'), NAMED.gruppe38.ids); raise(() => import('./generationernes.js'), NAMED.generationernes.ids); raise(() => import('./pakhusene.js'), NAMED.pakhusene.ids); raise(() => import('./nordrekapel.js'), NAMED.nordrekapel.ids);
   raise(() => import('./knudstorv.js'), NAMED.knudstorv.ids); raise(() => import('./klostertorv.js'), NAMED.klostertorv.ids); raise(() => import('./jaegergaard.js'), NAMED.jaegergaard.ids); raise(() => import('./frederiks.js'), NAMED.frederiks.ids);
+  raise(() => import('./wormhus.js'), NAMED.wormhus.ids); raise(() => import('./officersbygningen.js'), NAMED.officers.ids); raise(() => import('./aarhusgaarden.js'), NAMED.aarhusgaarden.ids); raise(() => import('./hejmdal.js'), NAMED.hejmdal.ids);
   raise(() => import('./kampanilen.js'), NAMED.kampanilen.ids); raise(() => import('./nicolinehus.js'), NAMED.nicolinehus.ids);
   raise(() => import('./ostbane.js'), NAMED.ostbane.ids); raise(() => import('./meulengracht.js'), NAMED.meulengracht.ids); raise(() => import('./romerhus.js'), NAMED.romerhus.ids); raise(() => import('./ship.js'), NAMED.ship.ids); raise(() => import('./sejl.js'), NAMED.sejl.ids); raise(() => import('./bestseller.js'), NAMED.bestseller.ids);
   raise(() => import('./rutebil.js'), NAMED.rutebil.ids); raise(() => import('./streetfood.js'), NAMED.streetfood.ids); raise(() => import('./biograf.js'), NAMED.biograf.ids); raise(() => import('./connection.js'), NAMED.connection.ids);
