@@ -11,4 +11,5 @@ const doors = () => ({ name: 'doors', generateBundle(_, files) { const l = Objec
 const studio = () => ({ name: 'studio', apply: 'serve', hotUpdate({ file }) { if (this.environment.name !== 'client' || !/\/src\/people-lab\/[^?]*\.js$/.test(file)) return; this.environment.hot.send({ type: 'full-reload', path: '/people.html' }); return []; } });
 // At the root while developing; in the repository's folder on GitHub Pages. For another address: BASE=/ npm run build
 export default defineConfig(({ command, isPreview }) => ({ base: command === 'build' || isPreview ? process.env.BASE || '/aarhus-core/' : '/', plugins: [rapier(), figures(), studio()], optimizeDeps: { exclude: ['@dimforge/rapier3d'] },
+  build: { rolldownOptions: { input: ['index.html', 'people.html'] } },
   worker: { format: 'es', plugins: () => [rapier(), doors()] } })); // hall-work.js fetches only the room it is asked for

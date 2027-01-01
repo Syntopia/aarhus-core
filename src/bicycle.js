@@ -2,7 +2,7 @@
 // Measured in the pictures: the frame's angles, saddle, bars and carriers, for wheels of 28 inches. By rule: colours, who has brown leather and tyres, basket or carrier. No names on them.
 // Forward is +x. Both frames and everything one may carry are in one shape, and the shader folds away what this bike does not have, so all bikes are still one draw. The rider in people.js takes hold of the same places
 import * as THREE from 'three';
-import { C, box, merge, rod } from './props.js';
+import { C, box, merge, rod } from './prop-geometry.js';
 import { FADE } from './fade.js';
 import { BIKE } from './bicycle-plan.js';
 const { rear, front, hub, wheel, crank, seat, head, grip, grips } = BIKE, PAINT = '#ffffff', SKIN = '#ff0000', TYRE = '#00ff00', STEEL = '#aeb3b5', DARK = '#1b1d1e'; // the three pure ones are told apart in the shader

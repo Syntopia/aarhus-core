@@ -18,7 +18,7 @@ const KEY = 'aarhus-look', CUSTOM = KEY + '-custom', CSS = `#panel{position:fixe
 #quality-change strong{color:#ffb19e;white-space:nowrap}
 #quality-change button{font:inherit;background:#2c434b;color:white;border:1px solid #58717a;border-radius:5px;padding:4px 10px;margin-top:12px;cursor:pointer}
 @media(max-width:700px){#panel{left:12px;right:12px;top:12px;width:auto;max-height:55vh}}`;
-export const remembered = () => { try { let o = regrade(upgradeLow(JSON.parse(localStorage.getItem(KEY)) || {})); if (small() && !o.small) o = { ...PRESETS.Low, light: 2 }; /* a phone or tablet starts light, also one that has settings from before tablets counted */ const out = {}; for (const k in DEFAULTS) if (typeof o[k] === typeof DEFAULTS[k] && (typeof o[k] !== 'number' || isFinite(o[k]))) out[k] = o[k]; if (out.fine === undefined && small()) out.fine = false; /* saved before there was a choice */ if (o.light !== 2) for (const k of ['bloomStrength', 'bloomFrom', 'spill', 'exposure']) delete out[k]; /* saved before the night was relit: these no longer mean the same */ out.view = 0; out.split = false; if (out.curve !== undefined && !CURVES[out.curve]) out.curve = 0; return out; } catch { return {}; } };
+export const remembered = () => { try { let o = regrade(upgradeLow(JSON.parse(localStorage.getItem(KEY)) || {})); if (small() && !o.small) o = { ...PRESETS.Low, light: 2 }; /* a phone or tablet starts light, also one that has settings from before tablets counted */ const out = {}; for (const k in DEFAULTS) if (typeof o[k] === typeof DEFAULTS[k] && (typeof o[k] !== 'number' || isFinite(o[k]))) out[k] = o[k]; if (out.fine === undefined && small()) out.fine = false; /* saved before there was a choice */ if (o.light !== 2) for (const k of ['bloomStrength', 'bloomFrom', 'spill', 'exposure']) delete out[k]; /* saved before the night was relit: these no longer mean the same */ if (!(o.presetVersion >= 6)) delete out.characters; /* saved while the old people were the default, so nobody had chosen them */ out.view = 0; out.split = false; if (out.curve !== undefined && !CURVES[out.curve]) out.curve = 0; return out; } catch { return {}; } };
 
 export function panel(s, { apply, switchGraphics, world, hardware, button }) {
   document.head.append(Object.assign(document.createElement('style'), { textContent: CSS })); const el = Object.assign(document.createElement('section'), { id: 'panel', hidden: true }); el.setAttribute('aria-label', 'Graphics'); document.body.append(el);
@@ -33,7 +33,7 @@ export function panel(s, { apply, switchGraphics, world, hardware, button }) {
     if (quality(s) === 'Custom') custom = picture(s);
     try {
       if (custom) localStorage.setItem(CUSTOM, JSON.stringify(custom));
-      localStorage.setItem(KEY, JSON.stringify({ ...s, presetVersion: 5, light: 2, small: small() }));
+      localStorage.setItem(KEY, JSON.stringify({ ...s, presetVersion: 6, light: 2, small: small() }));
     } catch { /* private window: settings last until reload */ }
   };
   const changed = k => { apply(k); commit(); };
@@ -132,6 +132,7 @@ export function panel(s, { apply, switchGraphics, world, hardware, button }) {
   add('p', { className: 'stats', textContent: 'Edits are saved as Custom. Choose a preset to reset the picture.' });
   const reload = add('button', { className: 'stats', textContent: 'Reload to apply detail changes', onclick: () => location.reload() });
   syncs.push(() => { reload.hidden = lean.on === !s.fine && lean.packed === s.packed; });
+  choose('Characters', 'characters', index(['Original', 'Procedural']));
   tick('Before | after', 'split'); choose('Show', 'view', index(VIEWS));
   add('h3', { textContent: 'Tone' }); choose('Tone mapping', 'curve', index(CURVES)); tick('Eye adapts', 'eye'); slide('Exposure', 'exposure', .3, 2.5, .05); slide('Contrast', 'contrast', .7, 1.4, .02); slide('Saturation', 'saturation', 0, 1.6, .02); slide('Warmth', 'warmth', -1, 1, .05);
   add('h3', { textContent: 'Ambient occlusion' }); tick('On', 'ao'); slide('Strength', 'aoStrength', 0, 3, .05); slide('Radius', 'aoRadius', .2, 5, .1, ' m'); slide('Distance', 'aoFar', 20, 400, 10, ' m'); slide('Directions', 'aoSlices', 1, 6, 1); slide('Steps', 'aoSteps', 2, 10, 1); tick('Full resolution', 'aoFull');

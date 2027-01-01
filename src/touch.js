@@ -22,7 +22,7 @@ const BUTTONS = [
 const MENU = [
   ['Map', icon('M9 4L3 6.500v13L9 17l6 3 6-2.500v-13L15 7zM9 4v13M15 7v13'), '[data-map]'], ['Tour', icon('M4 6h11v12H4zM15 10l5-3v10l-5-3'), '[data-tour]'], ['Camera', icon(EYE), 'KeyC', 1], ['Back to road', icon('M5 5v5h5M5 10a8 8 0 1 1-1 5'), 'KeyR'],
   ['Drive', icon('M4 16v-4l2-5h12l2 5v4zM4 12h16M6 16v2.500M18 16v2.500'), '[data-mode=drive]'], ['Walk', icon('M13 3.500v.1M12 8l-1 6 3 3 1 4M11 14l-3 7M12 8l-4 2-1 3M12 8l3 3 3 .5'), '[data-mode=walk]'], ['Fly', icon('M3 11l18-7-7 17-3-7z'), '[data-mode=fly]'], ['Sound', '', '[data-do=sound]', 1], ['Radio', '', '[data-do=radio]', 1], ['Next song', icon('M7 6l8 6-8 6zM17 6v12'), 'KeyJ', 1],
-  ['Landmark labels', '', '[data-guide]'], ['Time and weather', '', '[data-do=air]'], ['Help', '', '[data-do=help]'], ['Full screen', '', '[data-do=full]'],
+  ['Pause', icon('M8 5v14M16 5v14'), 'KeyK'], ['Landmark labels', '', '[data-guide]'], ['Time and weather', '', '[data-do=air]'], ['Help', '', '[data-do=help]'], ['Full screen', '', '[data-do=full]'],
 ];
 const CSS = `canvas{touch-action:none}html{touch-action:manipulation}#touch,#more,#sheet,#told{display:none}body.touch :is(#fps,#panel,#graph,#map,#modes,#tools){display:none!important}body.touch{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 body.touch #touch{display:block;position:fixed;left:0;right:0;bottom:0;height:0;z-index:2}body:is(.map-open,.panel-open) :is(#touch,#more,#sheet){display:none!important}

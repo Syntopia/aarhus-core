@@ -19,13 +19,37 @@ export async function windowFolk(renderer, cast) {
   // at full size fine enough to need no smoothing of edges: smaller copies (mipmaps) do that
   const px = lean.on ? 128 : 256, sheet = new THREE.WebGLRenderTarget(8 * px, 6 * px, { colorSpace: THREE.SRGBColorSpace, samples: lean.on ? 2 : 0, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), m4 = new THREE.Matrix4(), clear = new THREE.Color();
   // everybody has a fixed place; only the time in their loop changes
-  const loop = (i, kind) => cast[i].clips.find(c => c.kind === kind), all = [], add = (i, x, row, turn, at, n, secs) => { const m = kinds[i], k = m.count++; m.setMatrixAt(k, m4.makeRotationY(turn).setPosition(x, row * CH + .01, 0)); all.push({ a: m.geometry.attributes.aPose, k, at, n, secs }); };
+  const group = new THREE.Group(); scene.add(group);
+  const loop = (i, kind) => cast[i].clips.find(c => c.kind === kind), all = [], add = (i, x, row, turn, at, n, secs) => { const m = kinds[i], k = m.count++; m.setMatrixAt(k, m4.makeRotationY(turn).setPosition(x, row * CH + .01, 0)); all.push({ m, a: m.geometry.attributes.aPose, source: cast[i], x, y: row * CH + .01, rotation: new THREE.Quaternion().setFromRotationMatrix(m4), pose: row === 2 ? 'sit' : 'walk', pBase: at, pN: n, secs }); };
   WHO.forEach((i, j) => add(i, (j + .5) * WIDE, 0, 0, 0, 20, cast[i].stride / PACE[j])); for (let i = 0; i < 8; i++) { const l = loop(i, DOES[i]); add(i, (i + .5) * CW, 1, -Math.PI / 2 + (i % 3 - 1) * .45, l.at, l.n, l.len); }
   for (let j = 0; j < SEATED; j++) { const l = loop(7 - j, 'sit'), x = (j + .5) * CW - .195; add(7 - j, x, 2, 0, l.at, l.n, l.len * (1 + .07 * j)); for (const q of chairs) q.setMatrixAt(q.count++, m4.makeTranslation(x, 2 * CH + .01, 0)); }
-  R.uWalk.value.forEach((v, j) => v.set(cast[WHO[j]].stride, PACE[j])); R.uPeople.value = sheet.texture; await renderer.compileAsync(scene, cam);
-  return () => {
-    for (const p of all) { p.a.setXYZ(p.k, p.at, p.n, W.wTime.value / p.secs % 1); p.a.needsUpdate = true; }
+  R.uWalk.value.forEach((v, j) => v.set(cast[WHO[j]].stride, PACE[j])); R.uPeople.value = sheet.texture;
+  let last = -Infinity, previous;
+  const draw = () => {
+    const population = cast.population;
+    // The new people are on their way: nobody rather than somebody else
+    if (cast.modern && !population) { R.uFolk.value = -1; return; }
+    // Windows share a small animated image. Refresh at most 25 times a
+    // second in procedural mode, and immediately on a change of cast.
+    const now = W.wTime.value;
+    if (population && previous === population && now >= last && now-last < .04) return;
+    previous = population;
+    last = now;
+    population?.begin(group);
+    for (const m of kinds) m.count = 0;
+    for (const p of all) {
+      p.pPh = W.wTime.value / p.secs % 1;
+      if (population?.draw(group, p, p.source, p.pose, p.pPh, p.x, p.y, 0, p.rotation, 18, false) || cast.modern) continue;
+      const i = p.m.count++;
+      p.a.setXYZ(i, p.pBase, p.pN, p.pPh);
+      p.a.needsUpdate = true;
+      p.m.setMatrixAt(i, m4.makeRotationFromQuaternion(p.rotation).setPosition(p.x, p.y, 0));
+      p.m.instanceMatrix.needsUpdate = true;
+    }
+    population?.end();
     const was = renderer.getRenderTarget(), alpha = renderer.getClearAlpha(), auto = renderer.autoClear, shade = renderer.shadowMap.autoUpdate; renderer.getClearColor(clear); renderer.shadowMap.autoUpdate = false; renderer.autoClear = true; renderer.setClearColor(0, 0); renderer.setRenderTarget(sheet); renderer.render(scene, cam);
-    renderer.setRenderTarget(was); renderer.setClearColor(clear, alpha); renderer.autoClear = auto; renderer.shadowMap.autoUpdate = shade; R.uFolk.value = 1;
+    renderer.setRenderTarget(was); renderer.setClearColor(clear, alpha); renderer.autoClear = auto; renderer.shadowMap.autoUpdate = shade; R.uFolk.value = population ? 2 : 1;
   };
+  if (cast.population) { cast.population.begin(group); for (const p of all) cast.population.draw(group, p, p.source, p.pose, 0, p.x, p.y, 0, p.rotation, 18, false); cast.population.end(); } /* some of them stand there, so that their shaders are made too */ await renderer.compileAsync(scene, cam);
+  return draw;
 }

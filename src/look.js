@@ -15,7 +15,7 @@ export const DEFAULTS = {
   curve: 0, exposure: 1.05, contrast: 1, saturation: 1.04, warmth: 0, vignette: .22, sharpen: .25, grain: .05, eye: true,
   ao: true, aoStrength: 1.15, aoRadius: 1.8, aoFar: 160, aoSlices: 3, aoSteps: 4, aoFull: false,
   bloom: true, bloomStrength: .07, bloomFrom: 1,
-  taa: true, fine: true, packed: true, physics: true, autoScale: false, scale: 1.5, samples: 4, shadows: true, shadowSize: 3072, fov: 58, fog: 1, rooms: true, glass: 1, city: 1, relief: 1, spill: 1, sound: .7, camShake: 1, camSwing: 1, dolly: 0, view: 0, split: false,
+  taa: true, fine: true, packed: true, physics: true, characters: 1, autoScale: false, scale: 1.5, samples: 4, shadows: true, shadowSize: 3072, fov: 58, fog: 1, rooms: true, glass: 1, city: 1, relief: 1, spill: 1, sound: .7, camShake: 1, camSwing: 1, dolly: 0, view: 0, split: false,
 };
 const oldLow = { fine: false, taa: true, scale: 1, samples: 2, ao: true, aoSlices: 2, aoSteps: 3, aoFull: false, bloom: false, shadowSize: 2048 };
 export const PRESETS = {
@@ -26,7 +26,7 @@ export const PRESETS = {
 export const matchesPreset = (settings, preset) => Object.entries(preset).every(([key, value]) => settings[key] === value);
 // Preset buttons also reset adjustments such as exposure and sharpen. Driving,
 // camera motion and audio preferences are independent of picture quality.
-const pictureKeys = Object.keys(DEFAULTS).filter(k => !['physics', 'camShake', 'camSwing', 'dolly', 'sound'].includes(k));
+const pictureKeys = Object.keys(DEFAULTS).filter(k => !['physics', 'characters', 'camShake', 'camSwing', 'dolly', 'sound'].includes(k));
 export const picture = settings => Object.fromEntries(pictureKeys.map(k => [k, settings[k] ?? DEFAULTS[k]]));
 export const quality = settings => Object.keys(PRESETS).find(n => matchesPreset(settings, picture(PRESETS[n]))) || 'Custom';
 // Upgrade only an exact match saved by the old panel. Keep unrelated choices (camera, sound, etc.).

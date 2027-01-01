@@ -325,7 +325,7 @@ The user's list `data/references/NEXT-20.md`, after pictures from the user first
 
 - In the inner town, wired like the named houses: `hotels.js` (Hotel Ritz and The Mayor), `rutebil.js` (the bus station), `streetfood.js`, `romerhus.js`, `bestseller.js`, `connection.js` (the fountain Endless Connection), `ostbane.js`, `biograf.js`, `meulengracht.js`, `sejl.js`, `ship.js`. The two hotels are built at the start and not later, since the game begins before them. In `src/marks/`: `viby.js`, `ringgadebroen.js`, `blixens.js`, `ole-roemer.js`, `skansen.js` (also Skansepalæet), `skole.js` (Frederiksbjerg Skole), `marselis.js`, `bunkeren.js`, `travbane.js`.
 - Skansepalæet's name stands on another house in OpenStreetMap than the one in the pictures; the right one was found by its numbers in Heibergsgade.
-- In the kit the first `k.wall` after a set of windows cuts all openings so far and uses them up: windows, their wall, the next windows, their wall.
+- In the kit `k.wall` cuts out the openings drawn so far that lie in it; those that lie elsewhere wait for their own wall (since 1 January 2027; before that the first wall took them all and turned inside out, as at Hotel Ritz).
 - Ringgadebroen stands on arches of its own (`ARCHED` in `src/marks/plan.js`), so `scripts/raise.mjs` leaves out its plain pillars and gives roadways and pavements one even profile; each by itself they lay up to 1.3 m apart. In reality the bridge is some metres higher.
 - Where two raised streets cross high above each other, the upper one counts (`look` in `src/over.js`). Until 31 December 2026 it was the one whose middle was nearer, so at eleven crossings whoever was on the bridge could come down to the street below, and the railing had a gap (`goesOn`). `npm test` checks the bridge.
 - `BARE` in `plan.js` now keeps scattered trees away too, not only cars; `YARDS` counts in a tile's stamp.
@@ -710,6 +710,16 @@ Built 28 December 2026 after two pictures from the user.
 - Measured in the pictures: the frame. By rule: colours, baskets, who has brown leather.
 - Same day, before and after in turn: 19.2 to 40.9 and 19.1 to 40.5 ms.
 
+## Who walks in the streets
+
+The people of `src/people-lab/` (see `docs/FIGURES.md`) are the default since 1 January 2027; the eight older bodies of `src/people.js` are drawn **only** for whoever picks "Original" (the user's wish), or if the worker cannot start at all.
+
+- `alive.cast.modern` says which set counts. While somebody new is being made nobody is drawn there, and then they fade in: never draw the old body as a stand-in. A new crowd must check it too, as `src/guests.js` does. `uFolk` −1 means nobody behind the windows.
+- The worker is hired at the very start (`sew` in main.js) and makes `CROWD` strangers while the town is built; afterwards 24 are kept in stock (8 on phones). Whoever comes into view for the first time takes one. After a jump, when the stock is empty, those nobody uses any more are given out again. On phones they are made after the houses. The start waits at most 0.5 s for them.
+- The old bodies are still loaded: routes, poses and textures go by them.
+- "Unique persons" on the loading page is the estimate under "The figures on the start screen". Each has a number of their own and looks worked out from it.
+- Same day, finished build, before and after in turn, seven loads each on a busy computer: medians 4.9 and 5.5 s, in the calmest three pairs 4.8 and 5.1. Hiring the worker later made it no faster. Time per picture with the old 58.6 and 55.7 ms, with the new 59.5 and 54.4.
+
 ## Covers, drains and road arrows
 
 Built 1 January 2027 after pictures from the user and five open photos from Aarhus on Wikimedia Commons (`data/references/iron`, with `credits.json`; reference only).
@@ -831,6 +841,8 @@ Built 30 December 2026 at the user's wish, to look less like a game. Judged agai
 The menu: Map and Tour first, then Drive, Walk and Fly; help, sound, full screen and bug report are icons at the top right (`#tools`). Time and weather share one button that opens a small panel with a row for each (`src/air.js`, 30 December 2026, the user's wish: two icons that only stepped on were unclear); `T` and `V` still step. Phones open the same panel from their menu. Help is closed at the start (`H`); its lines are in `HELP` in main.js.
 
 Space jumps while walking (`leap` in `src/foot.js`): about half a metre, once for each press, indoors too.
+
+`K` pauses (`freeze` in main.js, 1 January 2027, the user's wish): traffic, people, trams, water, loose things, visitors in the rooms and the Tour stand still, and the sound is off, but one can still look round, walk and fly. What moves by itself gets the step `MOMENT` (a millionth of a second, never 0, since some divide by it) and the clock less `lost`; traffic stays round `held.at`, so nobody is taken away. A new thing that moves must use `step`, not `real`. The car goes on at the speed it had. A jump to another place, or starting the Tour, ends the pause. `window.PAUSE` is the other one, for tests: it stops the player too.
 
 Three modes, `E` walk (or into the car beside one), `X` fly, `C` changes the camera in the car. `src/foot.js` holds walking and flying, `src/places.js` the special places (the first nine have a number key) and `src/map.js` the map: small in the corner, large when clicked or with `P`.
 

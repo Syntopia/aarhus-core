@@ -21,6 +21,10 @@ npm install
 npm run dev
 ```
 
+Press **G** and use **Characters** to switch between **Procedural** (default) and **Original**. Procedural mode generates a distinct appearance for each pedestrian, cyclist and visitor. The setting is saved in this browser.
+
+Open [Figure studio](people.html) at `/people.html` on the dev server to compare two parametric pedestrians on the same animation. The [studio guide](docs/FIGURES.md) covers the controls, the character files and the mesh generator.
+
 Press **L** for **I feel lucky** to fly to a random hand-modelled building. Its city guide card opens on arrival. Press **L** again or select **Næste** to visit another building. For a particular place, open the map with **P**, select **City guide** and choose **Flyv derhen** on its card. Indoor artworks open on foot. **I** toggles nearby landmark labels.
 
 The city guide starts in Danish. Choose **English** or **Dansk** on a card, or **EN** or **DA** on the guide map. Your browser remembers the language for cards, labels and map results. Search accepts names in either language.

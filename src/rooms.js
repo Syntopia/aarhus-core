@@ -44,7 +44,7 @@ export function shopRoom(t, r = 0) {
   return ROOM[m ? m[0] : ['clothes', 'gifts', 'furniture', 'office'][r * 4 | 0]];
 }
 const V4 = f => ({ value: K.map(k => new THREE.Vector4(...f(k))) }), blank = new THREE.DataArrayTexture(new Uint8Array(4 * N), 1, 1, N); blank.needsUpdate = true;
-export const R = { uRoomLayers: { value: 3 }, uGoods: { value: blank }, uGS: { value: SIZES }, uRF: V4(k => k[1]), uRM: V4(k => k[2]), uRW: V4(k => [k[3], k[4], k[5], k[6]]), uRL: V4(k => k.slice(7)), uPeople: { value: null }, uWalk: { value: FOLK.who.map(() => new THREE.Vector2(1.4, 1)) }, uFolk: { value: 0 }, uGlass: { value: 1 }, uRooms: { value: 1 }, ...broken };
+export const R = { uRoomLayers: { value: 3 }, uGoods: { value: blank }, uGS: { value: SIZES }, uRF: V4(k => k[1]), uRM: V4(k => k[2]), uRW: V4(k => [k[3], k[4], k[5], k[6]]), uRL: V4(k => k.slice(7)), uPeople: { value: null }, uWalk: { value: FOLK.who.map(() => new THREE.Vector2(1.4, 1)) }, uFolk: { value: 0 /* -1: nobody, 1: on the sheet, 2: the new people */ }, uGlass: { value: 1 }, uRooms: { value: 1 }, ...broken };
 
 // needs NOISE and WET (weather.js) before it
 export const ROOMS = `
@@ -52,16 +52,24 @@ uniform int uRoomLayers;
 uniform mediump sampler2DArray uGoods;uniform float uGS[${N}],uFolk,uGlass,uRooms;uniform sampler2D uPeople;uniform vec2 uWalk[5];uniform vec4 uRF[${K.length}],uRM[${K.length}],uRW[${K.length}],uRL[${K.length}];
 vec4 good(float L,vec2 q,float turn,float fp){float s=uGS[int(L+.5)];vec2 u=vec2(q.x*turn/s+.5,q.y/s);if(u.x<=0.||u.x>=1.||u.y<=0.||u.y>=1.)return vec4(0.);return textureLod(uGoods,vec3(u,L),clamp(log2(fp*float(textureSize(uGoods,0).x)/s)-.25,0.,7.));}
 // a person from the sheet: at = the middle of their place on it, in metres, row = 0 walking, 1 standing, 2 sitting, wide = half the place. q = metres from between the feet
-vec4 folk(float at,float row,float wide,vec2 q,float turn,float fp){float x=q.x*turn;if(abs(x)>=wide-.01||q.y<=.006||q.y>=2.08)return vec4(0.);vec4 b=textureLod(uPeople,vec2((at+x)/8.4,(row+q.y/2.1)/3.),clamp(log2(fp*float(textureSize(uPeople,0).x)/8.4)-.4,0.,4.));return vec4(b.rgb/max(b.a,.02),b.a);}
+// Give the occupants of each window their own proportions and dyes without
+// a mesh per room. Keep seats and tables at a fixed height.
+vec4 folk(float at,float row,float wide,vec2 q,float turn,float fp,float seed){
+if(uFolk>1.5 && row<1.5)q*=vec2(.90+.20*h11(seed),.96+.08*h11(seed*3.1));
+float x=q.x*turn;if(abs(x)>=wide-.01||q.y<=.006||q.y>=2.08)return vec4(0.);vec4 b=textureLod(uPeople,vec2((at+x)/8.4,(row+q.y/2.1)/3.),clamp(log2(fp*float(textureSize(uPeople,0).x)/8.4)-.4,0.,4.));if(uFolk>1.5 && q.y>.77 && q.y<1.41-.37*step(1.5,row)){
+  vec3 dye=vec3(h11(seed*2.9),h11(seed*4.1),h11(seed*5.7));
+  b.rgb*=.55+.9*dye;
+}
+return vec4(b.rgb/max(b.a,.02),b.a);}
 // one row of things (mannequins: sixteen outfits, each window goes through them with its own odd step, so neighbours differ): the row is divided into places, chance decides what stands in each.
 // Wide places, where people sit and stand, are fitted between the side walls (wall = how far they stand outside the pane, and from each other), so that no wall cuts anybody in half
 vec4 row(vec4 list,float w,vec2 wall,vec2 q,float base,float sd,float fp,float full){float x=q.x/w+h11(sd*3.3);if(w>1.55){w=wall.y/max(1.,floor(wall.y/w));x=(q.x+wall.x)/w;}float i=floor(x);if(h11(i*3.17+sd*1.31)>full)return vec4(0.);float L=list[int(h11(i*7.7+sd*2.1+.5)*3.999)],r=h11(sd*1.7+i*1.9);if(L<0.)return vec4(0.);if(L<6.){L=mod((i+floor(h11(sd*4.7)*16.))*(3.+2.*floor(h11(sd*8.3+.6)*6.)),16.);if(L>5.5)L+=${FIRST - 6}.;}else if(L<12.)L=6.+mod(i+floor(h11(sd*2.9)*6.),6.);
-if(L>5.5&&L<13.5&&uFolk>.5){float x0=(fract(x)-.5)*w;vec2 p=vec2(x0,q.y-base);if(L<11.5){float j=mod(3.*i+floor(h11(sd*2.9)*7.999),8.);return folk((j+.5)*1.05,1.,.525,vec2(x0+(r-.5)*max(0.,w-1.05)*.5,p.y),r>.5?-1.:1.,fp);} // somebody waits, talks or phones
-float j=mod(2.*i+floor(h11(sd*2.3)*5.999),6.),k=mod(j+1.,6.); /* neighbours are never the same */ bool right=x0>0.;return folk(((right?k:j)+.5)*1.05,2.,.535,vec2(x0-(right?.525:-.525),p.y),right?-1.:1.,fp);} // two at a table
+if(L>5.5&&L<13.5&&uFolk<-.5)return vec4(0.);if(L>5.5&&L<13.5&&uFolk>.5){float x0=(fract(x)-.5)*w;vec2 p=vec2(x0,q.y-base);if(L<11.5){float j=mod(3.*i+floor(h11(sd*2.9)*7.999),8.);return folk((j+.5)*1.05,1.,.525,vec2(x0+(r-.5)*max(0.,w-1.05)*.5,p.y),r>.5?-1.:1.,fp,sd+i*1.73);} // somebody waits, talks or phones
+float j=mod(2.*i+floor(h11(sd*2.3)*5.999),6.),k=mod(j+1.,6.); /* neighbours are never the same */ bool right=x0>0.;return folk(((right?k:j)+.5)*1.05,2.,.535,vec2(x0-(right?.525:-.525),p.y),right?-1.:1.,fp,sd+i*3.7+(right?.27:.0));} // two at a table
 float turn=(L>22.5&&L<24.5)||(L>25.5&&L<26.5)?1.:r>.5?-1.:1.;return good(L,vec2((fract(x)-.5)*w+(r-.5)*max(0.,w-uGS[int(L+.5)])*.5,q.y-base),turn,fp);}
 // somebody who walks through the room, now and then: in through the door in one side wall, out through the other (E = how far the walls stand outside the pane). The feet follow the way walked
-vec4 passer(vec2 p,vec2 z,float E,float lo,float sd,float fp,bool home){float P=home?41.:17.+14.*h11(sd*1.9),n=wTime/P+h11(sd*4.3),k=floor(n),h=h11(k*2.3+sd*1.7);if(h>(home?.4:.72))return vec4(0.);float v=.72+.3*h11(k+sd),x=fract(n)*P*v-E-.9,to=h11(k*5.1+sd)>.5?1.:-1.;
-if(uFolk>.5){float j=min(4.,floor(h11(k*3.7+sd*2.2)*5.));vec2 g=uWalk[int(j)];x=fract(n)*P*g.y+g.x*(fract((k-h11(sd*4.3))*P*g.y/g.x)-3.);/* everybody of one kind is in step with the sheet, so they set out where that step falls */if(x>z.x+E+.9)return vec4(0.);return folk((j+.5)*1.68,0.,.84,vec2(p.x-(to<0.?z.x-x:x),p.y-lo),to,fp);}
+vec4 passer(vec2 p,vec2 z,float E,float lo,float sd,float fp,bool home){if(uFolk<-.5)return vec4(0.);float P=home?41.:17.+14.*h11(sd*1.9),n=wTime/P+h11(sd*4.3),k=floor(n),h=h11(k*2.3+sd*1.7);if(h>(home?.4:.72))return vec4(0.);float v=.72+.3*h11(k+sd),x=fract(n)*P*v-E-.9,to=h11(k*5.1+sd)>.5?1.:-1.;
+if(uFolk>.5){float j=min(4.,floor(h11(k*3.7+sd*2.2)*5.));vec2 g=uWalk[int(j)];x=fract(n)*P*g.y+g.x*(fract((k-h11(sd*4.3))*P*g.y/g.x)-3.);/* everybody of one kind is in step with the sheet, so they set out where that step falls */if(x>z.x+E+.9)return vec4(0.);return folk((j+.5)*1.68,0.,.84,vec2(p.x-(to<0.?z.x-x:x),p.y-lo),to,fp,sd+k*2.2);}
 if(x>z.x+E+.9)return vec4(0.);if(to<0.)x=z.x-x;float s=x*4.2;return good(6.+floor(h11(k*3.7+sd*2.2)*5.99),vec2(p.x-x+.018*sin(s)*(p.y-lo),p.y-lo-.022*abs(cos(s))),to,fp);}
 vec3 boards(vec2 p,float sd){float h=h11(sd*2.9);vec3 c=h<.5?mix(vec3(.30,.18,.10),vec3(.46,.33,.21),h*2.):mix(vec3(.30,.29,.28),vec3(.52,.50,.46),h*2.-1.);return c*(h<.5?.8+.35*h21(vec2(floor(p.x*7.),floor(p.y*.7+h21(vec2(floor(p.x*7.),3.))))):.93+.1*step(.5,fract((floor(p.x*2.)+floor(p.y*2.))*.5)));}
 // o = where the line of sight passes the glass (metres from its lower left corner), d = its direction per metre of depth

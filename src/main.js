@@ -97,6 +97,7 @@ import { CABIN } from './cabin.js';
 import { bodyMaterial, carsFrom, repaint, setCarEnv, streetReflection, plates } from './cars.js';
 import { showCompilation, waitForPicture } from './loading.js';
 
+const CROWD = 64; // new people sewn while the town is built: about as many as one sees at the start
 const $ = s => document.querySelector(s);
 function loadCount(n, of) { $('#load-count').textContent = of ? n + '/' + of : ''; }
 // Give the browser a chance to paint before starting each block of geometry.
@@ -132,6 +133,9 @@ async function start() {
   await stage('Unpacking the map', .1);
   // several workers make surfaces, ground, houses and people meanwhile (crew.js). What comes in after the start is added one piece per picture
   let farOff = () => {}; const hillside = [], lowland = [], team = crew(packed, job => LOG.detail('last piece in: ' + job)), late = [], needs = p => Promise.race([team.failed, p]), store = storehouse(); let ready = false; const arrive = f => ready ? late.push(f) : f();
+  // The people of people-lab are sewn by a worker of their own while the town is being built, so that those in view stand there in the first picture. Not on phones, where they come after the houses
+  const sew = n => import('./people-lab/population.js').then(m => ({ ...m.hire(n), population: m.population })), atMost = (p, ms) => Promise.race([p, new Promise(ok => setTimeout(ok, ms))]);
+  let hands = S.characters === 1 && !lean.level ? sew(CROWD) : null; hands?.catch(() => {}); // from the very start: hired later, it was in the way of those who build the houses
   const crowd = []; let join = p => crowd.push(p); let left = CAST.length, allHere; const folk = new Promise(ok => { allHere = ok; }); team.people(CAST, p => { if (!p.error) join(p); if (!--left) allHere(); });
   const COUNT = packed.city.tiles, city = unite(packed.city, await Promise.all(packed.tiles.map(t => openText(t.text)))), [GW, GH, CELL] = city.grid, [X0, Y0] = city.frame, cells = await gridOf(packed.tiles, COUNT, city.grid), home = START, NEAR = 330;
   // the ground comes in tiles too, nearest first; the start needs those within NEAR metres
@@ -268,7 +272,7 @@ async function start() {
   await stage('Preparing vehicles', .76, 1, 3);
   const garage = carsFrom(await team.take('cars'));
   await stage('Setting up traffic and people', .81, 2, 3);
-  const alive = life(city, world, garage, things.solid, night); scene.add(alive.group); alive.agents.rail = letbane; { const l = alive.agents.lights = signals(city, night, things.put, things.solid); scene.add(l.group); const b = []; things.lightPosts(city.props.signals, city.props.men, l.standing, b); things.block.push(...b); world.block.push(...b); } const splash = wetRoad(alive.types, night); scene.add(splash.group); mirrorCars();
+  const alive = life(city, world, garage, things.solid, night); alive.cast.modern = S.characters === 1; if (alive.cast.modern) rooms.uFolk.value = -1; scene.add(alive.group); alive.agents.rail = letbane; { const l = alive.agents.lights = signals(city, night, things.put, things.solid); scene.add(l.group); const b = []; things.lightPosts(city.props.signals, city.props.men, l.standing, b); things.block.push(...b); world.block.push(...b); } const splash = wetRoad(alive.types, night); scene.add(splash.group); mirrorCars();
   let bent = null; const hits = new Map(), hitAt = b => Math.floor(b[0] / 6) + ',' + Math.floor(b[1] / 6); hits.add = l => { for (const b of l) { const q = hitAt(b); hits.has(q) || hits.set(q, []); hits.get(q).push(b); } }; hits.remove = (l, broke) => { if (!broke) bent?.forget(l); for (const b of l) { const q = hitAt(b), at = hits.get(q), i = at ? at.indexOf(b) : -1; if (i < 0) continue; at.splice(i, 1); if (!at.length) hits.delete(q); } }; hits.add(world.block); hits.near = (x, y) => hits.get(Math.floor(x / 6) + ',' + Math.floor(y / 6)); alive.agents.things = hits; // people on foot walk round these: manners.js
 
   // ---------- the car ----------
@@ -357,7 +361,7 @@ async function start() {
       stir() { const q = who(); for (let i = 0; i < 3; i++) { alive.tick(.05, q, camera); maps.tick(q.x, q.y, .02); } },
       // the way is free when a clip begins: traffic in the car's lane, and people where one drives, walks or flies low
       clear(o, c) { const near = (a, r, low) => { for (let k = 0; k < o.n; k += 12) if ((!low || o.z[k] < 3.2) && Math.hypot(a.x - o.x[k], a.y - o.y[k]) < r) return true; return false; }, A = alive.agents; if (c.how === 'drive') for (const l of [A.cars, A.bikes]) for (const a of l) if (a.p && !a.staged && near(a, Math.max((large(a.type) ? 9 : 5) + (c.wide || 0), c.empty || 0))) a.p = null; for (const a of A.walkers) if (a.p && (near(a, c.wide || 2.2, c.how === 'fly') || c.film && Math.hypot(a.x - c.film[0], a.y - c.film[1]) < 18)) a.p = null; } } });
-  const play = () => tour.on ? tour.free(false) : tour.start();
+  const play = () => { freeze(false); tour.on ? tour.free(false) : tour.start(); };
   const easeBack = dt => { if (!ease) return; ease.k = Math.min(1, ease.k + dt / 4); const to = lookOf(time, wx); if (ease.k >= 1) { ease = null; showLook(to); } else showLook(mixLook(ease.from, to, ease.k), false); };
   // To a place whose part of town may not be here yet: it is fetched first, and one stays where one is until then
   let bound = null;
@@ -453,8 +457,16 @@ async function start() {
     const ready = await loadGuide();
     if (ready && !list.open && !tour.on && !ready.reading) ready.lucky();
   }
+  // K stops the world but not the one who looks: one can turn round, walk or fly among those who stand still. They get a step of almost nothing (MOMENT, never 0: some divide by it),
+  // and stay round the place where it was stopped (held.at), so that nobody is taken away or put down while one looks around
+  const MOMENT = 1e-6; let held = null, lost = 0; /* ms the town has stood still */
+  const freeze = (on = !held) => { if (on === !!held) return; if (on) { const p = who(); held = { at: { ...p }, x: p.x, y: p.y, car: { x: me.x, y: me.y, v: me.v, side: me.side, w: me.w, yaw: me.yaw, acc: me.acc } }; Object.assign(me, { v: 0, side: 0, w: 0, yaw: 0, acc: 0 }); }
+    else { const { x, y, ...way } = held.car; held = null; if (mode === 'drive' && me.x === x && me.y === y) Object.assign(me, way); /* it goes on at the speed it had */ }
+    $('#held').hidden = !on; note('you', on ? 'Paused' : 'Went on'); }; $('#held').onclick = e => { e.currentTarget.blur(); freeze(false); };
   const keys = new Set(); addEventListener('keydown', e => { if (e.repeat || gfx?.busy) return; const c = e.code;
     if (guide?.reading) return;
+    if (c === 'KeyK' && !e.metaKey && !e.ctrlKey && !e.altKey) { freeze(); return; }
+    if (tour.on && /^(Space|Escape|Key[OXWASDQETVPRC]|Arrow.*|Digit.)$/.test(c)) freeze(false);
     if (c === 'KeyL' && !e.metaKey && !e.ctrlKey && !e.altKey) { lucky(); return; }
     if (c === 'KeyI' && !e.metaKey && !e.ctrlKey && !e.altKey) { toggleGuide(); return; }
     if (c === 'KeyO' && !e.metaKey && !e.ctrlKey && !e.altKey) { play(); return; }
@@ -558,7 +570,19 @@ async function start() {
   let packing = false, more = false; const pack = () => { if (!lean.packed || !squeeze.can) return; if (packing) { more = true; return; } const list = loose(renderer, scene, [rooms.uGoods.value]), tried = list.length; let work = null; const next = () => { if (work && !work.next().done) return requestAnimationFrame(next); const e = list.pop(); if (!e) { packing = false; note('card', tried + ' textures packed'); if (more) { more = false; pack(); } return; } work = squeeze(...e, lean.on ? 500000 : undefined); requestAnimationFrame(next); }; if (list.length) { packing = true; next(); } };
   let crowded = null, dressed = true; const behind = () => { if (!ready || !alive.cast.every(c => c.cap)) return; dressed = true; if (!S.rooms || crowded) pack(); else return windowFolk(renderer, alive.cast).then(f => { crowded = f; pack(); }); };
   join = p => { const q = person(p); for (const o of [q.mesh, q.far]) light(o); if (!ready) return alive.join(q); post.warm(q.mesh, scene, camera).then(() => arrive(() => { alive.join(q); behind(); })); }; crowd.forEach(join); crowd.length = 0;
-  renderer.domElement.addEventListener('webglcontextrestored', () => { rooms.uFolk.value = 0; dressed = false; const p = who(); redraw(); store.again(camera.position); maps.fill(p.x, p.y); mirrors(shownLook, 0); again(CAST, { surfaces: tex.fill, goods: setGoods, cars: all => repaint(garage, all), people: p => alive.cast.find(c => c.name === p.name)?.refill?.(p), done: behind }); });
+  renderer.domElement.addEventListener('webglcontextrestored', () => { rooms.uFolk.value = alive.cast.modern ? -1 : 0; dressed = false; const p = who(); redraw(); store.again(camera.position); maps.fill(p.x, p.y); mirrors(shownLook, 0); again(CAST, { surfaces: tex.fill, goods: setGoods, cars: all => repaint(garage, all), people: p => alive.cast.find(c => c.name === p.name)?.refill?.(p), done: behind }); });
+  // Two sets of people: those of people-lab, and the eight bodies of people.js. The eight are drawn only for whoever chose them (or if the others cannot be made at all). While
+  // somebody new is on the way nobody stands there, and then they fade in. `modern` says which of the two counts; the eight stay in any case, since routes and poses go by them.
+  let coming2 = null, broken = false;
+  const failedPeople = error => { broken = true; hands = null; alive.cast.population?.dispose(); alive.cast.population = null; alive.cast.modern = false; note('load', 'The new people could not be made, so the old ones are shown.'); console.warn('People', error); };
+  function updatePeople() {
+    const cast = alive.cast;
+    if (S.characters !== 1) { broken = false; if (cast.population || cast.modern) { cast.population?.dispose(); cast.population = null; cast.modern = false; hands?.then(h => h.worker.terminate(), () => {}); hands = null; } return; }
+    if (broken || coming2 || cast.population || !cast.every(c => c.cap)) return;
+    // Chosen while playing: the old ones stay until the first of the new are ready
+    const mine = hands ??= sew(lean.on ? 12 : CROWD);
+    return coming2 = mine.then(async h => { if (ready) await h.filled; if (hands !== mine) return; const made = h.population(cast, light, failedPeople, h); if (broken) made.dispose(); else { cast.population = made; cast.modern = true; } hands = null; }).catch(failedPeople).finally(() => { coming2 = null; });
+  }
   const lampsOf = () => spillOf(city, [...things.lights, ...busway.lamps, ...ways.lamps]);
   const keep = g => store.keep(g, SPAN.made, 45 /* towers are seen from everywhere */);
   // Den Gamle By and the greenhouses lie far from the start, so they are made when all else stands
@@ -607,7 +631,10 @@ async function start() {
   await stage('Waiting for the houses', .89); await needs(standing);
   // everything else that is large and does not move
   for (const g of [bridge, sights, oldTown, underpass, letbane, library, museum, music, busway, ways, islands, triangles, campus, marina, roofTops, katolsk, hall, inns, ...south, tops, things, shop]) keep(g.group); for (const m of plain.meshes) store.keep(m, Infinity);
-  lightAll(scene); await stage('Compiling shaders', .9); pose(.016); shop.tick?.(.016); alive.tick(.016, me, camera);
+  lightAll(scene);
+  // Whoever is not ready half a second after everything else fades in later: the start does not wait for more
+  if (hands) { await stage('Dressing the people', .895); await atMost(Promise.all([folk, hands.then(h => h.filled)]).catch(() => {}), 500); await updatePeople(); }
+  await stage('Compiling shaders', .9); pose(.016); shop.tick?.(.016); alive.tick(.016, me, camera);
   things.tick(0, camera); tombs?.tick(camera); plain.tick(camera.position); scene.updateMatrixWorld(true); store.prime(camera.position);
   // Draw the outer map while the GPU compiles. Building its paths on the first drive can block a whole second.
   outer = wards({ scene, city, cells, maps, store, team, arrive, mat, wet: land.wet, plain, homes: town1, things, alive, world, hits, solid, falling: () => falling, spans: SPAN, changed() { abroad = outer.here.flatMap(t => t.roads); beyond = null; delete lanes.true; delete lanes.false; }, failed: t => note('load', 'A tile of the outer town could not be fetched: ' + t.k) }); everyHouse.then(() => outer.begin(() => list.widen(outer, arrive)));
@@ -682,7 +709,7 @@ async function start() {
     falling.blows.length = 0;
     falling.tick(dt, p, mode === 'drive' ? 'car' : 'foot', camera); bent.tick(dt, camera, me); alarm.tick(dt, p || who()); windows.tick(dt, p || who()); };
   // in the cathedral the town stands still and is not drawn
-  const indoors = (now, began) => { const real = Math.max(0, Math.min(.1, (now - last) / 1000)); last = now; if (!window.PAUSE && !guide?.reading) { if (tour.on) tour.step(real); if (!nave.step(real, on, tour.on)) { clock.end(); return; } walker.aim(camera, tmpV); if (tour.on) tour.hold(camera, now / 1000); hud(real); } else audio.pause(); nave.show(camera); count(now); clock.end(); frame(now, performance.now() - began, renderer.info); drawGraph(); };
+  const indoors = (now, began) => { const real = Math.max(0, Math.min(.1, (now - last) / 1000)); last = now; if (!window.PAUSE && !guide?.reading) { if (tour.on && !held) tour.step(real); if (!nave.step(real, on, tour.on, held && MOMENT)) { clock.end(); return; } walker.aim(camera, tmpV); if (tour.on) tour.hold(camera, now / 1000); hud(real); } else audio.pause(); nave.show(camera); count(now); clock.end(); frame(now, performance.now() - began, renderer.info); drawGraph(); };
   const count = now => {
     // An open card pauses pose(). Let the new flight camera render first.
     if (guideArrival && !stayed) {
@@ -708,7 +735,7 @@ async function start() {
   // what follows the player: houses, shapes, the maps of the town and its grids
   const soon = new THREE.Vector3(); let tidied = 0, followed = 0, stayed = 0; /* after a jump the last picture stays until the ground there has come, 0.4 s at most */ const follow = now => { const p = who(); const to = bound?.guideTarget || (tour.black ? null : tour.next || null); const changing = !!bound?.guideTarget || (lean.on && tour.on && tour.black);
     outer.tick(p, bound || to, changing);
-    sites.tick(p, Math.min(.1, Math.max(0, now - followed) / 1000), now / 1000, to, changing);
+    sites.tick(p, held ? MOMENT : Math.min(.1, Math.max(0, now - followed) / 1000), (now - lost) / 1000, to, changing);
     under2(); town1.tick(p.x, p.y, to); plain.tick(camera.position); if (store.tick(camera.position, to && soon.set(to.x, to.z, -to.y))) stayed = performance.now() + 400; if (stayed && (performance.now() > stayed || !store.lacks(camera.position, 60))) stayed = 0; maps.tick(p.x, p.y, Math.min(.1, Math.max(0, (now - followed) / 1000))); followed = now; if (now - tidied > 1500) { tidied = now; letGo(renderer); cells.trim(p.x - X0, p.y - Y0, SPAN.grid); if (dark) { dark = false; maps.again(); alive.shops(); audio.hearShops(); } LOG.run.place = `${Math.round(p.x)}, ${Math.round(p.y)}, ${mode}`; } };
   const clock = timer(renderer.getContext()), tick = now => {
     if (gfx.busy) return;
@@ -716,6 +743,7 @@ async function start() {
     if (tour.on) tour.turn?.();
     if (pendingScale && !showing()) { renderer.setPixelRatio(pendingScale); pendingScale = null; }
     clock.begin();
+    if (held) { const p = who(); lost += Math.max(0, now - last); if (Math.hypot(p.x - held.x, p.y - held.y) > 60) freeze(false); /* somewhere else at once, from the map: nobody would be there */ else { held.x = p.x; held.y = p.y; } }
     const betweenClips = lean.on && tour.on && tour.black;
     const budget = betweenClips || bound?.guideTarget ? 14 : 3;
     let added = 0;
@@ -725,8 +753,9 @@ async function start() {
       job(); added++;
     }
     if (added) note('load', 'Piece of the town added', added);
-    wireless.tick(Math.max(0, Math.min(.1, (now - last) / 1000)), mode === 'drive' && !tour.on && !nave.inside && !window.PAUSE, S.sound);
-    if (nave.inside && tour.on && !tour.turn) nave.out(false); if (nave.inside) { indoors(now, began); return; } hideFar(); follow(now); paintMat.userData.u.crew.value = mode === 'drive' ? 1 : 0; gardens?.tick(camera); tombs?.tick(camera); terrace?.tick(camera); const real = Math.max(0, Math.min(.1, (now - last) / 1000)) * (tour.on && tour.pace || 1); last = now; const n = Math.max(1, Math.ceil(real / .0085)); if (!window.PAUSE && !guide?.reading) { blow(real, shownLook.gale, camera); strung.tick(real, camera); if (tour.on) tour.step(real); else easeBack(real); if (tour.on && !tour.real) ; else if (mode === 'drive') for (let i = 0; i < n; i++) drive(real / n); else walker[mode](real, on); knock(real); pose(real); listen(real); nave.tick(real, tour.on ? !!tour.inward : mode === 'walk', camera); shop.tick?.(real); sights.tick(); oldTown.tick(); underpass.tick?.(); bridge.tick?.(); library.tick(); museum.tick(); music.tick(); busway.tick(); ways.tick(); islands.tick(); triangles.tick(); for (const g of south) g.tick(window.PAUSE ? 0 : real); letbane.tick(real, who(), alive.agents); alive.tick(real, who(), camera); mine.x = me.x; mine.y = me.y; mine.z = me.z; mine.h = me.h; mine.v = me.v; mine.stop = paintMat.userData.u.brake.value > 0; mine.dry = me.covered; mine.up = me.up; mine.blue = !!(me.ride.blue && me.blue); mine.call = mine.blue && mode === 'drive'; if (me.ride.blue) paintMat.userData.u.says.value = mine.says || 0; if (alive.flock.flap) { alive.agents.flap = alive.flock.flap; alive.flock.flap = 0; } splash.tick([mine, ...alive.agents.cars.filter(a => a.p)], camera); { const w = post.screen, wet = view === 2 && mode === 'drive' ? W.wRain.value * (me.covered ? 0 : 1) : 0; w.drops.value += (wet - w.drops.value) * Math.min(1, real * (view === 2 ? 2 : 50)); if (glance.yaw) w.drops.value = Math.min(w.drops.value, wet * Math.max(0, 1 - Math.abs(glance.yaw) * 1.6)); /* the wipers sit in front, not where one looks */ w.time.value = (w.time.value + real) % 1450; } const t = (now - T0) / 1000; hall.tick(t); inns.tick(); W.wTime.value = t % 3600; dome.position.copy(camera.position); W.uFloodNear.value = floodlit(camera) ? 1 : 0; mess.tick(camera); crowns.tick(camera); things.tick(t, camera); marina.tick(t, camera); lamps(real); hud(real); } else audio.pause(); if (S.rooms && dressed && camera.position.y - lift(camera.position.x, -camera.position.z) < 80) crowded?.(); /* from higher up nobody can be seen behind a window */ if (!stayed) post.render(scene, camera); count(now); clock.end(); frame(now, performance.now() - began, renderer.info); drawGraph(); };
+    wireless.tick(Math.max(0, Math.min(.1, (now - last) / 1000)), mode === 'drive' && !tour.on && !nave.inside && !window.PAUSE && !held, S.sound);
+    updatePeople();
+    if (nave.inside && tour.on && !tour.turn) nave.out(false); if (nave.inside) { indoors(now, began); return; } hideFar(); follow(now); paintMat.userData.u.crew.value = mode === 'drive' ? 1 : 0; gardens?.tick(camera); tombs?.tick(camera); terrace?.tick(camera); const real = Math.max(0, Math.min(.1, (now - last) / 1000)) * (tour.on && tour.pace || 1); last = now; const n = Math.max(1, Math.ceil(real / .0085)); if (!window.PAUSE && !guide?.reading) { const step = held ? MOMENT : real, seen = held ? held.at : who(); blow(step, shownLook.gale, camera); strung.tick(step, camera); if (!tour.on) easeBack(real); else if (!held) tour.step(real); if (held && (tour.on || mode === 'drive') || tour.on && !tour.real) ; else if (mode === 'drive') for (let i = 0; i < n; i++) drive(real / n); else walker[mode](real, on); if (!held) knock(real); pose(real); held ? audio.pause() : listen(real); nave.tick(real, tour.on ? !!tour.inward : mode === 'walk', camera); shop.tick?.(step); sights.tick(); oldTown.tick(); underpass.tick?.(); bridge.tick?.(); library.tick(); museum.tick(); music.tick(); busway.tick(); ways.tick(); islands.tick(); triangles.tick(); for (const g of south) g.tick(step); letbane.tick(step, seen, alive.agents); alive.tick(step, seen, camera); mine.x = me.x; mine.y = me.y; mine.z = me.z; mine.h = me.h; mine.v = held ? held.car.v : me.v; mine.stop = paintMat.userData.u.brake.value > 0; mine.dry = me.covered; mine.up = me.up; mine.blue = !!(me.ride.blue && me.blue); mine.call = mine.blue && mode === 'drive'; if (me.ride.blue) paintMat.userData.u.says.value = mine.says || 0; if (alive.flock.flap) { alive.agents.flap = alive.flock.flap; alive.flock.flap = 0; } splash.tick([mine, ...alive.agents.cars.filter(a => a.p)], camera); { const w = post.screen, wet = view === 2 && mode === 'drive' ? W.wRain.value * (me.covered ? 0 : 1) : 0; w.drops.value += (wet - w.drops.value) * Math.min(1, real * (view === 2 ? 2 : 50)); if (glance.yaw) w.drops.value = Math.min(w.drops.value, wet * Math.max(0, 1 - Math.abs(glance.yaw) * 1.6)); /* the wipers sit in front, not where one looks */ w.time.value = (w.time.value + step) % 1450; } const t = (now - T0 - lost) / 1000; hall.tick(t); inns.tick(); W.wTime.value = t % 3600; dome.position.copy(camera.position); W.uFloodNear.value = floodlit(camera) ? 1 : 0; mess.tick(camera); crowns.tick(camera); things.tick(t, camera); marina.tick(t, camera); lamps(real); hud(real); } else audio.pause(); if (S.rooms && dressed && camera.position.y - lift(camera.position.x, -camera.position.z) < 80) crowded?.(); /* from higher up nobody can be seen behind a window */ if (!stayed) post.render(scene, camera); count(now); clock.end(); frame(now, performance.now() - began, renderer.info); drawGraph(); };
   // everything that moves near the camera, for the temporal anti-aliasing: who, where, heading, half length, half width, height, and 1 for those with arms, legs or wings
   const moving = []; post.out.rain = rain; post.out.things = () => { moving.length = 0; const add = (...a) => moving.push(a), A = alive.agents, on = (p, l, w, h, limbs, z) => add(p, p.x, z ?? world.height(p.x, p.y, p.up), p.y, p.h, l, w, h, limbs); if (car.visible) add(me, me.x, car.position.y, me.y, me.h, model.t.L / 2 + .06, model.t.W / 2 + .14, model.t.H + .25);
     for (const a of A.cars) if (a.p) { const t = alive.types[a.type].t; on(a, t.L / 2 + .06, t.W / 2 + .14, large(a.type) ? 3.7 : a.type === 'van' || a.type === 'ambu' ? 2.7 : 1.8, 0, lift(a.x, a.y)); } for (const a of A.walkers) if (a.p) on(a, .5, .5, 2.1, 1); for (const l of [A.sitters, A.standers]) for (const a of l) if (Math.hypot(a.x - camera.position.x, a.y + camera.position.z) < 22) add(a, a.x, a.z ?? .12 + lift(a.x, a.y), a.y, a.h, .5, .5, 2.1, 1); for (const a of A.bikes) if (a.p) on(a, 1, .4, 2.05, 1, lift(a.x, a.y)); for (const s of alive.stops) if (s.go !== undefined) add(s, s.X, world.height(s.X, s.Y), s.Y, s.h2 ?? s.h, .7, .5, 2, 1);

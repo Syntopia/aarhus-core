@@ -139,6 +139,9 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/magasin.js` | Magasin: facade, clock (real time), signs, poster, flags |
 | `src/cabin.js` | What one sees through the windows of cars and buses: seats, driver, passengers |
 | `src/bicycle.js`, `src/bicycle-plan.js` | The bicycles, ridden and parked; where saddle, pedals and grips are, shared with the riders |
+| `people.html`, `src/people-lab/` | [Figure studio](FIGURES.md), a separate viewer for comparing people and the shared generator for the optional procedural cast |
+| `src/people-lab/individual.js`, `population.js`, `population-work.js` | Per-person appearance, motion, mesh cache, distance detail and background generation |
+| `src/prop-geometry.js` | small coloured shapes shared by bicycles and street props |
 | `src/life.js`, `src/people.js`, `src/cars.js` | traffic with ambulances, police and fire engines, cyclists, pedestrians who stop, chat, phone and carry umbrellas, delivery vans |
 | `src/fade.js` | How people and cars fade in |
 | `src/weather.js` | Weather and wear, all generated: grey sky, rain, wet ground that mirrors the houses, puddles, dirt, curtains, fallen leaves. The clear sky with its clouds is here too. **V** switches overcast, rain, clear, and clear with wet roads |

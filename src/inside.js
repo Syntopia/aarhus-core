@@ -85,7 +85,8 @@ export function insides(env, houses, ledges = []) {
     },
     // once per picture inside, instead of the town's
     // led: somebody else moves one (clips.js)
-    step(dt, on, led) { const q = home, [x0, y0] = was; if (p.indoors !== world || !led && Math.hypot(p.x - x0, p.y - y0) > 2.5) { out(false); return false; } if (!busy && !led) walker.walk(dt, on); was = [p.x, p.y]; z = q.inn.floor(p.x, p.y, z); q.house.tick?.(q.inn, dt, p, z, through, s => enter(q, s)); q.sound.tick(audio(), dt, q.inn, p, z, S.sound);
+    // still: the step of the visitors and the rest while the game is paused
+    step(dt, on, led, still) { const q = home, [x0, y0] = was; if (p.indoors !== world || !led && Math.hypot(p.x - x0, p.y - y0) > 2.5) { out(false); return false; } if (!busy && !led) walker.walk(dt, on); was = [p.x, p.y]; z = q.inn.floor(p.x, p.y, z); q.house.tick?.(q.inn, still || dt, p, z, through, s => enter(q, s)); q.sound.tick(audio(), dt, q.inn, p, z, still ? 0 : S.sound);
       if (!busy && !led) { const door = q.house.doors.find(d => { const [a, b] = along(d, p.x, p.y); return a < d.deep - .05 && a > d.deep - 3 && Math.abs(b) < d.half + .3 && Math.abs(z - d.sill) < 1; }), to = door || q.inn.leaves?.(p, z); if (to) through(() => out(to)); } return true; },
     show(camera) { home.house.light(home.inn, sky()); home.house.look?.(home.inn, env); home.inn.see?.(camera); renderer.toneMappingExposure = home.house.eye?.(home.inn) ?? 1; const { key } = mood, k = key.value; key.value = 0; post.render(home.inn.scene, camera); key.value = k; },
   };

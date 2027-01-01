@@ -915,6 +915,586 @@ test('City guide on the map searches architects, addresses and indoor works at t
     assert.equal(selected, find(name));
   }
 });
+
+test('character selection is independent of picture quality, and a spawn keeps its own face and wardrobe', async () => {
+  const { DEFAULTS, picture, quality, PRESETS } = await import('../src/look.js');
+  const { individual } = await import('../src/people-lab/individual.js');
+  assert.equal(DEFAULTS.characters, 1);
+  for (const [name, settings] of Object.entries(PRESETS)) {
+    const s = { ...DEFAULTS, ...settings, characters: 1 };
+    assert.equal(quality(s), name);
+    assert.ok(!('characters' in picture(s)));
+  }
+  const sample = Array.from({length:5000}, (_,i) => individual(i+1));
+  assert.deepEqual(individual(1), sample[0]);
+  assert.ok(sample.every(o => o.light && /^#[0-9a-f]{6}$/.test(o.top)));
+  const count = keys => new Set(sample.map(p => keys.map(k => p[k]).join('|'))).size;
+  assert.equal(count(['face','jaw','eyes','chin','mouth','length']), sample.length);
+  assert.equal(count(['gender','hairstyle','hair','top','pants','style']), sample.length);
+  assert.ok(sample.every(o=>o.gender==='male'||o.facialHair==='clean'));
+  assert.deepEqual(new Set(sample.filter(o=>o.gender==='male').map(o=>o.facialHair)),
+    new Set(['clean','shadow','trim','moustache']));
+});
+
+test('procedural glances return to rest and respect the studio gaze limits', async () => {
+  const { glance } = await import('../src/people-lab/blink.js');
+  const target = new THREE.Vector2();
+  for (const asymmetry of [-1,1]) for (const lids of [-1,1]) for (const gaze of [-1,0,1]) {
+    const o = {asymmetry,lids,gaze};
+    for (let i=0;i<=200;i++) {
+      glance(target,o,i/200);
+      assert.ok(Math.abs(target.x)<=4.2 && Math.abs(target.y)<=.85);
+      if (i===0||i===200) assert.deepEqual(target.toArray(),[4.2*gaze,0]);
+    }
+    if (!gaze) {
+      glance(target,o,.2);
+      assert.equal(Math.sign(target.x),asymmetry);
+      glance(target,o,.68);
+      assert.ok(target.y<-.8 && Math.sign(target.x)===-asymmetry);
+    }
+  }
+});
+
+test('the procedural queue prioritises nearby people and preserves identities across switches', async () => {
+  const { population } = await import('../src/people-lab/population.js');
+  const actors = Array.from({length:10}, () => ({})), group = new THREE.Group();
+  for (let pass = 0; pass < 2; pass++) {
+    const p = population([], null, assert.fail), w = workers.at(-1);
+    const draw = () => {
+      p.begin(group);
+      actors.forEach((a,i) => p.draw(group,a,null,'walk',0,0,0,0,null,10-i));
+      p.end();
+    };
+    draw();
+    assert.deepEqual(w.got, []);
+    w.onmessage({data:{ready:true}});
+    draw();
+    draw();
+    assert.equal(new Set(actors.map(a => a.figureId)).size, actors.length);
+    assert.deepEqual(w.got, actors.slice(-4).reverse().map(a => a.figureId));
+    if (pass) assert.deepEqual(w.got, workers.at(-2).got);
+    p.dispose();
+    assert.ok(w.dead);
+  }
+});
+
+test('Procedural folds share one deterministic fabric map and stay local to the joints', async () => {
+  const { textile } = await import('../src/people-lab/fabric.js');
+  const a = textile(), b = textile();
+  const { width, height, data } = a.image;
+  assert.equal(data.byteLength, 256*512*4);
+  assert.equal(height, 512);
+  assert.deepEqual(data, b.image.data);
+  // Compare shade variance down the middle of the cloth, clear of the seams.
+  function contrast(start, end) {
+    let m = 0, v = 0, n = 0;
+    for (let y=start; y<end; y++) for (let x=54; x<202; x++) {
+      const shade = data[4*(y*width+x)];
+      m += shade;
+      v += shade*shade;
+      n++;
+    }
+    return v/n - (m/n)**2;
+  }
+  assert.ok(contrast(170,195) > contrast(250,279), 'hem gathers more than the chest');
+  assert.ok(contrast(377,400) > contrast(353,370), 'knee creases more than the shin');
+  assert.ok(contrast(330,348) > contrast(353,370), 'denim breaks above the shoe');
+  a.dispose();
+  b.dispose();
+});
+
+test('Figure studio fits both anatomical bases and keeps the game animation tracks intact', async () => {
+  const { FBXLoader } = await import('three/addons/loaders/FBXLoader.js');
+  const { CAST, readPoses } = await import('../src/people.js');
+  const { prepareRig, animate } = await import('../src/people-lab/rig.js');
+  const { template, tailor } = await import('../src/people-lab/mesh.js');
+  const { bases, faces, identity, finishes, randomFigure, choices } = await import('../src/people-lab/variations.js');
+  const { trousers } = await import('../src/people-lab/trousers.js');
+  const { glasses, beanie } = await import('../src/people-lab/glasses.js');
+  const { generate, defaults } = await import('../src/people-lab/person.js');
+  const { stances } = await import('../src/people-lab/stance.js');
+  const { seatSkirt } = await import('../src/people-lab/top.js');
+  function bytes(name) {
+    const b = zlib.gunzipSync(fs.readFileSync('public/people/' + name + '.bin'));
+    return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+  }
+  const parse = name => new FBXLoader().parse(bytes(name), '');
+  const poses = readPoses(bytes('poses')), clips = {};
+  for (const s of ['f', 'm']) {
+    clips[s + 'walk'] = parse(s + '_walk_neutral_01').animations[0];
+    clips[s + 'sit'] = parse(s + '_sit_chair_gestic_shrug_01').animations[0];
+  }
+  assert.notEqual(bases.female,bases.male);
+  for(const name of Object.values(bases))assert.ok(CAST.includes(name));
+  const dimensions={};
+  for (const name of CAST) {
+    const rig = prepareRig(parse(name), name[0].toLowerCase(), clips, poses);
+    assert.ok(rig.frames.every(Number.isFinite));
+    const { pose, skeleton } = animate(rig);
+    const foot = rig.joint('L Foot'), hand = rig.joint('R Hand');
+    const at = i => rig.rest[i].clone().applyMatrix4(skeleton.bones[i].matrixWorld);
+    for (const id of ['walk','ride','hold',...Object.keys(poses)]) {
+      pose(id,0);
+      const p=at(foot), q=at(hand);
+      pose(id,.41);
+      assert.ok(p.distanceTo(at(foot)) + q.distanceTo(at(hand)) > .01, name + ' ' + id);
+      pose(id,1);
+      assert.ok(p.distanceTo(at(foot)) < .0001 && q.distanceTo(at(hand)) < .0001);
+    }
+    pose('bind',0);
+    assert.deepEqual(at(hand),rig.at('R Hand'));
+    const gender=rig.gender;
+    const selected=bases[gender]===name;
+    if (selected) for (const id of Object.keys(stances)) {
+      pose(id,0);
+      assert.ok(skeleton.bones.every(b=>b.matrixWorld.elements.every(Number.isFinite)));
+      {
+        const o={...defaults,gender,style:'midi'};
+        pose(id,0,o);
+        const feet=['L Foot','R Foot'].map(k=>rig.joint(k)), planted=feet.map(at);
+        for (const phase of [.27,.75,1]) {
+          pose(id,phase,o);
+          assert.ok(skeleton.bones.every(b=>b.matrixWorld.elements.every(Number.isFinite)));
+          feet.forEach((j,i)=>{
+            assert.ok(at(j).distanceTo(planted[i])<.0001);
+            if(id==='resting'&&i===1)assert.ok(at(j).y>rig.rest[j].y+2);
+            else assert.ok(Math.abs(at(j).y-rig.rest[j].y)<.0001);
+          });
+          if(id==='akimbo')for(const side of ['L ','R ']){
+            const wrist=at(rig.joint(side+'Hand'));
+            assert.ok(wrist.y>at(rig.joint('Pelvis')).y);
+            assert.ok(Math.abs(at(rig.joint(side+'Forearm')).x)>Math.abs(wrist.x));
+          }
+        }
+      }
+    }
+    if (!selected) {
+      skeleton.dispose();
+      continue;
+    }
+    dimensions[gender]=['Head','Neck','L UpperArm','Pelvis','L Hand','L Foot'].map(k=>rig.at(k).toArray());
+    // Measure the actual crowd samples, without the studio-only stance sliders.
+    // A previous talk frame tipped the head 29 degrees against a vertical body.
+    const bone=name=>skeleton.bones[rig.joint(name)].matrixWorld;
+    const relative=name=>at(rig.joint(name)).applyMatrix4(bone('Head').clone().invert()).sub(rig.at(name));
+    for (const id of ['talk','sad','happy','secret','argue','yell']) {
+      for(let f=0;f<100;f++){
+        pose(id,f/100);
+        const up=new THREE.Vector3(0,1,0).transformDirection(bone('Head'));
+        assert.ok(Math.abs(Math.atan2(up.x,up.y))<.24,gender+' '+id+' head roll');
+        assert.ok(Math.abs(Math.atan2(up.z,up.y))<.54,gender+' '+id+' chin pitch');
+        for(const side of ['L ','R ']){
+          const wrist=rig.at(side+'Hand').clone().applyMatrix4(bone(side+'Forearm'));
+          assert.ok(wrist.distanceTo(at(rig.joint(side+'Hand')))<.01,'wrist follows forearm');
+        }
+      }
+    }
+    pose('talk',.86);
+    assert.ok(at(hand).y-at(rig.joint('Pelvis')).y<15);
+    // Both FBX bases have small facial offsets even at rest.
+    pose('walk',.3);
+    const closed=relative('MBottomLip'), openLid=relative('LEyeBlinkTop');
+    pose('yell',.916);
+    assert.ok(relative('MBottomLip').y < closed.y-1);
+    pose('happy',.006);
+    assert.ok(relative('LMouthCorner').y>.5);
+    const smileLid=relative('LEyeBlinkBottom').y;
+    pose('neutral',.3);
+    assert.ok(smileLid>relative('LEyeBlinkBottom').y+.12,'the lower eyelid follows the smiling cheek');
+    assert.ok(relative('MBottomLip').distanceTo(closed)<.01);
+    const {blink,eyelids}=await import('../src/people-lab/blink.js');
+    const lids=eyelids(rig.names);
+    blink(skeleton.bones,lids,.07,0);
+    assert.ok(relative('LEyeBlinkTop').y<-.85);
+    pose('neutral',.3);
+    blink(skeleton.bones,lids,.07,0,{gender,lids:1});
+    assert.ok(openLid.y-relative('LEyeBlinkTop').y>1.2,'wider eyes need longer travel');
+    pose('neutral',.3);
+    assert.ok(relative('LEyeBlinkTop').distanceTo(openLid)<.01);
+
+    const source = template(rig), full = generate(rig, source);
+    if (gender==='female') {
+      // Check the sampled elbows, wrists and planted feet on the actual
+      // female skeleton. Use a wide skirt to exercise the per-person pass.
+      const opts={...defaults,gender,style:'shift',build:.76,hips:.56,chest:.44};
+      const joint=s=>at(rig.joint(s));
+      for(const id of ['neutral','happy','breathe','argue','talk','talk2','phone','secret','sit1','sit2','sit3']){
+        const {n}=rig.tracks[id];
+        const idle=['neutral','happy','breathe'].includes(id);
+        pose(id,0,opts);
+        const planted=[joint('L Foot'),joint('R Foot')];
+        for(let i=0;i<n;i++){
+          pose(id,i/n,opts);
+          const pelvis=joint('Pelvis');
+          let support=0;
+          for(const [j,s] of ['L ','R '].entries()){
+            for(const [end,base] of [['Hand','Forearm'],['Forearm','UpperArm'],['Calf','Thigh'],['Foot','Calf']]){
+              const p=rig.at(s+end).clone().applyMatrix4(bone(s+base));
+              assert.ok(p.distanceTo(joint(s+end))<.01,id+' '+s+end+' stays attached');
+            }
+            const palm=joint(s+'Finger2').sub(pelvis);
+            if(id==='argue')assert.ok(palm.z>23,'gesturing in front of blouse');
+            if(idle){
+              assert.ok(Math.abs(palm.x)>26,'palm clears flared dress');
+              assert.ok(planted[j].distanceTo(joint(s+'Foot'))<.01,'idle foot drift');
+              const knee=joint(s+'Calf');
+              const thigh=joint(s+'Thigh').sub(knee), shin=knee.clone().sub(joint(s+'Foot'));
+              support=Math.max(support,thigh.normalize().dot(shin.normalize()));
+            }
+          }
+          if(idle)assert.ok(support>.974,'at least one leg carries the weight');
+          if(id==='talk'){
+            const lean=joint('Neck').z-pelvis.z;
+            assert.ok(lean>-7.5&&lean<4,'speaking posture over hips');
+          }
+          if(id.startsWith('sit')){
+            for(const l of ['Hand','Finger2'])for(const r of ['Hand','Finger2']){
+              assert.ok(joint('L '+l).distanceTo(joint('R '+r))>11,id+' keeps palms apart');
+            }
+          }
+          if(id==='phone'){
+            const k=i*9,v=rig.phone;
+            const phone=new THREE.Vector3(-v[k+2],v[k+1],v[k]).divideScalar(rig.unit);
+            assert.ok(phone.distanceTo(joint('R Finger2'))<4,'hand tracks phone');
+          }
+        }
+      }
+      // The material boundary at the exposed wrist must stay closed.
+      const g=generate(rig,source,{...opts,light:true,style:'cami'});
+      const {position,skinWeight,skinIndex}=g.attributes;
+      const seam=i=>[position,skinIndex,skinWeight].flatMap(a=>
+        Array.from({length:a.itemSize},(_,j)=>a.getComponent(i,j))).join(',');
+      const forearms=new Set(Array.from(g.index.array.subarray(0,g.groups[0].count),seam));
+      const {start,count}=g.groups[1];
+      const palms=new Set(Array.from(g.index.array.subarray(start,start+count),seam));
+      assert.equal([...palms].filter(k=>forearms.has(k)).length,24,'two twelve-point wrist seams');
+      // Trouser backs sit on the same chair for different builds. The
+      // cycling fit is independent and neither correction accumulates.
+      const standing=position.array.slice();
+      seatSkirt(g,true);
+      pose('sit2',.56,opts);
+      const {points,hemStart}=g.userData.seat;
+      let bottom=Infinity;
+      for(let j=0;j<hemStart;j+=5){
+        const i=points[j],p=new THREE.Vector3().fromBufferAttribute(position,i);
+        let y=0;
+        for(let k=0;k<4;k++){
+          const m=skeleton.bones[skinIndex.getComponent(i,k)].matrixWorld;
+          y+=p.clone().applyMatrix4(m).y*skinWeight.getComponent(i,k);
+        }
+        bottom=Math.min(bottom,y*rig.unit);
+      }
+      assert.ok(Math.abs(bottom-.46)<.003,'chair height '+bottom);
+      seatSkirt(g,true,true);
+      seatSkirt(g,false);
+      assert.ok(position.array.every((v,i)=>v===standing[i]),'restored standing fit');
+    }
+    // Both sides of the armhole must use the same height for a stripe.
+    // The worker has already transferred frames when the shirt is fitted.
+    const shirt={light:true,style:gender==='female'?'blouse':'tee'};
+    const plain=generate(rig,source,shirt);
+    const striped=generate({...rig,frames:null},source,{...shirt,print:'stripe'});
+    assert.deepEqual(striped.index.array,plain.index.array);
+    const hem=rig.at('Pelvis').y-2, span=rig.at('Neck').y-1-hem;
+    const {position,uv,skinIndex,skinWeight}=striped.attributes;
+    const neutral=(rig.tracks.neutral.at+2)*rig.stride;
+    let panel=0, sleeve=0;
+    for(let i=0;i<uv.count;i++){
+      if(uv.getY(i)===plain.attributes.uv.getY(i))continue;
+      let y=0;
+      for(let j=0;j<4;j++){
+        const k=neutral+16*skinIndex.getComponent(i,j);
+        y+=skinWeight.getComponent(i,j)*(position.getX(i)*rig.frames[k+1]+position.getY(i)*rig.frames[k+5]+
+          position.getZ(i)*rig.frames[k+9]+rig.frames[k+13]);
+      }
+      assert.ok(Math.abs(y-(hem-3+span*(uv.getY(i)*512-166)/136))<.001);
+      if(Math.abs(position.getX(i))>26)sleeve++;
+      else panel++;
+    }
+    assert.ok(panel>100&&sleeve>50);
+    // Rays across the rear cuff must hit knit before the scalp. The old
+    // ponytail socket used to stick through both layers of the fold.
+    for(const face of [-1,1]) {
+      const hat=generate(rig,source,{hat:true,light:true,face,build:face});
+      assert.equal(hat.userData.hair,undefined);
+      const head=rig.at('Head');
+      const mesh=new THREE.Mesh(hat,hat.groups.map(()=>new THREE.MeshBasicMaterial({side:THREE.DoubleSide})));
+      const ray=new THREE.Raycaster();
+      for(const a of [-1,-.6,0,.6,1])for(const y of [10.5,12,14]){
+        ray.ray.direction.set(-Math.sin(a),0,Math.cos(a));
+        ray.ray.origin.copy(head).addScaledVector(ray.ray.direction,-20);
+        ray.ray.origin.y+=y-3*Math.cos(a);
+        assert.equal(ray.intersectObject(mesh,false)[0]?.face.materialIndex,0);
+      }
+    }
+    const {moveHair,resetHair,hairPool,phoneHair}=await import('../src/people-lab/hair-motion.js');
+    const crowd=new THREE.Group(), pool=hairPool();
+    for(const hairstyle of ['pony','low','braid','bob','lob','shoulder','long','beach']){
+      const g=generate(rig,source,{hairstyle,light:true});
+      const actor=new THREE.SkinnedMesh(g);
+      actor.bind(skeleton,new THREE.Matrix4());
+      actor.bindMode=THREE.DetachedBindMode;
+      actor.scale.setScalar(rig.unit);
+      crowd.add(actor);
+      const {start,end,root}=g.userData.hair;
+      const p=g.attributes.position,rest=p.array.slice();
+      pose('walk',0);
+      moveHair(actor,1/60);
+      actor.rotation.y=.6;
+      for(let f=1;f<10;f++){
+        pose('walk',f/60);
+        moveHair(actor,1/60);
+      }
+      let moved=0;
+      for(let i=0;i<p.count;i++){
+        const d=Math.hypot(p.getX(i)-rest[3*i],p.getY(i)-rest[3*i+1],p.getZ(i)-rest[3*i+2]);
+        if(i<start||i>=end||rest[3*i+1]>=root)assert.equal(d,0);
+        assert.ok(d<9);
+        moved=Math.max(moved,d);
+      }
+      assert.ok(moved>.01,hairstyle+' has movable ends');
+      actor.position.x=30;
+      moveHair(actor,1/60);
+      assert.deepEqual(p.array,rest);
+      resetHair(actor);
+      phoneHair(actor,true);
+      if(gender==='female'&&!g.userData.hair.tail){
+        assert.notDeepEqual(p.array,rest,'a call tucks the hair behind the ear');
+        const tucked=p.array.slice();
+        phoneHair(actor,true);
+        assert.deepEqual(p.array,tucked,'the tuck does not accumulate');
+        pose('phone',.25);
+        moveHair(actor,1/60);
+        pose('phone',.31);
+        moveHair(actor,1/60);
+        phoneHair(actor,false);
+        assert.deepEqual(p.array,rest,'restores loose hair after the call');
+      }else assert.deepEqual(p.array,rest);
+      pool.offer(actor,crowd.children.length-1);
+    }
+    pool.finish(crowd,1/30);
+    assert.deepEqual([...pool.moving],crowd.children.slice(0,6));
+    for(const actor of crowd.children)pool.offer(actor,8);
+    pool.finish(crowd,1/30);
+    assert.equal(pool.moving.size,0);
+    // Sample the generated soles, including the flex of the toe during
+    // push-off. The original FBX shoes have different lengths and heels.
+    for (const build of [-1,1]) {
+      const options={...defaults,gender,build};
+      const {position,skinWeight,skinIndex}=generate(rig,source,options).attributes;
+      const soles=[];
+      for(let i=0;i<position.count;i++)if(position.getY(i)<8)soles.push(i);
+      for(const id of Object.keys(rig.tracks)){
+        if(id==='ride')continue; // feet on pedals
+        for(let frame=0;frame<20;frame++){
+          pose(id,frame/20,options);
+          let ground=Infinity;
+          for(const i of soles){
+            let y=0;
+            for(let j=0;j<4;j++){
+              const m=skeleton.bones[skinIndex.getComponent(i,j)].matrixWorld.elements;
+              y+=skinWeight.getComponent(i,j)*(position.getX(i)*m[1]+position.getY(i)*m[5]+position.getZ(i)*m[9]+m[13]);
+            }
+            ground=Math.min(ground,y);
+          }
+          assert.ok(Math.abs(ground)<1, name+' '+id+' sole height in cm '+ground);
+        }
+      }
+    }
+    skeleton.dispose();
+    assert.throws(()=>generate(rig,source,{gender:gender==='male'?'female':'male'}),/matching figure/);
+    const ids=faces[gender].map((_,i)=>identity(gender,i));
+    assert.equal(new Set(ids.map(v=>JSON.stringify(v))).size,12);
+    for(const id of ids){
+      const shape=generate(rig,source,{...id,gender,age:40});
+      assert.ok(shape.attributes.position.array.every(Number.isFinite));
+    }
+    const original = rig.geometry.index?.count ?? rig.geometry.attributes.position.count;
+    const { distanceMesh, individual } = await import('../src/people-lab/individual.js');
+    if(gender==='male'){
+      // The two street reports combined wide sockets and a narrow jaw,
+      // or a short chin and a broad grin. Measure generated bind vertices.
+      for(const id of [35,18]){
+        const {attributes:{position:p,uv}}=generate(rig,source,individual(id));
+        const eyes=[],lip=[];
+        for(let i=0;i<p.count;i++){
+          const x=p.getX(i),u=uv.getX(i),v=uv.getY(i);
+          if(u>=10&&u<11)lip.push(x);
+          if(u>.2&&u<.4&&v<.14&&p.getY(i)>rig.at('Head').y+4){
+            eyes.push({x,d:Math.hypot((u-.5)*320+75.82,(1-v)*320-298.51)});
+          }
+        }
+        eyes.sort((a,b)=>a.d-b.d);
+        const spacing=eyes.find(e=>e.x>0).x-eyes.find(e=>e.x<0).x;
+        const mouth=Math.max(...lip)-Math.min(...lip);
+        assert.ok(spacing>5.8&&spacing<7.1,'eye centres in rig centimetres');
+        assert.ok(mouth>4.5&&mouth<spacing,'mouth corners stay inside the eye centres');
+      }
+    }
+    const light = generate(rig, source, {light:true});
+    assert.ok(light.index.count < 1.15 * original);
+    const {index, tint} = distanceMesh(light);
+    const far = index.subarray(light.index.count);
+    assert.deepEqual(index.subarray(0, light.index.count), light.index.array);
+    assert.ok(far.length > 0 && far.length < light.index.count * .5);
+    assert.ok(far.every(i => i < light.attributes.position.count));
+    assert.equal(tint.length, light.attributes.color.array.length);
+    // Each front vertex of the mouth lining must move with the actual
+    // lip, including the subdivided portrait and the compact street mesh.
+    function checkLips({attributes:{position,skinWeight,skinIndex,uv,color}}){
+      const edge=[],skin=new Set();
+      for(let i=0;i<position.count;i++){
+        const u=uv.getX(i);
+        if(u>=10&&u<11&&color.getX(i)===0)edge.push(i);
+        if(u<1)skin.add(i);
+      }
+      const signature=i=>[position,skinIndex,skinWeight].flatMap(a=>
+        Array.from({length:a.itemSize},(_,j)=>a.getComponent(i,j))).join(',');
+      const face=new Set([...skin].map(signature));
+      assert.ok(edge.length>=12&&edge.length%2===0);
+      assert.ok(edge.every(i=>face.has(signature(i))),'no gaps when the mouth opens');
+    }
+    checkLips(light);
+    checkLips(full);
+    checkLips(generate(rig,source,{gender,age:72,chin:.6,lips:-.3},true));
+    for(const i of far){
+      const u=light.attributes.uv.getX(i);
+      assert.ok(u<6||u>=7&&u<10||u>=11&&u<12,'no separate lashes, lining or wisps in the distance mesh');
+    }
+    assert.deepEqual(generate(rig, source).attributes.position.array, full.attributes.position.array);
+    for (const id of Object.values(finishes)) assert.ok(fs.existsSync('public/people/'+id+'-head.webp'));
+    let seed = 193;
+    const random = () => (seed = (Math.imul(seed,1664525)+1013904223) >>> 0) / 4294967296;
+    for (const light of [true,false]) for (const hairstyle of Object.keys(choices.hairstyle)) {
+      const make=age=>generate(rig,source,{...defaults,gender,age,hairstyle,light,glasses:true});
+      const young=make(18);
+      if(light && ['long','curtain','part'].includes(hairstyle)){
+        // Nearby hair stores the comb direction in the colour channels.
+        // In the distance those same vertices must carry the actual dye.
+        const {uv,color}=young.attributes, dye=young.userData.fibreTint;
+        const {index,tint}=distanceMesh(young);
+        let count=0;
+        for(const i of new Set(index.subarray(young.index.count))){
+          if(uv.getX(i)<11||uv.getY(i)<2)continue;
+          const shade=new THREE.Vector3().fromBufferAttribute(color,i).length();
+          assert.ok(shade>.01&&Number.isFinite(shade));
+          assert.ok(Math.abs(tint[3*i]-238*dye.r*shade)<=.51);
+          count++;
+        }
+        assert.ok(count>0);
+      }
+      const close=generate(rig,source,{gender,age:18,hairstyle,light,glasses:true},true);
+      assert.equal(close.groups.length,3);
+      // Only a close Full portrait gets the subdivided head and layered hair.
+      // Both lower tiers keep their body budgets even in the portrait camera.
+      assert.ok(close.index.count < (light ? 8500 : 48000)*3);
+      const standard=generate(rig,source,{gender,age:18,hairstyle,light,glasses:true,standard:true},true);
+      assert.deepEqual(standard.attributes.position.array,young.attributes.position.array);
+      assert.deepEqual(standard.index.array,young.index.array);
+      assert.ok(standard.index.count < (light ? 8500 : 15000)*3);
+      for (let i=0;i<close.attributes.position.count;i++){
+        const w=close.attributes.skinWeight;
+        assert.ok(Math.abs(w.getX(i)+w.getY(i)+w.getZ(i)+w.getW(i)-1)<.0001);
+      }
+      if(!light) {
+        assert.ok(close.index.count>=young.index.count+3000*3);
+        assert.deepEqual(generate(rig,source,{gender,age:18,hairstyle,glasses:true},true).attributes.position.array,
+          close.attributes.position.array);
+      }
+      assert.ok(close.index.array.every(i=>i<close.attributes.position.count));
+      assert.ok(Object.values(close.attributes).every(a=>a.array.every(Number.isFinite)));
+      if(light)assert.deepEqual(close.attributes.position.array,young.attributes.position.array);
+      else assert.ok(close.index.count>young.index.count);
+      for (const mesh of [make(88),make(42)]) {
+        assert.deepEqual(mesh.index.array,young.index.array);
+        assert.notDeepEqual(mesh.attributes.position.array,young.attributes.position.array);
+        assert.ok(mesh.attributes.position.array.every(Number.isFinite));
+        assert.equal(mesh.groups.length,3);
+        assert.ok(mesh.index.count < (light ? 8500 : 15000)*3, hairstyle+' '+mesh.index.count/3);
+      }
+    }
+    for (const light of [false,true]) for (const cut of Object.keys(choices.cut)) {
+      // Only the two hems and the waist are boundary loops, including when
+      // the legs bend. There must be no free edges between them.
+      const fabric = tailor(rig, light);
+      trousers({...fabric, trim() {}}, {...randomFigure(random), gender, cut, bottom:'jeans'}); // Exclude piping tubes.
+      const pants = fabric.finish(), edges = new Map(), index = pants.index.array;
+      for (let i=0; i<index.length; i++) {
+        const a=index[i], b=index[i%3===2?i-2:i+1];
+        const k=Math.min(a,b)*65536+Math.max(a,b);
+        edges.set(k,(edges.get(k)||0)+1);
+      }
+      const border = [...edges].filter(([,n])=>n===1);
+      assert.equal(border.length, (light?12:20)*3.5);
+      assert.ok([...edges.values()].every(n=>n<3));
+      for (const [k] of border) {
+        const y=pants.attributes.position.getY(k%65536);
+        assert.ok(y<15 || y>95);
+      }
+      for (const style of Object.keys(choices.style)) for (const frame of Object.keys(choices.frame)) {
+        const o={...randomFigure(random), gender, style, cut, frame, light, hat:true, glasses:true};
+        const g=generate(rig, source, o);
+        const { position, skinIndex, skinWeight } = g.attributes;
+        assert.ok(g.index.array.every(i => i < position.count));
+        assert.equal(g.groups.length, 3);
+        assert.ok(g.index.count < (light ? 8500 : 15000)*3, style+' '+o.bottom+' '+g.index.count/3);
+        assert.ok(Object.values(g.attributes).every(a => a.count === position.count && a.array.every(Number.isFinite)));
+        assert.ok(skinIndex.array.every(i => i < rig.names.length));
+        for (let i=0; i<position.count; i++) {
+          const w = skinWeight.getX(i)+skinWeight.getY(i)+skinWeight.getZ(i)+skinWeight.getW(i);
+          assert.ok(Math.abs(w-1) < .0001);
+        }
+        const items=tailor(rig,light);
+        glasses(items,o);
+        beanie(items,o);
+        const a=items.finish().attributes;
+        for(let i=0;i<a.position.count;i++){
+          assert.equal(a.skinIndex.getX(i),rig.joint('Head'));
+          assert.equal(a.skinWeight.getX(i),1);
+        }
+      }
+    }
+    for (const light of [false,true]) for (const style of ['dress','sundress','shift','midi']) {
+      const dress=generate(rig,source,{style,light,gender});
+      const {start,count}=dress.userData.skirt;
+      assert.ok(count>0 && start+count<=dress.attributes.position.count);
+      const positions=dress.attributes.position.array, standing=positions.slice();
+      seatSkirt(dress,true);
+      assert.notDeepEqual(positions,standing);
+      assert.deepEqual(positions.subarray(3*(start+count)),standing.subarray(3*(start+count)));
+      const lap=positions.slice();
+      seatSkirt(dress,true,true);
+      assert.notDeepEqual(positions,lap);
+      seatSkirt(dress,true);
+      assert.deepEqual(positions,lap);
+      seatSkirt(dress,false);
+      assert.deepEqual(positions,standing);
+    }
+    const morph = shape => generate(rig, source, {shape,face:shape,nose:shape,build:shape,fit:shape,hem:shape});
+    const slim=morph(-1), broad=morph(1);
+    assert.deepEqual(slim.index.array,broad.index.array);
+    assert.notDeepEqual(slim.attributes.position.array,broad.attributes.position.array);
+    assert.ok([slim,broad].every(g=>g.attributes.position.array.every(Number.isFinite)));
+  }
+  for(const [i,p] of dimensions.female.entries())assert.notDeepEqual(p,dimensions.male[i]);
+  {
+    let seed=193;
+    const random=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
+    const sample=Array.from({length:512},()=>randomFigure(random));
+    for (const key of ['gender','hairstyle','style','bottom','print']) {
+      assert.deepEqual(new Set(sample.map(o=>o[key])),new Set(Object.keys(choices[key])));
+    }
+    assert.ok(sample.every(o=>o.age>=18&&o.age<=88&&o.height>=.76&&o.height<=1.12));
+    assert.ok(Math.abs(sample.filter(o=>o.age>=65).length/sample.length-.248)<.07);
+    for(const [gender,mean] of [['male',181.4],['female',167.2]]){
+      const group=sample.filter(o=>o.gender===gender);
+      assert.ok(Math.abs(group.length/sample.length-.5)<.08);
+      assert.ok(Math.abs(group.reduce((sum,o)=>sum+(gender==='female'?178:191)*o.height,0)/group.length-mean)<2);
+    }
+    assert.ok(sample.some(o=>o.age<22)&&sample.some(o=>o.age>80));
+  }
+});
+
 test('people on foot step round each other and round a shelter, and never into the road', async () => {
   const { manners } = await import('../src/manners.js'), hut = [-1.7, -.6, .6, 1.7].map(u => [10 + u, .25, .7]), things = (x, y) => Math.floor(x / 6) === 1 && Math.floor(y / 6) === 0 ? hut.filter(b => b[0] < 12) : Math.floor(x / 6) === 2 && Math.floor(y / 6) === 0 ? hut.filter(b => b[0] >= 12) : undefined;
   const crowd = manners({ things, open: () => 3, road: (x, y) => y > 1.6 }), walker = (x, y, d, n) => ({ p: 1, n, x, y, d, sp: 1.3, px: 0, py: 0, line: y }), all = [walker(0, 0, 1, 1), walker(20, 0, -1, 2), walker(1.5, .1, 1, 3), walker(17, -.1, -1, 4)], dt = 1 / 30; let near = 9, inside = 9;
@@ -947,4 +1527,14 @@ test('the rows of setts in a pavement run along the street, and the cut slabs co
   const tris = [0, 1, 2, 3].flatMap(i => { const j = (i + 1) % 4, K = [kerb[0], kerb[3], kerb[2], kerb[1]]; return [[K[i], K[j], house[j]], [K[i], house[j], house[i]]]; }); let sum = 0, sides = 0;
   pave(city, [kerb, house], tris, (q, uv) => { const a = area(q); assert.ok(a > -1e-9); sum += a; if (a < 1) return; const m = [q.reduce((t, p) => t + p[0], 0) / q.length, q.reduce((t, p) => t + p[1], 0) / q.length], x = m[0] * c + m[1] * s, y = m[1] * c - m[0] * s, d = [x, 60 - x, y, 40 - y], side = d.indexOf(Math.min(...d)), dir = side < 2 ? [-s, c] : [c, s], o = uv(m), e = uv([m[0] + dir[0], m[1] + dir[1]]); sides |= 1 << side; assert.ok(Math.abs(Math.abs(e[0] - o[0]) - 1) < 1e-6 && Math.abs(e[1] - o[1]) < 1e-6, 'a row crosses the pavement'); });
   assert.equal(sides, 15); assert.ok(Math.abs(sum - (60 * 40 - 54 * 34)) < 1e-6, 'covered ' + sum);
+});
+
+test('an opening is cut out of the wall it lies in, not out of the first one drawn', async () => {
+  const { kit } = await import('../src/kit.js').then(m => ({ kit: Object.values(m).find(v => v?.prototype?.wall) }));
+  const k = Object.create(kit.prototype), cut = [];
+  Object.assign(k, { holes: [[[[1, 1], [2, 1], [2, 2], [1, 2]], .2], [[[6, 1], [7, 1], [7, 2], [6, 2]], .2]], poly: (o, holes) => cut.push(holes.map(h => h[0][0])), sides() {} });
+  k.wall([0, 5, 0, 3], [0, 0, 0], 0);
+  k.wall([5, 9, 0, 3], [0, 0, 0], 0);
+  assert.deepEqual(cut, [[1], [6]]);
+  assert.equal(k.holes.length, 0);
 });

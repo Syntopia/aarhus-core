@@ -17,6 +17,7 @@
     if (d.homes.lacks(p.x, p.y, S.homes - 20)) return 'houses'; if (d.maps.busy || d.maps.square.now.some((v, i) => Math.abs(v - d.maps.square.goal[i]) > .5)) return 'maps';
     for (const m of d.sites.all) if (m.state === 1 || m.state === 0 && Math.hypot(m.at[0] - p.x, m.at[1] - p.y) - m.r < m.far * O.far - 20 && [-1, 0, 1].every(a => [-1, 0, 1].every(b => { const t = d.outer.at(m.at[0] + a * m.r, m.at[1] + b * m.r); return !t || t.state === 2; }))) return 'landmark ' + m.id;
     for (const e of d.store.all.values()) if (!e.here) { if (e.busy) return 'shapes'; const s = e.m.geometry.boundingSphere, w = e.m.matrixWorld.elements, x = s.center.x + w[12], y = s.center.y + w[13], z = s.center.z + w[14]; if (Math.hypot(x - cam.x, y - cam.y, z - cam.z) - s.radius < e.far - 5) return 'shapes'; }
+    if (d.alive.cast.population?.busy()) return 'people';
     return ''; };
 
   // ---------- the name, the end and the black, by the film's clock ----------
