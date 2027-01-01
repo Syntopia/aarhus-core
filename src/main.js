@@ -360,7 +360,36 @@ async function start() {
   const play = () => tour.on ? tour.free(false) : tour.start();
   const easeBack = dt => { if (!ease) return; ease.k = Math.min(1, ease.k + dt / 4); const to = lookOf(time, wx); if (ease.k >= 1) { ease = null; showLook(to); } else showLook(mixLook(ease.from, to, ease.k), false); };
   // To a place whose part of town may not be here yet: it is fetched first, and one stays where one is until then
-  let bound = null; const note2 = $('#bound'), travel = (x, y, then) => { if (outer && !outer.ready(x, y)) { bound = { x, y, then, t: performance.now() }; note2.textContent = 'Fetching this part of the town'; note2.hidden = false; return; } bound = null; note2.hidden = true; then(); }, under2 = () => { if (!bound) return; if (outer.ready(bound.x, bound.y)) return travel(bound.x, bound.y, bound.then); if (outer.lost(bound.x, bound.y) || performance.now() - bound.t > 40000) { bound = null; note2.textContent = 'That part of the town could not be fetched. Check the connection and try again.'; setTimeout(() => { if (!bound) note2.hidden = true; }, 6000); } };
+  let bound = null;
+  const note2 = $('#bound');
+  function travel(x, y, arrive, guideTarget) {
+    bound = { x, y, arrive, guideTarget, start: performance.now() };
+    under2();
+    if (bound) {
+      note2.textContent = 'Fetching this part of the town';
+      note2.hidden = false;
+    }
+  }
+  function under2() {
+    if (!bound) return;
+    const { x, y, arrive, guideTarget, start } = bound, now = performance.now();
+    // A guide shot can look across a tile boundary. Load the camera's
+    // surroundings too, and give the detailed landmark a head start.
+    if (!outer || outer.ready(x, y, guideTarget ? 215 : 70)) {
+      if (guideTarget) {
+        const model = guideTarget.model?.startsWith('marks/') ? guideTarget.model : null;
+        bound.until ??= now + (model ? 6000 : 1500);
+        if (now < bound.until && (!sites.ready(x, y, model) || town1.lacks(x, y, 65))) return;
+      }
+      bound = null;
+      note2.hidden = true;
+      arrive();
+    } else if (outer.lost(x, y) || now - start > 40000) {
+      bound = null;
+      note2.textContent = 'That part of the town could not be fetched. Check the connection and try again.';
+      setTimeout(() => { if (!bound) note2.hidden = true; }, 6000);
+    }
+  }
   // a spot near a place with room in front of it, so one does not arrive with the nose against a wall
   const outlook = p => { walker.p.up = true; /* on a bridge, not below it */ let best = [-1, p.x, p.y, p.h]; for (let r = 0; r <= 34; r += 2) for (let k = 0, n = Math.max(1, Math.round(r * 1.6)); k < n; k++) { const x = p.x + Math.cos(k / n * 6.2832) * r, y = p.y + Math.sin(k / n * 6.2832) * r; if (world.dist(x, y, true) < 1.6 || !walker.room(x, y)) continue; const h = Math.atan2(p.ty - y, p.tx - x), far = Math.hypot(p.tx - x, p.ty - y); let t = .8; while (t < 45) { const d = world.dist(x + Math.cos(h) * t, y + Math.sin(h) * t, true); if (d < .3) break; t += Math.max(.4, d * .9); } const w = Math.min(t, 30) + 6 * Math.min(1, world.dist(x, y, true) / 4) - r * .6 - (far < 12 ? 20 : 0); if (w > best[0]) best = [w, x, y, h]; } return best.slice(1); };
   const visit = p => travel(p.x, p.y, () => visitNow(p)), visitNow = p => { nave.cancel(); note('you', 'Went to ' + p.name); if (tour.on) tour.free(true); if (p.inside) { if (mode !== 'walk') setMode('walk'); if (nave.busy()) return; const w = nave.where, l = nave.ledge; if (!nave.go(...p.inside) && !w && !l) walker.stand(...outlook(p), true); return; } if (mode === 'drive') go(p.x, p.y, p.h, p.street); else if (mode === 'walk') walker.stand(...outlook(p), true); else { const r = 70 + p.H * 1.1, g = p.low ? world.height(p.tx, p.ty) : 0 /* found by its name: its height is above the ground there, the places' above the sea */, z = g + 28 + p.H * .55; let x = p.tx - Math.cos(p.h) * r, y = p.ty - Math.sin(p.h) * r, up = z; while (solid(x, y, up)) up += 6; walker.hover(x, y, up, p.h, Math.atan2(g + p.H * .4 - up, r)); } };
@@ -372,7 +401,7 @@ async function start() {
   list = atlas({ loadGuide, city, deck, library: library.outline, places: PLACES, canvas: $('#map'), who, mode: () => mode, goal, go: arriveAt, visit, room: () => nave.where || nave.ledge }); for (const b of document.querySelectorAll('#modes button:not([data-guide])')) b.onclick = () => { if (b.dataset.tour !== undefined) { play(); b.blur(); return; } if (tour.on) tour.free(true); b.dataset.mode === 'drive' && mode === 'walk' ? getIn() : b.dataset.mode ? setMode(b.dataset.mode) : places(); b.blur(); }; const places = () => { walker.free(); if (!list.open) { gfx?.toggle(false); keys.clear(); } list.toggle(); if (list.open) note('you', 'Map opened'); }; $('#map').onclick = places; setMode('drive');
   // The catalogue, layout and styles travel together, only at the first request.
   const guideButton = $('[data-guide]');
-  let guide, loadingGuide;
+  let guide, loadingGuide, guideArrival;
   async function loadGuide() {
     if (guide) return guide;
     if (!loadingGuide) {
@@ -380,12 +409,28 @@ async function start() {
       loadingGuide = import('./guide.js').then(({ cityGuide }) => {
         guide = cityGuide({ camera, solid, rise, nave, button: guideButton, canvas: renderer.domElement,
           free() { walker.free(); fingers.free(); keys.clear(); },
-          // from an open card to the place itself: as a name found on the map, or into the room the work is in
-          hop(p) {
-            // one of the places looks at the same house: its view was chosen by hand, the nearest street may lie behind it
-            const far = q => Math.hypot(q.tx - p.x, q.ty - p.y), known = p.room ? PLACES.find(q => q.inside?.[0] === p.room && !q.inside[1]) : PLACES.filter(q => !q.inside && far(q) < (q.name.startsWith(p.name.replace(/^Aarhus /, '')) ? 130 : 12)).sort((a, b) => far(a) - far(b))[0];
-            const t = !known && (goal(p.x, p.y) || [p.x, p.y]); list.toggle(false);
-            visit(known || { name: p.name, x: t[0], y: t[1], tx: p.x, ty: p.y, H: p.h, low: true, h: Math.atan2(p.y - t[1], p.x - t[0]) });
+          settings: S, tiles: () => [{ buildings: city.buildings, trees: city.props.trees }, ...outer.here],
+          enter(p, spot) {
+            list.toggle(false);
+            const home = PLACES.find(q => q.inside?.[0] === p.room && !q.inside[1]);
+            visit({ ...home, name: p.name, inside: [p.room, spot] });
+          },
+          fly(p, frame, onArrival) {
+            list.toggle(false);
+            // Leave a room first. The outdoor tile loader sleeps while indoors.
+            nave.cancel();
+            if (nave.inside) setMode('fly');
+            travel(p.x, p.y, () => {
+              if (tour.on) tour.free(true);
+              setMode('fly');
+              const { x, y, z, h, tilt } = frame();
+              walker.hover(x, y, z, h, tilt);
+              guideArrival = onArrival;
+              hudT = 0;
+              post.forget();
+              hillT = 0;
+              note('you', 'Flew to ' + p.name);
+            }, p);
           } });
         return guide;
       }).catch(e => {
@@ -402,8 +447,15 @@ async function start() {
     if (!list.open && !tour.on) ready?.toggle();
   };
   guideButton.onclick = toggleGuide;
+  async function lucky() {
+    if (tour.on || list.open || loadingGuide || bound) return;
+    help(false);
+    const ready = await loadGuide();
+    if (ready && !list.open && !tour.on && !ready.reading) ready.lucky();
+  }
   const keys = new Set(); addEventListener('keydown', e => { if (e.repeat || gfx?.busy) return; const c = e.code;
     if (guide?.reading) return;
+    if (c === 'KeyL' && !e.metaKey && !e.ctrlKey && !e.altKey) { lucky(); return; }
     if (c === 'KeyI' && !e.metaKey && !e.ctrlKey && !e.altKey) { toggleGuide(); return; }
     if (c === 'KeyO' && !e.metaKey && !e.ctrlKey && !e.altKey) { play(); return; }
     if (tour.on && !e.metaKey && !e.ctrlKey && !e.altKey) { if (c === 'Space') { tour.pause(); e.preventDefault(); return; } if (c === 'ArrowLeft' || c === 'ArrowRight') { tour.jump(c === 'ArrowRight' ? 1 : -1); e.preventDefault(); return; } if (c === 'Escape') { tour.free(false); return; } if (c === 'KeyX' || /^Key[WASDQ]$|Arrow/.test(c)) { tour.free(true); if (c === 'KeyX') return; } else if (/^Key[ETVPRC]$|^Digit/.test(c)) tour.free(true); }
@@ -632,6 +684,12 @@ async function start() {
   // in the cathedral the town stands still and is not drawn
   const indoors = (now, began) => { const real = Math.max(0, Math.min(.1, (now - last) / 1000)); last = now; if (!window.PAUSE && !guide?.reading) { if (tour.on) tour.step(real); if (!nave.step(real, on, tour.on)) { clock.end(); return; } walker.aim(camera, tmpV); if (tour.on) tour.hold(camera, now / 1000); hud(real); } else audio.pause(); nave.show(camera); count(now); clock.end(); frame(now, performance.now() - began, renderer.info); drawGraph(); };
   const count = now => {
+    // An open card pauses pose(). Let the new flight camera render first.
+    if (guideArrival && !stayed) {
+      const show = guideArrival;
+      guideArrival = null;
+      if (mode === 'fly' && !tour.on && !list.open && !bound) show();
+    }
     if (guide?.on) guide.tick(now, tour.on || list.open || !!bound || gfx?.busy);
     // Time spent setting up a new view says little about its rendering cost.
     if (lean.on && tour.on && tour.black) { frames = 0; mark = now; return; }
@@ -648,7 +706,7 @@ async function start() {
     frames = 0; mark = now;
   };
   // what follows the player: houses, shapes, the maps of the town and its grids
-  const soon = new THREE.Vector3(); let tidied = 0, followed = 0, stayed = 0; /* after a jump the last picture stays until the ground there has come, 0.4 s at most */ const follow = now => { const p = who(); const to = tour.black ? null : tour.next || null; const changing = lean.on && tour.on && tour.black;
+  const soon = new THREE.Vector3(); let tidied = 0, followed = 0, stayed = 0; /* after a jump the last picture stays until the ground there has come, 0.4 s at most */ const follow = now => { const p = who(); const to = bound?.guideTarget || (tour.black ? null : tour.next || null); const changing = !!bound?.guideTarget || (lean.on && tour.on && tour.black);
     outer.tick(p, bound || to, changing);
     sites.tick(p, Math.min(.1, Math.max(0, now - followed) / 1000), now / 1000, to, changing);
     under2(); town1.tick(p.x, p.y, to); plain.tick(camera.position); if (store.tick(camera.position, to && soon.set(to.x, to.z, -to.y))) stayed = performance.now() + 400; if (stayed && (performance.now() > stayed || !store.lacks(camera.position, 60))) stayed = 0; maps.tick(p.x, p.y, Math.min(.1, Math.max(0, (now - followed) / 1000))); followed = now; if (now - tidied > 1500) { tidied = now; letGo(renderer); cells.trim(p.x - X0, p.y - Y0, SPAN.grid); if (dark) { dark = false; maps.again(); alive.shops(); audio.hearShops(); } LOG.run.place = `${Math.round(p.x)}, ${Math.round(p.y)}, ${mode}`; } };
@@ -659,7 +717,7 @@ async function start() {
     if (pendingScale && !showing()) { renderer.setPixelRatio(pendingScale); pendingScale = null; }
     clock.begin();
     const betweenClips = lean.on && tour.on && tour.black;
-    const budget = betweenClips ? 14 : 3;
+    const budget = betweenClips || bound?.guideTarget ? 14 : 3;
     let added = 0;
     while (performance.now() - began < budget) {
       const job = late.shift() || (!showing() && builds.shift());

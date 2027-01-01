@@ -8,11 +8,21 @@ export const toChurch = (x, y) => [(x - DOOR[0]) * c + (y - DOOR[1]) * s, (y - D
 export const toTown = (u, w) => [DOOR[0] + c * u - s * w, DOOR[1] + s * u + c * w];
 
 // daylight and candlelight inside: day, evening, night, sunrise. [sky through the windows, how bright, candles, sun]
-const HOURS = [[[1, .985, .96], 1, .30, 1], [[1, .74, .52], .34, .85, .55], [[.42, .52, .85], .035, 1, 0], [[1, .80, .66], .45, .7, .6]], start = toTown(3.9, 0);
+const HOURS = [[[1, .985, .96], 1, .30, 1], [[1, .74, .52], .34, .85, .55], [[.42, .52, .85], .035, 1, 0], [[1, .80, .66], .45, .7, .6]];
 let lit = '';
 
+function viewpoint(u, w, h, tilt) {
+  const [x, y] = toTown(u, w);
+  return { x, y, z: .12, h: TURN + h, tilt };
+}
+
 export const cathedral = {
-  id: 'cathedral', name: 'the cathedral', doors: [door], spots: { start: { x: start[0], y: start[1], z: .12, h: TURN, tilt: .08 } }, sign: () => 'Aarhus Domkirke',
+  id: 'cathedral', name: 'the cathedral', doors: [door], spots: {
+    start: viewpoint(3.9, 0, 0, .08),
+    altar: viewpoint(66, 0, 0, .25),
+    font: viewpoint(50, .1, .91, -.22),
+    pulpit: viewpoint(37, .5, -.52, .26),
+  }, sign: () => 'Aarhus Domkirke',
   async load({ renderer }) {
     const team = new Worker(new URL('./domkirke.js', import.meta.url), { type: 'module' }), data = new Promise((ok, no) => { team.onmessage = e => e.data.error ? no(new Error(e.data.error)) : ok(e.data); team.onerror = e => no(new Error('cathedral: ' + e.message)); }).finally(() => team.terminate()); team.postMessage(0);
     const [d, { room }, plan, sound] = await Promise.all([data, import('./domkirke-room.js'), import('./domkirke-plan.js'), import('./church-sound.js')]);

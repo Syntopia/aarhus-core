@@ -21,6 +21,10 @@ npm install
 npm run dev
 ```
 
+Press **L** for **I feel lucky** to fly to a random hand-modelled building. Its city guide card opens on arrival. Press **L** again or select **Næste** to visit another building. For a particular place, open the map with **P**, select **City guide** and choose **Flyv derhen** on its card. Indoor artworks open on foot. **I** toggles nearby landmark labels.
+
+The city guide starts in Danish. Choose **English** or **Dansk** on a card, or **EN** or **DA** on the guide map. Your browser remembers the language for cards, labels and map results. Search accepts names in either language.
+
 For slower graphics cards, append `?quality=low` to the game URL to start directly on Low. Or press **G**, select **Low** and reload when prompted. Low uses simpler surfaces and a shorter view at street level. It starts at up to 1× resolution and can drop to 0.5× to keep up. During the tour, Low applies automatic resolution changes between clips. Turn off **Auto resolution** to use a fixed resolution.
 
 On desktop, click **FPS** or press **F** to cycle between a single line, the full frame rate graph and off. Click the line to toggle the graph. The purple **Shaders** dots mark WebGL compilation requests. Hover over a dot to see how many requests were made. Their timing shows when the game submitted the work. The graphics driver may finish later.

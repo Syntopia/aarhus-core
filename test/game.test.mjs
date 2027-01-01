@@ -702,6 +702,68 @@ test('the numbers at the bus station read the right way round from both sides', 
   const v = j => new THREE.Vector3(...P.slice(j * 3, j * 3 + 3)), n = k => { const [a, b, c] = I.slice(k, k + 3).map(v); return b.sub(a).cross(c.sub(a)).normalize(); }; assert.ok(n(0).dot(new THREE.Vector3(.6, 0, -.8)) > .99 && n(6).dot(new THREE.Vector3(-.6, 0, .8)) > .99, 'faces outward');
 });
 
+test('lucky flights only visit hand-modelled buildings with stories and skip the last destination', async () => {
+  const { luckyPlace } = await import('../src/guide-view.js');
+  const a = { model: 'a', story: 'A' }, b = { model: 'b', story: 'B' };
+  const places = [{ story: 'A street' }, { ...a, room: 'cathedral' }, a, b, { model: 'c' }];
+  assert.equal(luckyPlace(places, null, () => 0), a);
+  assert.equal(luckyPlace(places, null, () => .999), b);
+  assert.equal(luckyPlace(places, a, () => 0), b);
+  assert.equal(luckyPlace(places, b, () => .999), a);
+
+  const catalogue = JSON.parse(fs.readFileSync(new URL('../src/guide-data.json', import.meta.url))).places;
+  const models = catalogue.filter(p => p.model);
+  assert.ok(models.length > 100);
+  for (const [i, p] of models.entries()) {
+    assert.ok(fs.existsSync(new URL('../src/' + p.model + '.js', import.meta.url)), p.name);
+    assert.equal(luckyPlace(catalogue, null, () => (i + .5) / models.length), p);
+  }
+  assert.deepEqual(models.filter(p => p.name === 'Aulaen').map(p => p.model), ['uni']);
+  assert.ok(models.some(p => p.name === 'Aarhus Domkirke'));
+  assert.ok(models.some(p => p.name === 'Marselisborg Slot'));
+  assert.ok(!models.some(p => ['Møllestien', 'Sankt Clemens Bro', 'Your rainbow panorama'].includes(p.name)));
+});
+
+test('guide flights clear the published buildings and terrain throughout the catalogue', async () => {
+  const { guideView } = await import('../src/guide-view.js'), { solids } = await import('../src/foot.js');
+  const { widen } = await import('../src/tiles.js'), { rise, setHills, lift } = await import('../src/levels.js');
+  const { DLG, DOME } = await import('../src/sydhavn-plan.js'), { TALL } = await import('../src/named-plan.js');
+  const { places } = JSON.parse(fs.readFileSync(new URL('../src/guide-data.json', import.meta.url)));
+  const read = name => fs.readFileSync(new URL('../public/data/' + name + '.bin', import.meta.url));
+  const open = bytes => JSON.parse(zlib.gunzipSync(bytes));
+  const tile = name => { const b = read(name); return open(b.subarray(20, 20 + b.readUInt32LE(0))); };
+  const core = widen(open(read('core')), open(read('outer'))), [nx, ny] = core.tiles;
+  const city = join(core, Array.from({ length: nx * ny }, (_, i) => tile('tiles/' + i % nx + '_' + Math.floor(i / nx))));
+  setHills(city.hills);
+  const solid = solids(city), centre = { buildings: city.buildings, trees: city.props.trees };
+  solid.add([...DLG.tall, ...DOME.tall, ...TALL]);
+  const wards = city.whole.wards.map(([i, j]) => {
+    const { buildings, props } = tile('wards/' + i + '_' + j);
+    solid.add(buildings);
+    // The main thread receives the footprints without the detailed walls.
+    return { x: city.frame[0] + i * 512 + 256, y: city.frame[1] + j * 512 + 256,
+      buildings: buildings.map(({ c, H, roof, r, gone, open }) => ({ c, H, roof, r, gone, open })), trees: props.trees };
+  });
+  for (const p of places) if (!p.room) {
+    const tiles = [centre, ...wards.filter(t => Math.abs(p.x - t.x) < 500 && Math.abs(p.y - t.y) < 500)];
+    for (const aspect of [16 / 9, .48]) {
+      const { x, y, z, h, tilt } = guideView(p, tiles, solid, rise, 58, aspect);
+      assert.ok([x, y, z, h, tilt].every(Number.isFinite), p.name);
+      assert.ok(!solid(x, y, z) && z >= lift(x, y, true) + 1.2 && z <= 450, p.name);
+      const camera = new THREE.PerspectiveCamera(58, aspect, .15, 2600);
+      camera.position.set(x, z, -y);
+      camera.lookAt(x + Math.cos(h), z + Math.tan(tilt), -y - Math.sin(h));
+      camera.updateMatrixWorld();
+      const centre = new THREE.Vector3(p.x, rise(p.x, p.y) + p.h / 2, -p.y).project(camera);
+      assert.ok(Math.abs(centre.x) < .85 && Math.abs(centre.y) < .85 && Math.abs(centre.z) < 1, p.name);
+      // The centre line must have open air in front of the lens. Further
+      // along it may meet the building itself, well before its map point.
+      for (let d = 1; d < .3 * Math.hypot(p.x - x, p.y - y); d++)
+        assert.ok(!solid(x + d * Math.cos(h), y + d * Math.sin(h), z + d * Math.tan(tilt)), p.name);
+    }
+  }
+});
+
 test('Byguide covers the map index and keeps sources local to each card', () => {
   const { places, sources } = JSON.parse(fs.readFileSync(new URL('../src/guide-data.json', import.meta.url)));
   const { h } = JSON.parse(zlib.gunzipSync(fs.readFileSync(new URL('../public/data/names.bin', import.meta.url))));
@@ -717,6 +779,48 @@ test('Byguide covers the map index and keeps sources local to each card', () => 
   for (const [name] of h) {
     assert.ok(names.get(name) > 0, name);
     names.set(name, names.get(name) - 1);
+  }
+});
+
+test('English city guide covers every place, paragraph and descriptive year', () => {
+  const { places } = JSON.parse(fs.readFileSync(new URL('../src/guide-data.json', import.meta.url)));
+  const english = JSON.parse(fs.readFileSync(new URL('../src/guide-en.json', import.meta.url)));
+  const keys = places.map(p => p.name + ' ' + p.x);
+  assert.equal(new Set(keys).size, places.length);
+  assert.deepEqual(Object.keys(english).sort(), [...keys].sort());
+  for (const [i, p] of places.entries()) {
+    const en = english[keys[i]];
+    assert.ok(en.kind, keys[i]);
+    if (p.year && /[a-zæøå]/i.test(p.year)) assert.ok(en.year, keys[i]);
+    assert.equal(!!en.story, !!p.story, keys[i]);
+    if (p.story) {
+      assert.notEqual(en.story, p.story, keys[i]);
+      assert.equal(en.story.split('\n').length, p.story.split('\n').length, keys[i]);
+      assert.doesNotMatch(en.story, /⁇|�|<unk>|\bundefined\b|\d{6}/, keys[i]);
+    }
+  }
+});
+
+test('Guide search prioritises names in either language and opens the original location', async () => {
+  const { directory } = await import('../src/guide-layout.js');
+  const { index, search } = await import('../src/search.js');
+  const { places } = JSON.parse(fs.readFileSync(new URL('../src/guide-data.json', import.meta.url)));
+  const english = JSON.parse(fs.readFileSync(new URL('../src/guide-en.json', import.meta.url)));
+  const all = places.map(p => ({ ...p, en: english[p.name + ' ' + p.x] }));
+  const homes = { cathedral: all.find(p => p.name === 'Aarhus Domkirke'), dokk: all.find(p => p.name === 'Dokk1') };
+  for (const lang of ['da', 'en']) {
+    let selected;
+    const entries = index(directory(all, homes, p => { selected = p; }, lang));
+    for (const term of ['Aarhus Domkirke', 'Aarhus Cathedral']) {
+      const match = search(entries, term).hits[0];
+      assert.equal(match.name, lang === 'da' ? 'Aarhus Domkirke' : 'Aarhus Cathedral');
+      match.read();
+      assert.equal(selected, homes.cathedral);
+    }
+    const art = search(entries, 'The Baptismal Font').hits[0];
+    assert.deepEqual([art.x, art.y], [homes.cathedral.x, homes.cathedral.y]);
+    art.read();
+    assert.equal(selected.name, 'Døbefonten');
   }
 });
 

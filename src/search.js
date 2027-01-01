@@ -6,10 +6,23 @@ const plain = s => s.toLowerCase().normalize('NFD').replace(/(?!\u030a)\p{M}/gu,
 export const fold = s => { const p = plain(s); return [p.replace(/å/g, 'aa').replace(/æ/g, 'ae').replace(/ø/g, 'oe'), p.replace(/å/g, 'a').replace(/æ/g, 'ae').replace(/ø/g, 'o')]; };
 const KIND = { place: 0, house: 1, street: 2 };
 // entries: [{ name, kind, x, y, … }]. The best first: names that begin with what was typed, then words that do, then anything that holds it
-export const index = entries => entries.map(e => ({ ...e, keys: fold(e.also ? e.name + ' ' + e.also : e.name) }));
+export const index = entries => entries.map(e => ({
+  ...e, keys: fold(e.also ? e.name + ' ' + e.also : e.name),
+  aliasKeys: e.alias && fold(e.alias),
+}));
 export function search(all, text, most = 30) {
   const typed = fold(text); if (!typed[0]) return { hits: [], total: 0 }; const hits = [];
-  for (const e of all) { let best = 9; for (let i = 0; i < 2; i++) { const k = e.keys[i], words = typed[i].split(' '); if (!words.every(w => k.includes(w))) continue; best = Math.min(best, k === typed[i] ? 0 : k.startsWith(typed[i]) ? 1 : words.every(w => (' ' + k).includes(' ' + w)) ? 2 : 3); } if (best < 9) hits.push([best, e]); }
+  for (const e of all) {
+    let best = 9;
+    for (let i = 0; i < 2; i++) {
+      const k = e.keys[i], words = typed[i].split(' '), alias = e.aliasKeys?.[i];
+      if (!words.every(w => k.includes(w))) continue;
+      best = Math.min(best, k === typed[i] || alias === typed[i] ? 0 :
+        k.startsWith(typed[i]) || alias?.startsWith(typed[i]) ? 1 :
+        words.every(w => (' ' + k).includes(' ' + w)) ? 2 : 3);
+    }
+    if (best < 9) hits.push([best, e]);
+  }
   hits.sort((a, b) => a[0] - b[0] || KIND[a[1].kind] - KIND[b[1].kind] || a[1].name.length - b[1].name.length || (a[1].name < b[1].name ? -1 : a[1].name > b[1].name ? 1 : 0)); return { hits: hits.slice(0, most).map(h => h[1]), total: hits.length };
 }
 // the filling stations built by hand: most have no place on the map and no name in it. `also`: other words that find them
@@ -30,14 +43,20 @@ export function finder({ add, places, icon, area, found, look, pick }) {
   function run() {
     const text = field.value, r = search(guide || all, text), on = !!text.trim(); hits = r.hits; wipe.hidden = !text; list.hidden = !on; field.setAttribute('aria-expanded', on); list.textContent = ''; list.scrollTop = 0;
     hits.forEach((e, i) => { const o = add('div', { id: 'hit' + i, onclick: () => pick(e), onpointermove: q => { if (q.pointerType === 'mouse' && n !== i) mark(i); } }, list); o.setAttribute('role', 'option'); const [d, c] = icon(e); o.style.setProperty('--c', c); add('i', { innerHTML: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>` }, o); const t = add('span', {}, o); add('b', { textContent: e.name }, t); add('small', { textContent: e.detail || [{ place: 'Place', house: 'Building', street: 'Street' }[e.kind], area(e.x, e.y)].filter(Boolean).join(' · ') }, t); });
-    const note = !guide && state === 1 ? 'Fetching the names …' : !guide && state === 3 ? 'The names could not be fetched. Only the marked places are searched.' : !hits.length ? 'Nothing found' : r.total > hits.length ? `${r.total - hits.length} more. Keep typing to narrow it down.` : ''; if (note) add('p', { textContent: note }, list).setAttribute('role', 'status');
+    const da = box.lang === 'da';
+    const note = !guide && state === 1 ? 'Fetching the names …' : !guide && state === 3 ? 'The names could not be fetched. Only the marked places are searched.' : !hits.length ? (da ? 'Ingen resultater' : 'Nothing found') : r.total > hits.length ? da ? `${r.total - hits.length} flere. Skriv mere for at afgrænse søgningen.` : `${r.total - hits.length} more. Keep typing to narrow it down.` : ''; if (note) add('p', { textContent: note }, list).setAttribute('role', 'status');
     found(on ? hits : null); mark(on && hits.length ? 0 : -1);
   }
   function clear() { if (!field.value && list.hidden) return; field.value = ''; run(); }
   field.addEventListener('focus', fetchNames); field.addEventListener('input', run); box.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
-  function useGuide(entries) {
+  function useGuide(entries, lang) {
     guide = entries;
-    field.placeholder = guide ? 'Name, architect, address' : 'Search buildings and streets';
+    const da = guide && lang === 'da';
+    box.lang = da ? 'da' : 'en';
+    wipe.title = da ? 'Ryd søgning' : 'Clear the search';
+    wipe.setAttribute('aria-label', wipe.title);
+    list.setAttribute('aria-label', da ? 'Resultater' : 'Found');
+    field.placeholder = !guide ? 'Search buildings and streets' : da ? 'Navn, arkitekt, adresse' : 'Name, architect, address';
     field.setAttribute('aria-label', field.placeholder);
     if (field.value) {
       if (!guide) fetchNames();

@@ -58,7 +58,7 @@ export function atlas({ city, deck, library, places, canvas, who, mode, goal, go
   const pins = places.map(pin), order = [...pins].sort((a, b) => a.p.rank - b.p.rank || a.i - b.i);
   const mark = add('div', { className: 'me', innerHTML: '<svg viewBox="-17 -17 34 34"><path d="M15 0L-10 10L-5 0L-10 -10Z" fill="#a51f1d" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg>' }), aim = add('div', { className: 'goal', hidden: true }); add('i', {}, aim); const aimed = add('span', {}, aim);
   // out in the town, or into one of its rooms: other markers, and the rooms as a list too
-  let inner = false, guiding = false, catalogue, guideState = '';
+  let inner = false, guiding = false, catalogue, guideState = '', guideLang;
   const guidePins = new Map();
   const side = add('div', { className: 'side' }), sides = ['Outside', 'Inside', 'City guide'].map((t, i) => add('button', { textContent: t, onclick: () => turn(i, true) }, side)), rooms = add('div', { className: 'rooms', hidden: true }), rows = pins.filter(q => q.p.inside).map(q => { const b = add('button', { innerHTML: q.b.querySelector('i').outerHTML, onclick: () => leave(() => visit(q.p)) }, rooms); b.append(q.p.short); b.style.setProperty('--c', ICONS[q.p.icon][1]); return [q, b]; }); side.setAttribute('role', 'group'); side.setAttribute('aria-label', 'Places to show'); rooms.setAttribute('role', 'group'); rooms.setAttribute('aria-label', 'Rooms'); rooms.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
   function filterPins() {
@@ -68,13 +68,14 @@ export function atlas({ city, deck, library, places, canvas, who, mode, goal, go
   async function turn(tab, look) {
     const changed = guiding !== (tab === 2);
     inner = tab === 1; guiding = tab === 2;
+    language.hidden = !guiding || !catalogue;
     sides.forEach((b, i) => b.setAttribute('aria-pressed', i === tab));
     rooms.hidden = !inner;
     if (changed) {
       for (const q of pins) q.b.hidden = guiding;
       for (const q of guidePins.values()) q.b.remove();
       guidePins.clear();
-      seek.useGuide(guiding ? catalogue || [] : null);
+      seek.useGuide(guiding ? catalogue || [] : null, guideLang);
     }
     filterPins();
     if (guiding && !catalogue) {
@@ -83,8 +84,18 @@ export function atlas({ city, deck, library, places, canvas, who, mode, goal, go
       if (!guiding || el.hidden) return;
       guideState = guide ? '' : 'City guide unavailable. Select City guide to retry.';
       if (guide && !catalogue) {
-        catalogue = index(guide.directory());
-        seek.useGuide(catalogue);
+        const refresh = () => {
+          guideLang = guide.lang;
+          catalogue = index(guide.directory());
+          if (!guiding) return;
+          for (const q of guidePins.values()) q.b.remove();
+          guidePins.clear();
+          seek.useGuide(catalogue, guideLang);
+          tell(); moved();
+        };
+        guide.bindLanguage(language, refresh);
+        language.hidden = false;
+        refresh();
       }
     }
     tell(); const now = room(); let told = false; for (const [q, b] of rows) { const is = !told && !!now && (q.p.inside[1] || q.p.inside[0]) === now; b.toggleAttribute('aria-current', is); if (is) told = true; }
@@ -92,6 +103,8 @@ export function atlas({ city, deck, library, places, canvas, who, mode, goal, go
   }
   const nav = add('nav', {}), tool = (k, name, fn) => { const b = add('button', { innerHTML: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>`, title: name, onclick: fn }, nav); b.setAttribute('aria-label', name); }, how = add('p', { className: 'how' }); add('p', { className: 'by', textContent: '© OpenStreetMap contributors' });
   tool('close', 'Close the map', () => toggle(false)); tool('in', 'Zoom in', () => zoom(1.6)); tool('out', 'Zoom out', () => zoom(1 / 1.6)); tool('me', 'Show where I am', () => { const m = who(); view.x = m.x; view.y = m.y; view.s = Math.max(view.s, 1.4); moved(); });
+
+  const language = add('button', { className: 'guide-language', hidden: true }, nav);
 
   // the search field: what it finds is marked on the map, and only those places keep their markers
   function look(e) { eyed = e; view.x = e.x; view.y = e.y; view.s = Math.max(view.s, 1.2); moved(); }
@@ -160,7 +173,10 @@ export function atlas({ city, deck, library, places, canvas, who, mode, goal, go
     for (const q of guiding ? active : order) { const [x, y] = dots[q.i], off = !q.head || x < -20 || y < -20 || x > W + 20 || y > H + 20; q.b.style.transform = `translate(${x}px,${y}px)`; q.b.style.visibility = off ? 'hidden' : ''; if (off) { q.b.classList.remove('told'); continue; } q.w ||= q.b.lastChild.offsetWidth; const r = [x + 13, y - 9, x + 17 + q.w, y + 9], l = [x - 17 - q.w, y - 9, x - 13, y + 9], now = guiding || inner || view.s >= [0, 0, .55, .95][q.p.rank], right = now && free(r), left = now && !right && free(l); q.b.classList.toggle('told', right || left); q.b.classList.toggle('left', left || !right && x > W - q.w - 34); if (right || left) taken.push(right ? r : l); }
   }
   function here(m) { const [x, y] = px(m.x, m.y); mark.style.transform = `translate(${x}px,${y}px) rotate(${-m.h}rad)`; }
-  const VERB = { drive: 'drive', walk: 'walk', fly: 'fly' }, tell = () => { const f = matchMedia('(pointer:coarse)').matches || document.body.classList.contains('touch'); how.textContent = guiding ? guideState || `${f ? 'Tap' : 'Click'} a marker to read its history. Zoom in for more places.` : inner ? `${f ? 'Tap' : 'Click'} a room to go inside.` : `${f ? 'Tap' : 'Click'} a street or a marker to ${VERB[mode()]} there. ${f ? 'Pinch' : 'Scroll'} to zoom, drag to move.`; };
+  const guideHint = touch => guideLang === 'da'
+    ? 'Vælg en markør for at læse stedets historie. Zoom ind for at se flere steder.'
+    : `${touch ? 'Tap' : 'Click'} a marker to read its history. Zoom in for more places.`;
+  const VERB = { drive: 'drive', walk: 'walk', fly: 'fly' }, tell = () => { const f = matchMedia('(pointer:coarse)').matches || document.body.classList.contains('touch'); how.textContent = guiding ? guideState || guideHint(f) : inner ? `${f ? 'Tap' : 'Click'} a room to go inside.` : `${f ? 'Tap' : 'Click'} a street or a marker to ${VERB[mode()]} there. ${f ? 'Pinch' : 'Scroll'} to zoom, drag to move.`; };
   function show(t) { target = t; aim.hidden = !t; el.classList.toggle('aim', !!t); if (!t) return; const [x, y] = px(t[0], t[1]); aim.style.transform = `translate(${x}px,${y}px)`; aimed.textContent = t[4] || 'Unnamed road'; aim.classList.toggle('left', x > W - 240); }
   // the street under the pointer, if one is near enough to be meant
   const find = (X, Y) => { if (guiding) return null; const [x, y] = metres(X, Y), t = goal(x, y); return t && Math.hypot(t[0] - x, t[1] - y) * view.s < Math.max(28, 14 * view.s) ? t : null; };
