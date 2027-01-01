@@ -1,6 +1,7 @@
 // What years of digging do to a street: asphalt patches, trenches filled in again, setts that have sunk, small potholes, skid marks.
 // Each one is a real spot with a place and a depth, so the wheels feel what the eye sees: dent(x, y) is the height there.
 import { LAYER as L, hash } from './textures.js';
+import { IRON, layIron } from './ironwork.js';
 const PATCH = 0, TRENCH = 1, SUNK = 2, SKID = 3, HOLE = 4, WEAR = 5;
 
 export function repairs(city) {
@@ -16,6 +17,7 @@ export function repairs(city) {
       else if (k === 2 || k === 3) { if (q < .6) add(SUNK, x, y, h + R(5), 1.8 + 2.2 * R(6), 1.4 + 1.2 * R(7), -.03 - .022 * R(8), R(9), k); } } } }
   for (const [x, y, a] of city.props.stoplines) for (const v of [-2.4, -.9]) add(SKID, x - Math.cos(a) * 3.4 - Math.sin(a) * v, y - Math.sin(a) * 3.4 + Math.cos(a) * v, a, 4, .2, 0, .8, 1);
   for (const r of city.roads) wear(r, at, list);
+  for (const f of layIron(city, at)) list.push(f); // covers and drains
   return list;
 }
 // Where the traffic drives: a band along each lane in which the wheels have polished two tracks and dripping engines have left a greasy stripe between them. Pieces of at most 9 m, as [x, y] of four corners.
@@ -32,14 +34,14 @@ export function drawWear(pen, list, tint, mine = () => true) {
   for (const f of list) if (f.t === WEAR && mine(f.x, f.y)) { const q = f.at.map(([x, y]) => [x, .0025, -y]); pen.quad(...q, [0, 1, 0], q.flatMap(e => [e[0], e[2]]), tint, L.asphalt, -(10 + WEAR * 10 + f.tone * 9)); pen.loc(f.l, f.w); }
 }
 // what the wheels feel
-export function dents(city, list) {
+export function dents(list) {
   const cells = new Map(), put = f => { const m = Math.hypot(f.l, f.w) / 2 + .3; for (let i = Math.floor((f.x - m) / 6); i <= Math.floor((f.x + m) / 6); i++) for (let j = Math.floor((f.y - m) / 6); j <= Math.floor((f.y + m) / 6); j++) { const k = i * 4096 + j; cells.has(k) || cells.set(k, []); cells.get(k).push(f); } };
-  list.forEach(f => f.z && put(f)); for (const [x, y, k] of city.props.covers) if (!k) put({ x, y, a: 0, l: .72, w: .72, z: -.014, iron: 1 });
+  list.forEach(f => f.z && put(f));
   const hit = { iron: 0 }, dent = (x, y) => { hit.iron = 0; let z = 0; for (const f of cells.get(Math.floor(x / 6) * 4096 + Math.floor(y / 6)) || []) { const c = Math.cos(f.a), s = Math.sin(f.a), dx = x - f.x, dy = y - f.y, e = Math.min(f.l / 2 - Math.abs(dx * c + dy * s), f.w / 2 - Math.abs(dy * c - dx * s)); if (e < 0) continue; z += f.z * Math.min(1, e / (f.t === SUNK ? .6 : .1)); if (f.iron) hit.iron = 1; } return z; };
   return { dent, hit };
 }
 // painted onto the street's own surface: same stones, same colour, and the shader (mesh.js) darkens, seams or sinks them
 export function drawRepairs(pen, list, tint, mine = () => true) {
-  list.forEach((f, i) => { if (f.t === WEAR || !mine(f.x, f.y)) return; const c = Math.cos(f.a), s = Math.sin(f.a), z = (f.kind === 3 ? .12 : 0) + .005 + i % 9 * .0006, lay = f.kind === 1 ? L.asphalt : L.sett, col = tint[f.kind], m = Math.ceil(f.l / 6), seed = -(10 + f.t * 10 + Math.min(.99, f.tone) * 9), p = (u, v) => [f.x + c * u - s * v, z, -(f.y + s * u + c * v)];
+  list.forEach((f, i) => { if (f.t === WEAR || f.t === IRON || !mine(f.x, f.y)) return; const c = Math.cos(f.a), s = Math.sin(f.a), z = (f.kind === 3 ? .12 : 0) + .005 + i % 9 * .0006, lay = f.kind === 1 ? L.asphalt : L.sett, col = tint[f.kind], m = Math.ceil(f.l / 6), seed = -(10 + f.t * 10 + Math.min(.99, f.tone) * 9), p = (u, v) => [f.x + c * u - s * v, z, -(f.y + s * u + c * v)];
     for (let k = 0; k < m; k++) { const a = f.l * (k / m - .5), b = f.l * ((k + 1) / m - .5), q = [p(a, -f.w / 2), p(b, -f.w / 2), p(b, f.w / 2), p(a, f.w / 2)]; pen.quad(...q, [0, 1, 0], q.flatMap(e => [e[0], e[2]]), col, lay, seed); pen.loc(f.l / m, f.w); } });
 }

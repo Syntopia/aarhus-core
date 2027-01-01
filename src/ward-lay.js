@@ -16,7 +16,7 @@ export function layWard({ city, list }, { k, base, box: [x, y] }, core, send) {
   const ring = [[x, y], [x + 512, y], [x + 512, y + 512], [x, y + 512]], mini = { ...NONE, ...city, ground: { water: [], ...city.ground }, frame: [x, y, x + 512, y + 512], area: [...core.whole.area, ...core.area, ring] /* no kerbs on these lines */ };
   // what the page must know of a house: where it stands, how high it is and its colour
   send({ k, part: 'plan', base, buildings: city.buildings.map((b, i) => ({ id: b.id, H: b.H, y: b.y, g: b.g, c: b.c, r: b.r, open: b.open, gone: b.gone, roof: { flat: b.roof.flat }, tone: wallColour(b, base + i) })) });
-  const holes = repairs(mini); send({ k, part: 'streets', roads: city.roads, junctions: city.junctions, holes, covers: city.props.covers });
+  const holes = repairs(mini); send({ k, part: 'streets', roads: city.roads, junctions: city.junctions, holes });
   send({ k, part: 'soil', land: layGround(mini, holes, (a, b) => a > x - .02 && a < x + 512.02 && b > y - .02 && b < y + 512.02, [Math.round(x), -Math.round(y + 512)]), water: mini.ground.water.length ? layWater(mini) : null });
   { const p = new Pen([Math.round(x), -Math.round(y + 512)]); for (const g of city.steel || []) rails(p, g); if (p.n) send({ k, part: 'steel', d: p.cut(256) }); }
   send({ k, part: 'distant', list: layDistant({ buildings: list }) });

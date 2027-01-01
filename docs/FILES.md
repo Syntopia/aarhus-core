@@ -204,6 +204,9 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/plants.js` | Leafy plants and flowers for tubs and boxes |
 | `src/spill.js` | The light of shops and lamps on the ground at night, drawn once by a worker |
 | `src/skyline.js` | Small things on the roofs: chimney pots, aerials, vents, roof windows, chimney smoke |
+| `src/ironwork.js` | Manhole covers, cable plates, valve caps and drains: where they lie, and how they look |
+| `src/paving.js` | Which way the slabs and setts of a pavement lie: along the street |
+| `src/arrows.js` | The shapes of the turn arrows painted in the lanes |
 | `src/repairs.js` | Patches, trenches, sunken setts, skid marks and holes, which the car also feels, and the wear along the lanes |
 | `src/wet.js` | Spray behind cars, and lamps smeared across wet asphalt |
 | `src/birds.js` | Pigeons and gulls that fly up when somebody comes close |

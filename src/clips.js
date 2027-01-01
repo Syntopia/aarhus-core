@@ -98,7 +98,7 @@ export const CLIPS = [
   indoors('Inside Rådhuset', 'raadhus', spotIn('raadhus'), [15.5, 0, 2.6], [18, -44, 6], [0, 2]),
   indoors('Inside Musikhuset', 'foyer', spotIn('foyer'), [6, 6, 2.2], [8, -30, 5], [0, 2]),
   // the end: slowly past Magasin, as in the middle of the first clip, with the name and the town in figures over it (ending.js)
-  { name: 'Aarhus Core', how: 'fly', secs: 8.5, sky: [0, 3], card: true, keys: [[-29, 75.7, 13.2, [1.86, -.09], 1], [-33.5, 76.2, 13.1, [1.77, -.1], 1], [-38, 76.5, 13, [1.67, -.11], 1]] },
+  { name: 'Aarhus – Core Model', how: 'fly', secs: 8.5, sky: [0, 3], card: true, keys: [[-29, 75.7, 13.2, [1.86, -.09], 1], [-33.5, 76.2, 13.1, [1.77, -.1], 1], [-38, 76.5, 13, [1.67, -.11], 1]] },
 ];
 const STEP = .02, DIP = .24, EYE = 1.68, LONGEST = 8, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 // a clip as positions and directions at even steps of time, so that it can be tested without playing it

@@ -922,3 +922,29 @@ test('people on foot step round each other and round a shelter, and never into t
   for (let i = 0; i < 480; i++) { crowd.gather(all, [], { x: 0, y: 0 }, dt); for (const a of all) { crowd.part(a, dt); const pace = crowd.steer(a, a.d, 0, dt); a.s += a.d * a.sp * pace * dt; if (!((a.aside -= dt) > 0)) a.py *= 1 - .5 * dt; const k = Math.min(1, 1.35 * a.sp * dt / (Math.hypot(a.s + a.px - a.x, a.line + a.py - a.y) || 1)); a.x += (a.s + a.px - a.x) * k; a.y += (a.line + a.py - a.y) * k; assert.ok(a.y <= 1.6, 'in the road'); for (const b of hut) inside = Math.min(inside, Math.hypot(a.x - b[0], a.y - b[1]) - b[2]); for (const b of all) if (b !== a) near = Math.min(near, Math.hypot(a.x - b.x, a.y - b.y)); } }
   assert.ok(near > .38, 'two came within ' + near); assert.ok(inside > .1, 'in the shelter: ' + inside); assert.ok(all.every(a => a.d > 0 ? a.x > 17 : a.x < 3), 'somebody got stuck');
 });
+
+test('covers and drains: on the right ground, clear of each other and of what stands there, and the same way round as they are drawn', async () => {
+  const { layIron, shapeOf, outline, SIZE, IRON } = await import('../src/ironwork.js');
+  // a street of 8 m from west to east between two pavements; its outline runs against the clock, as in city.kerbs
+  const at = (x, y) => x < 0 || x > 400 || y < -8 || y > 16 ? 0 : y >= 0 && y < 8 ? 1 : 4, city = { kerbs: [[[0, 0], [400, 0], [400, 8], [0, 8]]], rails: [], props: { covers: [[40, 4, 0], [80, 3, 0], [120, 5, 0]], trees: Array.from({ length: 30 }, (_, i) => [i * 13, -1.4]) } }, l = layIron(city, at), count = k => l.filter(f => f.look === k).length;
+  assert.ok(l.every(f => f.t === IRON && f.look < SIZE.length)); assert.ok(count(5) >= 16 && count(5) <= 36, count(5) + ' drains'); assert.ok(count(4) + count(6) > 2);
+  for (const f of l) { const k = at(f.x, f.y); assert.equal(k, f.paved ? 4 : 1); if (f.look === 5) { const d = Math.min(f.y, 8 - f.y, f.x, 400 - f.x); assert.ok(d > .22 && d < .3); } if (f.paved) for (const t of city.props.trees) assert.ok(Math.hypot(t[0] - f.x, t[1] - f.y) > .9); }
+  l.forEach((f, i) => l.slice(i + 1).forEach(g => assert.ok(Math.hypot(f.x - g.x, f.y - g.y) > (Math.min(f.w, f.l) + Math.min(g.w, g.l)) / 2)));
+  assert.ok(l.every(f => !f.paved || f.z === 0), 'what lies in the pavement is not felt by the wheels');
+  // seen from above, the picture must not be mirrored: both the shape and its piece of the sheet run against the clock
+  const turn = p => p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0);
+  for (let look = 0; look < SIZE.length; look++) { const s = shapeOf([{ look, x: 5, y: 7, a: .7, paved: 0 }], [0, 0], () => 0), n = outline(look).length, P = [], U = []; for (let i = 0; i < n; i++) { P.push([s.P[i * 3], -s.P[i * 3 + 2]]); U.push([s.U[i * 2], s.U[i * 2 + 1]]); } assert.ok(turn(P) > 0 && turn(U) > 0, 'pattern ' + look); assert.ok(U.every(([u, v]) => Math.floor(u * 4) === look % 4 && Math.floor((1 - v) * 2) === look >> 2)); }
+});
+test('road arrows: every kind the map asks for, whole and within its lane, and pointing the right way', async () => {
+  const { arrow } = await import('../src/arrows.js'), area = q => q.reduce((s, a, i) => { const b = q[(i + 1) % q.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0);
+  for (const t of ['', 'none', 'through', 'left', 'right', 'left;through', 'through;right', 'right;through', 'left;right']) { const p = arrow(t), c = p.flat(2); assert.ok(p.flat().every(q => area(q) > 0), t); assert.ok(c.every(([u, v]) => Math.abs(u) < 2.7 && Math.abs(v) < 1.45), t);
+    const l = Math.max(...c.map(q => q[1])), r = -Math.min(...c.map(q => q[1])); assert.equal(l > .9, t.includes('left'), t); assert.equal(r > .9, t.includes('right'), t); }
+});
+test('the rows of setts in a pavement run along the street, and the cut slabs cover the same ground', async () => {
+  const { pave } = await import('../src/paving.js'), area = q => q.reduce((s, a, i) => { const b = q[(i + 1) % q.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) / 2;
+  // a block of 60 by 40 m, turned by 25 degrees, with 3 m of pavement round it; the roadway lies outside, to the left of its kerb
+  const c = Math.cos(.436), s = Math.sin(.436), turn = ([x, y]) => [x * c - y * s, x * s + y * c], kerb = [[0, 0], [0, 40], [60, 40], [60, 0]].map(turn), house = [[3, 3], [57, 3], [57, 37], [3, 37]].map(turn), city = { area: [[[-500, -500], [500, -500], [500, 500], [-500, 500]]], kerbs: [kerb], roads: [] };
+  const tris = [0, 1, 2, 3].flatMap(i => { const j = (i + 1) % 4, K = [kerb[0], kerb[3], kerb[2], kerb[1]]; return [[K[i], K[j], house[j]], [K[i], house[j], house[i]]]; }); let sum = 0, sides = 0;
+  pave(city, [kerb, house], tris, (q, uv) => { const a = area(q); assert.ok(a > -1e-9); sum += a; if (a < 1) return; const m = [q.reduce((t, p) => t + p[0], 0) / q.length, q.reduce((t, p) => t + p[1], 0) / q.length], x = m[0] * c + m[1] * s, y = m[1] * c - m[0] * s, d = [x, 60 - x, y, 40 - y], side = d.indexOf(Math.min(...d)), dir = side < 2 ? [-s, c] : [c, s], o = uv(m), e = uv([m[0] + dir[0], m[1] + dir[1]]); sides |= 1 << side; assert.ok(Math.abs(Math.abs(e[0] - o[0]) - 1) < 1e-6 && Math.abs(e[1] - o[1]) < 1e-6, 'a row crosses the pavement'); });
+  assert.equal(sides, 15); assert.ok(Math.abs(sum - (60 * 40 - 54 * 34)) < 1e-6, 'covered ' + sum);
+});

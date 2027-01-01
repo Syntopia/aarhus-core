@@ -468,7 +468,7 @@ Built 1 January 2027; the user chose the colours (13F of nineteen and more propo
 - `MAP` is from OpenStreetMap, thinned out by hand-made scripts that are not kept; the scale and the signs are explained beside it. Paper is worked out in about 12 ms (`paper`).
 - The page is busy while it loads, so only `#art .move` moves, by transform. Not on phones or with reduced motion. Map and paper are removed when the game shows.
 - The outline on ordinary text needs Chrome 123 or Safari 17.5 (`@supports`); older ones get the shadow only.
-- The ending of the Tour still says "Aarhus Core": the user has not asked for that to change.
+- The ending of the Tour has the same two rows (`title` in `src/ending.js`, real text, since the film script reads its letters). The radio and the README still say "Aarhus Core": the user has not asked for that to change.
 - Same day, 1440 × 860, finished build, old and new page in turn, seven loads each: 4.74 and 4.89 s on average, medians 4.81 and 4.73. 9 KB more, gzipped.
 
 ## The figures on the start screen
@@ -709,6 +709,22 @@ Built 28 December 2026 after two pictures from the user.
 - Parked ones beyond 16 m, and all on Low, are the plain version (about 900 triangles against 3,700).
 - Measured in the pictures: the frame. By rule: colours, baskets, who has brown leather.
 - Same day, before and after in turn: 19.2 to 40.9 and 19.1 to 40.5 ms.
+
+## Covers, drains and road arrows
+
+Built 1 January 2027 after pictures from the user and five open photos from Aarhus on Wikimedia Commons (`data/references/iron`, with `credits.json`; reference only).
+
+- `src/ironwork.js`: eight patterns on one drawn sheet, which is also the relief. `layIron` runs at the end of `repairs()` in the worker, so nothing is added to the map data: covers in the roadway lie where `props.covers` says, the rest follows the kerbs. They are entries of the list of repairs (`t: IRON`), and the wheels feel those in the roadway.
+- `city.kerbs` runs round the **roadway**, which lies to the left of it; the pavement is to the right.
+- The page makes the shapes of a square of 48 m when one comes within 85 m (42 on Low) and drops them again. Each corner follows the slope. An outer tile adds its list and takes it back (`things.iron`).
+- By rule: where they lie and which pattern. Judged: sizes. No maker's name; the town's arms and "ÅRHUS" stand on the real ones.
+- `src/arrows.js`: arrows of 5 m with a slender stem and an even curve, as plain numbers. One of the user's pictures was from Street View and was not modelled from; the proportions are judged from the ordinary Danish marking. Pieces of one part share a height and must not overlap.
+- Same day, 1400 × 800, by the station on a busy computer, covers shown and hidden in turn: 75.6 and 74.8 ms, then 63.1 and 63.6, so no difference. Placing them all takes about 20 ms in the worker.
+
+## Pavements
+
+- `src/paving.js` (1 January 2027, the user's wish): the rows of setts between the slabs follow the kerb, to 7 m out, with a mitred joint at corners; then the line of walking streets and paths; what is left, the squares, follows most of its own edges. Until then they ran along the map's axes everywhere. By rule. It cuts the triangles of `slab` in the `ground` worker, in both towns, so the map data is as before.
+- Same day, 1400 × 800, without and with it in turn on a busy computer: start 9.9 and 10.0 s (four loads each); pictures at the station 67.7 to 74.8 and 62.6 to 66.4 ms, so no difference. The ground of the inner town has 4 % more triangles, 11 MB more, and takes the worker about 0.3 s longer, mostly after the start.
 
 ## Buses
 

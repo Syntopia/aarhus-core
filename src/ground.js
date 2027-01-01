@@ -5,6 +5,8 @@ import { LAYER as L } from './textures.js';
 import { Pen, meshOf, tilesOf } from './mesh.js';
 import { raw, rise, isHigh } from './levels.js';
 import { parkPaint } from './prispark-plan.js';
+import { arrow as arrowOf } from './arrows.js';
+import { pave } from './paving.js';
 import { custom, railing, riverside } from './river.js';
 import { repairs, drawRepairs, drawWear, dents } from './repairs.js';
 import { waterMaterial } from './water.js';
@@ -30,6 +32,8 @@ export function layWater(city) {
   return wp.whole();
 }
 const flat = (pen, polys, y, lay, col, mine = () => true) => { for (const p of polys) { if (!mine(...p[0][0])) continue; const [o, ...h] = p.map(r => r.map(q => new THREE.Vector2(q[0], q[1]))), all = [o, ...h].flat(), tri = THREE.ShapeUtils.triangulateShape(o, h), i0 = pen.n; for (const q of all) pen.v(q.x, y, -q.y, 0, 1, 0, q.x, -q.y, col, lay, 0); for (const t of tri) pen.I.push(i0 + t[0], i0 + t[1], i0 + t[2]); } };
+// slabs follow the street (paving.js)
+const slabs = (pen, polys, y, lay, col, mine, city) => { for (const p of polys) { if (!mine(...p[0][0])) continue; const [o, ...h] = p.map(r => r.map(q => new THREE.Vector2(q[0], q[1]))), all = [o, ...h].flat(), tri = THREE.ShapeUtils.triangulateShape(o, h).map(t => { const q = t.map(i => [all[i].x, all[i].y]), turn = (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[1][1] - q[0][1]) * (q[2][0] - q[0][0]); return turn < 0 ? [q[0], q[2], q[1]] : q; }); pave(city, p, tri, (q, uv) => { const i0 = pen.n; for (const e of q) { const [u, v] = uv(e); pen.v(e[0], y, -e[1], 0, 1, 0, u, v, col, lay, 0); } for (let i = 2; i < q.length; i++) pen.I.push(i0, i0 + i - 1, i0 + i); }); } };
 // a jetty: a beam along its edge and posts down into the water
 function jetties(pen, polys, mine) {
   const WOOD = hex('#7d7467'), POST = hex('#5d564c'); for (const p of polys) for (const r of p) { let t = 1.5; for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .05 || !mine(...a)) continue; const dx = (b[0] - a[0]) / l, dy = (b[1] - a[1]) / l; pen.quad([a[0], KERB - .3, -a[1]], [b[0], KERB - .3, -b[1]], [b[0], KERB, -b[1]], [a[0], KERB, -a[1]], [dy, 0, dx], [0, 0, l, 0, l, .3, 0, .3], WOOD, L.wood, 0); for (; t < l; t += 4.2) { const x = a[0] + dx * t - dy * .25, y = a[1] + dy * t + dx * .25; pen.box([x, -3.4, -y], [dx, -dy], [dy, dx], .24, 3.45, .24, POST, L.wood, 0); } t -= l; } }
@@ -37,7 +41,7 @@ function jetties(pen, polys, mine) {
 // the paving, kerbs and paint of one tile: mine(x, y) tells what belongs to it, o is its zero point, list the repairs
 export function layGround(city, list, mine, o) {
   const pen = new Pen(o); drawWear(pen, list, hex(FLOOR.road[2]), mine);
-  Object.entries(FLOOR).forEach(([k, [y, lay, c]], i) => flat(pen, city.ground[k] || [], y - i * .0006, lay, hex(c), mine)); // rounding leaves slivers where two kinds overlap: each kind lies a hair lower than the one before
+  Object.entries(FLOOR).forEach(([k, [y, lay, c]], i) => (k === 'slab' ? slabs : flat)(pen, city.ground[k] || [], y - i * .0006, lay, hex(c), mine, city)); // rounding leaves slivers where two kinds overlap: each kind lies a hair lower than the one before
   for (const [a, polys] of city.lanes || []) { const c = Math.cos(a), s = Math.sin(a), i0 = pen.n; flat(pen, polys, 0, L.cobble, hex('#a3a19e'), mine); for (let i = i0; i < pen.n; i++) { const x = pen.P[i * 3], y = -pen.P[i * 3 + 2]; pen.U[i * 2] = -x * s + y * c; pen.U[i * 2 + 1] = x * c + y * s; } } // courses run across each street
   const G = hex('#aaa59b'), dark = hex('#8d8a84');
   const rim = city.area.flatMap(r => r.map((a, i) => [a, r[(i + 1) % r.length]])), onRim = p => rim.some(([a, b]) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy, u = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l)); return Math.hypot(p[0] - a[0] - dx * u, p[1] - a[1] - dy * u) < .1; }), edge = (a, b) => onRim(a) && onRim(b) && onRim([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
@@ -63,8 +67,8 @@ export function layGround(city, list, mine, o) {
   for (const r of city.roads) if (r.d) for (const o of r.d) { let run = 0; const total = r.g.reduce((s, p, i) => i ? s + Math.hypot(p[0] - r.g[i - 1][0], p[1] - r.g[i - 1][1]) : 0, 0); for (let i = 1; i < r.g.length; i++) { const a = r.g[i - 1], b = r.g[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), h = Math.atan2(b[1] - a[1], b[0] - a[0]); for (let u = (6 - run % 6) % 6; u < l; u += 6) { const s = run + u; if (s < 9 || s > total - 9) continue; const e = o + (r.s || 0), near = s < 26 && r.d.length > 1 || s > total - 26 && r.d.length > 1; mark(a[0] + (b[0] - a[0]) * u / l - Math.sin(h) * e, a[1] + (b[1] - a[1]) * u / l + Math.cos(h) * e, h, near ? 6 : 2.4, .12); } run += l; } }
   if (!city.shore) parkPaint(pen, mine, hex, L.asphalt); // the car park behind Prismet
   // stop lines and turn arrows in front of the signals; u metres forward, v metres to the left
-  const sheet = (x, y, a) => { if (!mine(x, y)) return () => {}; const c = Math.cos(a), s = Math.sin(a); return (...q) => { const z = .013 + over(), p = (u, v) => [x + c * u - s * v, z, -(y + s * u + c * v)], [A, B, C, D = C] = q.map(k => p(...k)); pen.quad(A, B, C, D, [0, 1, 0], q.concat(q.length < 4 ? [q[2]] : []).flat(), W, L.asphalt, 0); }; };
-  const arrow = (x, y, a, turn) => { const d = sheet(x, y, a), head = (u, v, t) => { const c = Math.cos(t), s = Math.sin(t), k = (m, n) => [u + m * c - n * s, v + m * s + n * c]; d(k(0, -.38), k(1.15, 0), k(0, .38)); }; d([-2.4, -.08], [.4, -.08], [.4, .08], [-2.4, .08]); if (!turn || /through|none/.test(turn)) { d([.4, -.08], [1.2, -.08], [1.2, .08], [.4, .08]); head(1.2, 0, 0); } for (const [t, s] of [['left', 1], ['right', -1]]) if (turn.includes(t)) { const e = /through/.test(turn) ? -1.1 : .24; const q = [[e, 0], [e + .16, 0], [e + .5, .75 * s], [e + .34, .75 * s]]; d(...(s > 0 ? q : [q[3], q[2], q[1], q[0]])); head(e + .42, .75 * s, 1.25 * s); } };
+  const sheet = (x, y, a) => { if (!mine(x, y)) return Object.assign(() => {}, { at() {} }); const c = Math.cos(a), s = Math.sin(a), at = (z, ...q) => { const p = (u, v) => [x + c * u - s * v, z, -(y + s * u + c * v)], [A, B, C, D = C] = q.map(k => p(...k)); pen.quad(A, B, C, D, [0, 1, 0], q.concat(q.length < 4 ? [q[2]] : []).flat(), W, L.asphalt, 0); }; return Object.assign((...q) => at(.013 + over(), ...q), { at }); };
+  const arrow = (x, y, a, turn) => { const d = sheet(x, y, a); for (const part of arrowOf(turn)) { const z = .013 + over(); for (const piece of part) d.at(z, ...piece); } };
   for (const [x, y, a, lw, half, back, turns] of city.props.stoplines) { const n = turns.length, C = Math.cos(a), S = Math.sin(a), at = (u, v) => [x + C * u - S * v, y + S * u + C * v]; const from = -half + .15, to = -half + lw * n - .15; mark(...at(0, (from + to) / 2), a + Math.PI / 2, to - from, .5); turns.forEach((t, i) => { if (!t && n < 2) return; const v = -half + lw * (n - i - .5); for (const u of [-5, -17]) if (-u < back) arrow(...at(u, v), a, t); }); }
   // Europaplads: broken guide lines across the junction and a bus lane
   const X = (u, v) => [225 + u / 8.533, -260 - v / 8.533], broken = l => { let c = 0; for (let i = 1; i < l.length; i++) { const p = X(...l[i - 1]), q = X(...l[i]), m = Math.hypot(q[0] - p[0], q[1] - p[1]), h = Math.atan2(q[1] - p[1], q[0] - p[0]); for (; c < m; c += 1) mark(p[0] + (q[0] - p[0]) * c / m, p[1] + (q[1] - p[1]) * c / m, h, .5, .14); c -= m; } };
@@ -84,7 +88,7 @@ export function ground(d, city, mat) {
   // land beyond the mapped area, so the edge never shows the void
   const far = new THREE.Mesh(openLand(), gardens(new THREE.MeshStandardMaterial({ color: 0x77806a, roughness: 1 }))); far.rotation.x = -Math.PI / 2; far.position.y = -2.6; group.add(far);
   const bare = (a, m) => { const g = new THREE.BufferGeometry(); for (const k in a) k === 'index' ? g.setIndex(new THREE.BufferAttribute(a[k], 1)) : g.setAttribute(k, new THREE.BufferAttribute(a[k], k === 'aWall' ? 2 : 3)); return new THREE.Mesh(g, new THREE.MeshStandardMaterial(m)); };
-  const town = bare(d.beyond, { vertexColors: true, roughness: .95 }); town.material.onBeforeCompile = windows; group.add(town); if (d.country) { const m = bare(d.country, { color: 0x6f7560, roughness: 1 }); gardens(m.material); m.receiveShadow = true; group.add(m); } return { group, wet, seats: d.seats, ...dents(city, d.list) };
+  const town = bare(d.beyond, { vertexColors: true, roughness: .95 }); town.material.onBeforeCompile = windows; group.add(town); if (d.country) { const m = bare(d.country, { color: 0x6f7560, roughness: 1 }); gardens(m.material); m.receiveShadow = true; group.add(m); } return { group, wet, seats: d.seats, ...dents(d.list) };
 }
 // the hills go on outside the map: a coarse sheet of land, a little lower than the streets where the two meet
 const inRing = (x, y, r) => { let k = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) k = !k; return k; };

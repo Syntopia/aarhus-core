@@ -601,7 +601,7 @@ async function start() {
   const allLight = everyHouse.then(() => { alive.shops(); audio.hearShops(); team.lamps(lampsOf()); maps.lamps((i, j, x0, y1) => team.spill({ i, j, x0, y1, w: 256, h: 256, ...outer?.shine(x0, y1), shops: SHOPS.filter(s => Math.abs(s[0] - x0 - 128) < 190 && Math.abs(s[1] - y1 - 128) < 190) }, d => arrive(() => maps.glow(d.i, d.j, d.d)))); }); Promise.all([allLight, folk]).then(team.rest);
   const nearTiles = under.size;
   await stage('Paving the streets', .88, 0, nearTiles);
-  const land = ground(rest, city, mat); scene.add(land.group); alive.seat(land.seats);
+  const land = ground(rest, city, mat); scene.add(land.group); things.iron.add(rest.list); alive.seat(land.seats);
   lay = ({ k, land: d }) => arrive(() => { for (const m of tilesOf(d, mat)) { m.name = 'ground'; land.group.add(m); store.keep(m, SPAN.paved); farOff(m); } if (under.delete(k)) { loadCount(nearTiles - under.size, nearTiles); if (!under.size) paved(); } });
   soil.splice(0).forEach(lay); await needs(firm);
   await stage('Waiting for the houses', .89); await needs(standing);

@@ -21,7 +21,7 @@ export function wards({ scene, city, cells, maps, store, team, arrive, mat, wet,
   const put = (t, m, far) => { scene.add(m); store.keep(m, far); t.meshes.push(m); };
   const PARTS = {
     plan(t, { base, buildings }) { t.buildings = buildings; const list = []; buildings.forEach((b, i) => { list[base + i] = b; }); const s = solid.add(buildings); maps.add(t.i, t.j, buildings); t.undo.push(() => { solid.remove(s); maps.remove(t.i, t.j, buildings); }); t.list = list; },
-    streets(t, { roads, junctions, holes, covers }) { t.roads = roads; t.junctions = junctions; t.dent = dents({ props: { covers } }, holes); },
+    streets(t, { roads, junctions, holes }) { t.roads = roads; t.junctions = junctions; t.dent = dents(holes); things.iron.add(holes); t.undo.push(() => things.iron.remove(holes)); },
     soil(t, { land, water }) { const l = tilesOf(land, mat); for (let n = 0; n < l.length; n += 4) arrive(() => { if (t.state === 1) for (const m of l.slice(n, n + 4)) { m.name = 'ground'; put(t, m, paved); } }); if (water?.P?.length !== 0 && water) arrive(() => { if (t.state !== 1) return; const m = meshOf(water, wet); m.renderOrder = 1; m.castShadow = false; m.name = 'water'; put(t, m, Infinity); }); },
     steel(t, { d }) { for (const m of tilesOf(d, mat)) { m.name = 'rails'; put(t, m, 420); } },
     distant(t, { list }) { const names = []; for (let n = 0; n < list.length; n += 5) arrive(() => { if (t.state === 1) for (const d of list.slice(n, n + 5)) { plain.add(d, t.k + ':'); names.push(t.k + ':' + d.key); } }); t.undo.push(() => { for (const k of names) plain.remove(k); }); arrive(() => { if (t.state !== 1) return; homes.add(t.k, t.list); t.undo.push(() => homes.remove(t.k)); }); },
