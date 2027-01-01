@@ -69,6 +69,7 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/foot.js` | Walking and flying: looking round, collisions with houses, parked and moving cars |
 | `src/movable.js`, `src/movable-shapes.js` | The list of things that can be knocked over; what each weighs and its simple shape in the physics |
 | `src/physics.js`, `src/physics-work.js` | Real physics (Rapier) round the player: the page's side, and the worker that does the sums |
+| `src/manners.js` | People on foot keep clear of each other and of shelters, posts, benches and parked bikes |
 | `src/limp.js`, `src/limp-plan.js` | People who are hit fall limp and get up again: drawing them, and the plan of the body |
 | `src/crash.js`, `src/posts.js` | What a blow does to the car; lamps, traffic lights and trees that bend and break |
 | `src/marks.js` | Landmarks of the outer town: fetched, built and dropped as one comes and goes |

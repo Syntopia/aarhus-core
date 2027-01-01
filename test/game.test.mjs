@@ -811,3 +811,10 @@ test('City guide on the map searches architects, addresses and indoor works at t
     assert.equal(selected, find(name));
   }
 });
+test('people on foot step round each other and round a shelter, and never into the road', async () => {
+  const { manners } = await import('../src/manners.js'), hut = [-1.7, -.6, .6, 1.7].map(u => [10 + u, .25, .7]), things = (x, y) => Math.floor(x / 6) === 1 && Math.floor(y / 6) === 0 ? hut.filter(b => b[0] < 12) : Math.floor(x / 6) === 2 && Math.floor(y / 6) === 0 ? hut.filter(b => b[0] >= 12) : undefined;
+  const crowd = manners({ things, open: () => 3, road: (x, y) => y > 1.6 }), walker = (x, y, d, n) => ({ p: 1, n, x, y, d, sp: 1.3, px: 0, py: 0, line: y }), all = [walker(0, 0, 1, 1), walker(20, 0, -1, 2), walker(1.5, .1, 1, 3), walker(17, -.1, -1, 4)], dt = 1 / 30; let near = 9, inside = 9;
+  for (const a of all) a.s = a.x;
+  for (let i = 0; i < 480; i++) { crowd.gather(all, [], { x: 0, y: 0 }, dt); for (const a of all) { crowd.part(a, dt); const pace = crowd.steer(a, a.d, 0, dt); a.s += a.d * a.sp * pace * dt; if (!((a.aside -= dt) > 0)) a.py *= 1 - .5 * dt; const k = Math.min(1, 1.35 * a.sp * dt / (Math.hypot(a.s + a.px - a.x, a.line + a.py - a.y) || 1)); a.x += (a.s + a.px - a.x) * k; a.y += (a.line + a.py - a.y) * k; assert.ok(a.y <= 1.6, 'in the road'); for (const b of hut) inside = Math.min(inside, Math.hypot(a.x - b[0], a.y - b[1]) - b[2]); for (const b of all) if (b !== a) near = Math.min(near, Math.hypot(a.x - b.x, a.y - b.y)); } }
+  assert.ok(near > .38, 'two came within ' + near); assert.ok(inside > .1, 'in the shelter: ' + inside); assert.ok(all.every(a => a.d > 0 ? a.x > 17 : a.x < 3), 'somebody got stuck');
+});

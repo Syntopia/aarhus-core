@@ -116,7 +116,7 @@ export function plates(model) {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 244; const g = c.getContext('2d'); g.scale(1024 / PW, 244 / PH); plateArt(g, numberOf(model.t), PW / 2, PH / 2, paperOf(model.t)); const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
   const mat = reflect(new THREE.MeshStandardMaterial({ map, roughness: .4 }), .6), body = new THREE.Mesh(model.near, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), ray = new THREE.Raycaster(); return model.t.plates.map((y, i) => { const s = i ? -1 : 1, at = (h, z) => { ray.set(new THREE.Vector3(s * 5, h, z), new THREE.Vector3(-s, 0, 0)); return s * (ray.intersectObject(body)[0]?.point.x ?? 0); }, lo = Math.max(at(y - PH / 2, 0), at(y - PH / 2, .2)), hi = Math.max(at(y + PH / 2, 0), at(y + PH / 2, .2)), m = new THREE.Mesh(new THREE.BoxGeometry(PW, PH, .006), [0, 1, 2, 3, 5].reduce((l, k) => (l[k] = new THREE.MeshStandardMaterial({ color: 0xe8e8e4, roughness: .5 }), l), Object.assign([], { 4: mat }))); m.rotation.order = 'YXZ'; m.rotation.set(-Math.atan2(lo - hi, PH), s * Math.PI / 2, 0); m.position.set(s * ((lo + hi) / 2 + .006), y, 0); return m; });
 }
-const SPAN = t => t.truck ? [t.L + .4, 3.4, 2.9] : t.bus ? [12.4, 3.3, 3] : t.amb ? [6.1, 2.8, 2.3] : [5.2, 2.1, 2.1], rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
+const SPAN = t => t.truck ? [t.L + .4, t.tall, 2.9] : t.bus ? [12.4, 3.3, 3] : t.amb ? [6.1, 2.8, 2.3] : [5.2, 2.1, 2.1], rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
 const dressSheet = (q, srgb) => { if (srgb) q.colorSpace = THREE.SRGBColorSpace; q.anisotropy = 8; return q; };
 function sheet(t, px) {
   const [SX, SY, SZ] = SPAN(t), W = Math.round((SX + SZ) * px), H = Math.round(3 * SY * px), make = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c.getContext('2d'); }, C = make(), M = make();
@@ -230,7 +230,7 @@ export function busSigns(lines) {
   const t = kept(new THREE.CanvasTexture(make()), make); t.format = THREE.RedFormat; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; SIGNS.value = t; ROWS.value = n;
 }
 export function bodyMaterial(t, art, night, { lit = 1 } = {}) {
-  const u = { ...cabinUniforms(t), isBus: { value: !!t.bus }, emergency: { value: !!(t.amb || t.pol || t.blue) }, sheetC: { value: art.color }, sheetM: { value: art.mask }, span: { value: art.size }, night, signs: SIGNS, rows: ROWS, lit: { value: lit }, brake: { value: 0 }, axles: { value: new THREE.Vector4(t.f, t.b, t.r, t.r + .062) }, inner: { value: t.W / 2 - (t.big ? .6 : .42) }, dents: table, mine: { value: 0 } /* its row of dents (dents.js), where the car is not one of a fleet */, says: { value: 0 } /* and its sign or blue lamps */, belt: { value: t.belt } };
+  const u = { ...cabinUniforms(t), isBus: { value: !!t.bus }, emergency: { value: !!(t.amb || t.pol || t.blue) }, sheetC: { value: art.color }, sheetM: { value: art.mask }, span: { value: art.size }, night, signs: SIGNS, rows: ROWS, lit: { value: lit }, brake: { value: 0 }, axles: { value: new THREE.Vector4(t.f, t.b, t.r, t.r + .062) }, inner: { value: t.W / 2 - (t.big ? .6 : .42) }, wink: { value: t.wink || t.W / 2 - (t.big ? .44 : .26) } /* from how far out a lamp blinks */, dents: table, mine: { value: 0 } /* its row of dents (dents.js), where the car is not one of a fleet */, says: { value: 0 } /* and its sign or blue lamps */, belt: { value: t.belt } };
   const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .5, metalness: 0, specularIntensity: .35, clearcoat: 1, clearcoatRoughness: .03, side: THREE.DoubleSide }); made.push(m); m.userData.u = u; if (lean.on) m.defines.NO_CABIN = 1; // for all types alike, so that they still share one shader
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
@@ -240,7 +240,7 @@ varying vec2 vExtra; varying vec2 vScar; flat varying float vRow; varying vec3 v
 ${TABLE}
 ${CREASE}
 ${CRACKS}
-float dead = 0., bare = 0., shards = 0.; uniform float rows; uniform vec4 span, axles; uniform float night, lit, brake, inner;
+float dead = 0., bare = 0., shards = 0.; uniform float rows; uniform vec4 span, axles; uniform float night, lit, brake, inner, wink;
 vec3 kMask; vec3 kCol; vec3 kIn = vec3(0.); float kTint = 0.; uniform float cabinOn; uniform float crew; uniform vec3 skyTop, skyLow; uniform vec4 seats, cabinBox; flat varying vec3 vEye; flat varying float vSeed;
 #ifndef NO_CABIN
 ${INTERIOR}
@@ -288,10 +288,10 @@ ${FADE('vExtra.x')}
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(vK > 2.5 && vK < 3.5 ? 1. : 0., .0, kMask.r);')
       .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += kIn; float front = step(0., vP.x); totalEmissiveRadiance += kCol * kMask.b * (1. - kMask.r) * lit * (front > .5 ? mix(1.1, 5., night) : mix(.12, 1.6, night) + max(brake, vStop) * 5.);
 if (emergency && kMask.b > .5 && kMask.r < .5 && kCol.b > 2.2 * kCol.r) { float beat = vK > 3.5 ? step(.12, abs(vP.z)) * step(fract(abs(vP.z) * 5.), .7) : 1.; totalEmissiveRadiance = kCol * (vK > 3.5 ? .10 : .3) + vec3(.02, .14, 1.) * mix(13., 10., night) * beat * step(.5, vExtra.y) * step(0., (vExtra.y - 1.5) * vP.z); } // blue lamps: left and right in turn while on call
-{ float side = vTurn > 1.5 ? abs(vP.z) : vP.z * vTurn, there = step(.5, abs(vTurn)) * step(inner + .16, side), rep = step(.62, abs(normalize(vO).z)) * (isBus ? step(abs(vP.x + 5.775 - 1.21 * clamp(floor((vP.x + 5.775) / 1.21 + .5), 0., 9.)), .058) * step(abs(vP.y - .385), .027) : step(abs(vP.x - axles.x + .6), .08) * step(abs(vP.y - .74), .028)) * step(vK, .5); float on = there * max(step(.3, kMask.b) * (1. - kMask.r) * (isBus ? step(vP.y, 2.4) : 1.) /* not its sign */, rep) * (1. - dead); totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(1., .22, .0) * mix(2.4, 3.2, night), on); diffuseColor.rgb *= 1. - on; } // blinkers (2: both sides): the outer end of the lamps, and a small one behind the front wheel; on a bus ten along the side`)
+{ float side = vTurn > 1.5 ? abs(vP.z) : vP.z * vTurn, there = step(.5, abs(vTurn)) * step(wink, side) * (emergency && kCol.b > 2.2 * kCol.r ? 0. : 1.) /* blue lamps stay blue */, rep = step(.62, abs(normalize(vO).z)) * (isBus ? step(abs(vP.x + 5.775 - 1.21 * clamp(floor((vP.x + 5.775) / 1.21 + .5), 0., 9.)), .058) * step(abs(vP.y - .385), .027) : step(abs(vP.x - axles.x + .6), .08) * step(abs(vP.y - .74), .028)) * step(vK, .5); float on = there * max(step(.3, kMask.b) * (1. - kMask.r) * (isBus ? step(vP.y, 2.4) : 1.) /* not its sign */, rep) * (1. - dead); totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(1., .22, .0) * mix(2.4, 3.2, night), on); diffuseColor.rgb *= 1. - on; } // blinkers (2: both sides): the outer end of the lamps, and a small one behind the front wheel; on a bus ten along the side`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat *= max(kMask.r, kMask.g); material.clearcoatF0 = mix(material.clearcoatF0, vec3(.17), kTint); material.clearcoatRoughness = mix(.02, .03, kMask.r);');
   };
-  m.customProgramCacheKey = () => 'car19';
+  m.customProgramCacheKey = () => 'car20';
   // its shadow has the same dents, or they would lie in the dark of the whole car
   const k = m.userData.shadow = new THREE.MeshDepthMaterial(); k.onBeforeCompile = s => { Object.assign(s.uniforms, { dents: table, axles: u.axles, mine: u.mine }); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 extra; uniform float mine;\n${BATTER}`).replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float row = extra.z + mine; if (row > .5) { vec3 n = vec3(0., 1., 0.); batter(int(row + .5), position, transformed, n); } }'); }; k.customProgramCacheKey = () => 'carshadow'; return m;
 }
