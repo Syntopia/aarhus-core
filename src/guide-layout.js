@@ -27,6 +27,15 @@ export function visible(eye, target, distance, solid, rise) {
   return true;
 }
 
+// The list often knows only the eaves, or a low wing: TRÆ stood at 34 m in a house of 78, so its label sat inside
+// the tower and was never seen. The roof that really stands there counts. A bridge has none.
+export function onRoof(p, solid) {
+  if (p.kind === 'Bro') return p.z;
+  let z = p.z;
+  for (let i = 0, roof; i < 8 && (roof = solid(p.x, p.y, z + .05)) > z; i++) z = roof;
+  return z > p.z + 5 ? z : p.z;
+}
+
 // How far a label is seen, in metres, by the place's rank.
 export const RANGE = [0, 200, 400, 540];
 

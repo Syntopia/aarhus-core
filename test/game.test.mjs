@@ -764,6 +764,18 @@ test('guide flights clear the published buildings and terrain throughout the cat
   }
 });
 
+test('a label stands on the roof that is really there', async () => {
+  const { onRoof, visible } = await import('../src/guide-layout.js');
+  const solid = (x, y, z) => Math.hypot(x, y) < 12 && z < 78 ? 78 : 0, rise = () => 0;
+  const tower = { x: 0, y: 0, z: 34, kind: 'Kontor' }, eye = { x: 140, y: 0, z: 60 }, sees = () => visible(eye, { ...tower, aim: tower.z }, 140, solid, rise);
+  assert.equal(sees(), false); // as TRÆ was until 1 January 2027
+  tower.z = onRoof(tower, solid);
+  assert.equal(tower.z, 78);
+  assert.equal(sees(), true);
+  assert.equal(onRoof({ ...tower, z: 75 }, solid), 75); // near enough: left as it is
+  assert.equal(onRoof({ ...tower, z: 2, kind: 'Bro' }, solid), 2);
+});
+
 test('Byguide covers the map index and keeps sources local to each card', () => {
   const { places, sources } = JSON.parse(fs.readFileSync(new URL('../src/guide-data.json', import.meta.url)));
   const { h } = JSON.parse(zlib.gunzipSync(fs.readFileSync(new URL('../public/data/names.bin', import.meta.url))));
