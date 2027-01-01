@@ -260,6 +260,7 @@ Built 28 December 2026 after pictures from the user (reference only).
 
 - `src/prismet.js` (30 December 2026) is after three pictures from the user: two glass prisms on a dark core, sloping glass roofs, the low brick house beside them. Outlines and the dark core's height from the map, the roofs' fall from the aerial photo; storeys, bays and colours judged; the northern side and what stands on the roofs by rule. No tenant's sign.
 - Lighthouse and its wings in `src/oe.js` were redone the same day after two pictures: white bands that branch and join, glass balconies, bluish glass. The outline of each storey is the map's; how the bands branch is by rule.
+- The panes of hand-made houses cast shadows (1 January 2027): these houses are hollow shells, so until then the sun shone through them and only their frames lay on the ground. Clear glass with a real hall behind it (Musikhuset, railings, shelters) is made elsewhere and still lets the sun in. With and without in turn at Lighthouse, 1200 × 680: 22.7 and 23.0 ms, then 17.1 and 17.2. The station could not be measured reliably that day.
 - `paneMesh(glass, coat)` in `src/rooms.js` gives a pane a coating: colour and how much it mirrors.
 - Panes that stand back from a facade need a face above and at the sides, or one sees the sky through the slit (TRÆ, `wide` in `src/sydhavn.js`).
 
