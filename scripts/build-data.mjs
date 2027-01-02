@@ -2,7 +2,7 @@
 import { OWN } from '../src/marks/plan.js';
 import { split as intoTiles } from './tiles.mjs';
 import { SUNK } from './sunk.mjs';
-import { HIGH as CERES_HIGH } from '../src/ceresplaza-plan.js';
+import { HIGH as CERES_HIGH, SHAPE as CERES_SHAPE, SLABS as CERES_SLABS } from '../src/ceresplaza-plan.js';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { LAT0, LON0, KX, KY } from './geo.mjs';
@@ -155,12 +155,12 @@ const graveyard = GRAVES.map(r => toC(orient(r, true))), graveTar = take(inter(b
 // Institut for (X) behind Godsbanen: trodden gravel between the containers, with the patches of grass the map has
 const IX = ring([[-922, -392], [-905, -412], [-889, -426], [-912, -450], [-950, -488], [-990, -512], [-1045, -548], [-1064, -548], [-1064, -518], [-1008, -470], [-981, -447], [-978, -440], [-973, -424], [-971, -413], [-951, -403], [-946, -396], [-936, -389]]), yardX = take(minus([IX], polys(t => t.landuse === 'grass' || t.natural === 'scrub')));
 const yardF = take([ring(FILMYARD)]); // the gravel car park by Filmbyen
-const stoneM = take(minus([ring(MOELLE.stone)], MOELLE.lawns.map(ring))), bedV = take(VESTER.beds.map(ring)), yardV = take([ring(VESTER.gravel)]); // Mølleparken's granite, Vesterbro Torv
+const stoneM = take(minus([ring(MOELLE.stone)], MOELLE.lawns.map(ring))), bedV = take(VESTER.beds.map(ring)), yardV = take([ring(VESTER.gravel)]), slabC = take([ring(CERES_SLABS)]); // Mølleparken's granite, Vesterbro Torv
 const bed = take(inter(polys(t => t.landuse === 'flowerbed' || t.natural === 'shrubbery'), west)), gravel = take([ring(PARK.BARE)]).concat(take(minus(inter(buf(walks.filter(w => !hard(w))).concat(pedArea(() => true)), west), museum))), tarpath = take(minus(inter(buf(walks.filter(hard)), west), museum)); gravel.push(...graveGravel, ...yardX, ...yardF, ...yardV); bed.push(...bedV); tarpath.push(...graveTar);
 const green = take(BEDS.concat([ring(PARK.LAWN)])).concat(take(minus(polys(t => /^(park|garden|playground)$/.test(t.leisure || '') && !(+t.layer > 0) || /^(grass|flowerbed|village_green|cemetery)$/.test(t.landuse || '') || /^(scrub|grassland|wood|shrubbery)$/.test(t.natural || '')), PAVED.concat(buf(usable.filter(w => /footway|path|pedestrian|steps/.test(w.t.highway)))))));
 const pebble = take(inter(museum, frame));
 const slab = take(OVER.concat(buf(usable.filter(w => w.t.highway === 'pedestrian' && w.t.area !== 'yes')).concat(pedArea(() => true), buf(usable.filter(w => /footway|path/.test(w.t.highway)).concat(PASS.filter(foot))), offset(carriage, 3.4))));
-slab.push(...stoneM);
+slab.push(...stoneM, ...slabC);
 // inside the blocks of Øgaderne lie gardens, not paving, as the aerial photo shows; schools, the fire station and car parks keep their yards
 const hillside = [ring([[-640, -862], [-290, -862], [-290, -796], [-640, -806]]), ring([[-640, -690], [-545, -690], [-470, -560], [-640, -560]]), toC(orient(HILLS, true)), toC(orient(VEST, true)), ...inter([toC(orient(TROEJBORG, true))], [ring([[-80, 800], [600, 800], [700, 1080], [790, 1260], [900, 1500], [900, 1812], [-80, 1812]])])], paved = polys(t => /^(parking|fire_station|school|college|fuel|marketplace)$/.test(t.amenity || '') || /^(retail|commercial|industrial|construction)$/.test(t.landuse || ''));
 const LAND = [toC(orient(TROEJBORG, true))], woods = inter(polys(t => t.landuse === 'forest' || t.natural === 'wood'), LAND), wild = take(minus(woods, buf(usable.filter(w => /footway|path|pedestrian|steps/.test(w.t.highway))))); green.push(...wild);
@@ -276,6 +276,8 @@ for (const [id, k] of Object.entries(SUNK)) {
 // Navitas (src/navitas.js): parts of different heights, two of them raised on columns with room to walk below
 { const i = B.findIndex(b => b.id === 6334126), b = B[i]; if (!b) console.warn('Navitas is missing'); else B.splice(i, 1, ...NAVITAS.parts.map((p, j) => ({ ...b, id: j ? b.id * 100 + j : b.id, r: p.r.map((q, k) => orient(q, k === 0)), c: centre(p.r[0]), a: Math.abs(area(p.r[0])), minH: p.y, H: p.H, n: Math.max(1, Math.round((p.H - p.y) / NAVITAS.STOREY)), part: true, shape: 'flat', whole: b.id })));
   for (const b of B) if (NAVITAS.HUTS.includes(b.id)) b.H = 4.4; else if (b.id === NAVITAS.SLOPE) b.H = 3.4; }
+// Ceres Plaza (src/ceresfront.js): the office house at the corner and the old front before it
+for (const b of B) if (CERES_SHAPE[b.id]) { const r = orient(CERES_SHAPE[b.id], true); Object.assign(b, { r: [r], c: centre(r), a: Math.abs(area(r)), H: CERES_HIGH[b.id] }); }
 // Nicolinehus (src/nicolinehus.js): an arcade towards Strædet, a yard one storey higher, and the low wing's front
 for (const b of B) if ([110803079, 1434962518, 1434962520, 1434962521].includes(b.id)) b.t = { ...b.t, 'building:colour': '#94503c', 'building:material': 'brick' }; // Elvirasminde's other houses are of red brick too
 { const b = B.find(b => b.id === BUNKER); if (!b) console.warn('Hipsterhøjen is missing'); else b.r = [orient(MOUND, true)]; } // the whole raised garden stops cars
@@ -519,6 +521,7 @@ setApart(B);
 const back = []; for (const e of els) { const t = e.tags || {}; if (e.type === 'node' || !t.building || /roof|no|construction/.test(t.building) && e.id !== 15999257) continue; for (const p of rings(e)) { const r = orient(p[0], true), c = centre(r), a = area(r); if (a < 40 || near(c)) continue; const n = lv(t) || (a > 900 ? 4 : a < 90 ? 1 : 3 + (rnd(e.id % 997) > .5)); back.push([r2(num(t.height) || n * 3.2 + 1), e.id % 7, CL.Clipper.CleanPolygon(toC(r), 60).map(q => [Math.round(q.X / 10) / 10, Math.round(q.Y / 10) / 10])]); } }
 console.log('beyond', back.length);
 // Den Gamle By and the botanical garden: hedges, garden walls and glass or board fences. [kind: 0 hedge, 1 wall, 2 fence; height; points]
+for (const q of props.bikes) if (Math.hypot(q[0] + 885.56, q[1] - 128.36) < 1) { q[0] = -889.6; q[1] = 129.1; } // the rack by Ceres Plaza stands before the brick wing, not under the office house
 for (const k of ['bikes', 'crossings', 'stoplines']) if (props[k]) props[k] = props[k].filter(inArea); // what stands on the open land outside
 for (const k of ['bikes', 'stops', 'signs', 'boards', 'planters', 'covers', 'bins', 'signals', 'men']) props[k] = props[k].filter(p => !inside(p, MUSEUM));
 const hedges = []; for (const e of els) { const t = e.tags || {}; if (e.type !== 'way' || !/^(hedge|wall|fence)$/.test(t.barrier || '') || !e.geometry) continue; const g = e.geometry.map(P); if (!inside(g[0], VEST) && !inside(g.at(-1), VEST) || hedges.some(h => h[3] === e.id)) continue;

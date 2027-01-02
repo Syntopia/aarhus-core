@@ -4,7 +4,6 @@
 import * as THREE from 'three';
 import { clamp, curve, noise, panel, smooth, soft } from './tour.js';
 import { inward, toChurch, toTown as inChurch } from './church.js';
-import { HALLS } from './halls.js';
 import { DOME as DOMEN, RING, RINGZ, toTown as inHall } from './aros-plan.js';
 import { DECK, DLG, DOME, toTown as onBridge } from './sydhavn-plan.js';
 import { toTown as onRoof } from './rooftop-plan.js';
@@ -18,11 +17,14 @@ const nave = (u, w, z, ...more) => [...inChurch(u, w), z, ...more], round = (a, 
 //      walk  path, v, floor: its height where the map does not know it, look: a point, [turned from the way, tilt], or a list of [seconds, heading, tilt]
 // ride: which car one drives, as in rides.js, with its colour, blue lights (call) or a bus's sign; without it the red hatchback
 // bank: the camera leans into its turns, so far at most to the left and to the right. sky: [time, weather], time: 0 day, 1 evening, 2 night, 3 sunrise; weather: 0 overcast, 1 rain, 2 clear, 3 clear with wet roads. into: the room it goes into, through its door
+// The blur of each kind of clip (focus.js), as the user set it on 2 January 2027; the player's own settings are left alone. Stills count as flying, and so does the Dome
+const LENS = { fly: { dof: true, dofStrength: 3, dofFocus: 0 }, drive: { dof: true, dofStrength: .5, dofFocus: 7 }, walk: { dof: true, dofStrength: .4, dofFocus: 4 }, aros: { tilt: true, tiltStrength: 1.2, tiltAt: 50, tiltWidth: 33 } };
+export const lensOf = c => c.into === 'aros' && c.tone === undefined ? LENS.aros : LENS[c.how];
 // a still: seen from r metres away in the direction a (0 = east, a quarter turn = north), z above the ground there, looking at a point e above it. It drifts a little, so that it is no photo
 const still = (name, on, a, r, z, e, sky, secs = 1.6, more) => ({ name, how: 'fly', secs, sky, on, keys: [[0, 1], [.05, .955]].map(([d, k]) => [on[0] + r * k * Math.cos(a + d), on[1] + r * k * Math.sin(a + d), z, [...on, e], 1]), ...more });
 // the same in a room, in its own coordinates
 const indoors = (name, room, at, from, to, sky, secs = 1.8, more) => { const t = at(...to), [x, y, z] = at(...from); return { name, how: 'fly', secs, sky, into: room, room: true, keys: [0, .05].map(k => [x + (t[0] - x) * k, y + (t[1] - y) * k, z + (t[2] - z) * k, t, 1]), ...more }; };
-const spotIn = id => { const h = HALLS.find(h => h.id === id); return (u, w, z) => [...h.toTown(u, w), h.base + z]; }, inAros = (s, t, z) => [...inHall(s, t), z];
+const inAros = (s, t, z) => [...inHall(s, t), z];
 export const CLIPS = [
   // through the user's three pictures: in over Åen, past the corner with the poster, the clock and the name, and round until the cathedral stands behind the cafés
   { name: 'Magasin', how: 'fly', secs: 7.8, sky: [0, 3], keys: [[8.96, 62.66, 19, [2.558, -.266], 1], [-31.1, 76.1, 13, [1.857, -.087], .9], [-58.3, 74.4, 14.3, [.588, -.218], .8], [-76, 66.5, 16.5, [-35, 89.8, 8.6], .75]] },
@@ -46,7 +48,6 @@ export const CLIPS = [
   { name: 'Letbanen at Navitas', how: 'drive', secs: 8.4, sky: [1, 1], path: [[363.2, 487.77], [405.48, 466.07], [422.71, 457.24]], from: 48, lane: -2.2, v: [9, 0], stop: 2, view: 0, empty: 50, tram: { line: 1, s: 2966, v: 11.3 }, lights: [433.06, 463.59, 1],
     cars: [{ type: 'bus', path: [[363.2, 487.77], [405.48, 466.07], [422.71, 457.24]], from: 62, lane: 2.3, v: 0, stop: 0 }, { type: 'bus', path: [[495.88, 473.39], [481.13, 471.04], [475.54, 470.52], [468.65, 470.34], [463.2, 470.74], [445.89, 472.88]], from: 22, lane: 2, v: 0, stop: 0 }, { type: 'estate', path: [[495.88, 473.39], [481.13, 471.04], [475.54, 470.52], [468.65, 470.34], [463.2, 470.74], [445.89, 472.88]], from: 24, lane: -2.2, v: 0, stop: 0 }] },
   { name: 'Den Uendelige Bro', how: 'fly', secs: 5.6, sky: [3, 2], keys: [[790, -3400, 5, [695, -3471, 1], 1.2], [745, -3432, 3.4, [695, -3471, 2], 1], [715, -3440, 9, [680, -3480, 1], .8]] },
-  { name: 'Dokk1', how: 'fly', secs: 6.4, sky: [0, 2], keys: [[478, -381, 24, [2.25, -.05], 1], [530, -290, 22, [428, -262, 15], 1.1], [490, -178, 19, [425, -262, 15], 1.1], [400, -160, 20, [420, -262, 16], 1.1], [335, -225, 25, [430, -270, 15], .9]] },
   // from the user's picture: past the museum by night, in the rain; then its rooms, and the Dome
   { name: 'ARoS', how: 'drive', secs: 5, sky: [2, 1], path: [[-300, -307], [-325, -296], [-352, -281], [-393.8, -258.5], [-420, -243], [-445, -219], [-463, -194], [-479, -167], [-485, -152], [-487, -120], [-493, -91]], lane: 2, from: 5, v: [11, 30], view: 0 },
   indoors('Inside ARoS', 'aros', inAros, [19, 9, 6.5], [14, 26, 14], [0, 2], 3),
@@ -80,7 +81,7 @@ export const CLIPS = [
   still('Kampanilen', [1211, 886], 2.17, 66, 4, 33, [1, 2], 2),
   still('The post mill', [-864, 384], -1.9, 21, 3, 7, [0, 2]),
   still('Møntmestergården', [-915, 375], -2.6, 30, 3, 8, [0, 3]),
-  still('Retten i Aarhus', [-414, -210], -2.3, 50, 5, 11, [1, 2], 2),
+  still('Retten, Aarhus', [-414, -210], -2.3, 50, 5, 11, [1, 2], 2),
   still('The water tower on Randersvej', [-712, 3050], -1.0, 86, 5, 26, [0, 2]),
   still('Marselisborg Slot', [-287, -3136], 2.15, 46, 5, 8, [0, 2]),
   still('Ole Rømer Observatoriet', [-888, -3150], 3, 28, 3.4, 5, [3, 2], 2),
@@ -93,10 +94,7 @@ export const CLIPS = [
   still('INCUBA Next', [-1280, 1815], -1.4, 125, 30, 32, [0, 2]),
   still('City Vest', [-4494, -172], -2.98, 95, 12, 7, [0, 2]),
   still('Bazar Vest', [-4580.3, 772.2], -1.4, 56, 5, 7, [0, 2]),
-  still('Brabrand Sø', [-4720, -1170], .6, 130, 8, 1, [1, 2]),
   still('Domen on Pier 2', [...DOME.at], -1.93, 35, 2.3, 4.5, [2, 2]),
-  indoors('Inside Rådhuset', 'raadhus', spotIn('raadhus'), [15.5, 0, 2.6], [18, -44, 6], [0, 2]),
-  indoors('Inside Musikhuset', 'foyer', spotIn('foyer'), [6, 6, 2.2], [8, -30, 5], [0, 2]),
   // the end: slowly past Magasin, as in the middle of the first clip, with the name and the town in figures over it (ending.js)
   { name: 'Aarhus – Core Model', how: 'fly', secs: 8.5, sky: [0, 3], card: true, keys: [[-29, 75.7, 13.2, [1.86, -.09], 1], [-33.5, 76.2, 13.1, [1.77, -.1], 1], [-38, 76.5, 13, [1.67, -.11], 1]] },
 ];
@@ -139,7 +137,7 @@ export function reel({ p, me, S, env, begin, end }) {
   let gone = 0; const within = () => { if (!c().into) return false; if (c().room) return true; const o = shot(i), k = clamp(Math.round((T + (paused || black >= 0 ? 0 : gone)) / STEP), 0, o.n - 1); return toChurch(o.x[k], o.y[k])[0] > .4; };
   const finish = where => { if (!on) return; if (inside) { env.leave(); where = null; } env.cars([]); env.rail([]); env.card(false); on = inside = false; want = -1; box.hidden = true; dark.style.transition = ''; dark.style.opacity = 0; document.body.classList.remove('touring', 'tourhelp'); p.roll = 0; p.rush = false; end(where, c().how); };
   return {
-    clips: CLIPS, shot, get on() { return on; }, get paused() { return paused; }, get time() { return T; }, set time(t) { T = t; }, get clip() { return i; }, get black() { return black >= 0; }, get sky() { return c().sky; }, get next() { if (!on || i + 1 >= CLIPS.length) return null; return { ...first(i + 1), then: i + 2 < CLIPS.length ? first(i + 2) : null }; }, get film() { return lens(c(), shot(i), T, me, hit, floor, env.others); }, get wild() { return !!c().real; }, get real() { return black < 0 && !paused ? c().real : null; }, press: keys => c().real && (hit < 0 ? c().real.keys : c().real.after).some(k => keys.includes(k)) ? 1 : 0, get pace() { return hit < 0 || paused ? 1 : T - hit < .1 ? 1 : T - hit < c().real.slow[1] ? c().real.slow[0] : 1; }, get ledge() { return c().ledge || CLIPS[i + 1]?.ledge; }, get inward() { return !!c().into && !c().room && black < 0; },
+    clips: CLIPS, shot, get on() { return on; }, get paused() { return paused; }, get time() { return T; }, set time(t) { T = t; }, get clip() { return i; }, get black() { return black >= 0; }, get sky() { return c().sky; }, get lens() { return on ? lensOf(c()) : null; }, get next() { if (!on || i + 1 >= CLIPS.length) return null; return { ...first(i + 1), then: i + 2 < CLIPS.length ? first(i + 2) : null }; }, get film() { return lens(c(), shot(i), T, me, hit, floor, env.others); }, get wild() { return !!c().real; }, get real() { return black < 0 && !paused ? c().real : null; }, press: keys => c().real && (hit < 0 ? c().real.keys : c().real.after).some(k => keys.includes(k)) ? 1 : 0, get pace() { return hit < 0 || paused ? 1 : T - hit < .1 ? 1 : T - hit < c().real.slow[1] ? c().real.slow[0] : 1; }, get ledge() { return c().ledge || CLIPS[i + 1]?.ledge; }, get inward() { return !!c().into && !c().room && black < 0; },
     start(k = 0) { paused = false; tick = 0; if (!on) { on = true; begin(); } box.hidden = false; document.body.classList.add('touring'); say(false, 'clips'); dark.style.transition = 'none'; dark.style.opacity = 1; seat(k); },
     pause() { paused = !paused; say(paused, 'clips'); help.style.opacity = 1; tick = 0; },
     jump(d) { let k = d < 0 && T > 1.5 && !c().cut ? i : i + d; while (CLIPS[k]?.cut) k += d; want = clamp(k, 0, CLIPS.length - 1); dark.style.transition = 'none'; dark.style.opacity = 1; },

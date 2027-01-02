@@ -47,7 +47,7 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/moellestien.js`, `src/paradis.js`, `src/mediehus.js`, `src/havnehusene.js`, `src/storehavnehus.js`, `src/centralvaerkstedet.js`, `src/brobjerg.js`, `src/knudris.js`, `src/mejlen.js`, `src/trods.js`, `src/mengel.js`, `src/jyske.js`, `src/skou.js` | Thirteen more places of the inner town, after `data/references/NEXT-20-3.md` |
 | `src/marks/amtssygehus.js`, `langenaes-kirke.js`, `vestervang.js`, `marselisborgcentret.js`, `helligaand.js`, `fredenskirken.js`, `kapel.js` | Seven more places of the outer town, after the same list |
 | `src/wormhus.js`, `officersbygningen.js`, `aarhusgaarden.js`, `hejmdal.js`, `src/marks/aakollegiet.js` | Five places of the fifth list: Wormhus with Banken, Officersbygningen, Aarhusgaarden, Hejmdal, Aarhus Kollegiet |
-| `src/atlantic.js`, `src/pressejernet.js`, `src/postpalaeet.js`, `src/nikolaj.js`, `src/arrest.js`, `src/ceresplaza.js`, `src/ceresplaza-plan.js`, `src/kollegiet.js`, `src/aeggepakkeriet.js`, `src/gruppe38.js`, `src/generationernes.js`, `src/pakhusene.js`, `src/nordrekapel.js`, `src/knudstorv.js`, `src/klostertorv.js`, `src/jaegergaard.js`, `src/frederiks.js` | Sixteen more places of the inner town, after `data/references/NEXT-20-4.md` |
+| `src/atlantic.js`, `src/pressejernet.js`, `src/postpalaeet.js`, `src/nikolaj.js`, `src/arrest.js`, `src/ceresplaza.js`, `src/ceresfront.js`, `src/ceresplaza-plan.js`, `src/kollegiet.js`, `src/aeggepakkeriet.js`, `src/gruppe38.js`, `src/generationernes.js`, `src/pakhusene.js`, `src/nordrekapel.js`, `src/knudstorv.js`, `src/klostertorv.js`, `src/jaegergaard.js`, `src/frederiks.js` | Sixteen more places of the inner town, after `data/references/NEXT-20-4.md` |
 | `src/marks/troejborg.js`, `charlottehoej.js`, `aabytorv.js`, `tangkrogen.js` | Four more places of the outer town, after the same list |
 | `src/marks/systematic.js`, `basecamp.js`, `laessoe.js`, `dmjx.js`, `campus.js`, `aabyhoej.js`, `skoejtehal.js`, `arena.js`, `stakladen.js` | The nine of them in the outer town |
 | `src/nicolinehus.js`, `src/nicolinehus-plan.js` | Nicolinehus with its arcade, terraces and the containers beside it; what was put right in the map there |
@@ -151,6 +151,7 @@ How the map is made and what has been decided: see [AGENTS.md](../AGENTS.md).
 | `src/loading.js` | Counts finished shaders for the start screen and waits for the first picture |
 | `src/gpu-memory.js` | The memory figures in the graphics panel, worked out only while it is open |
 | `src/squeeze.js` | Packs the large textures to a quarter of the memory on the graphics card itself |
+| `src/focus.js` | Depth of field and tilt-shift, both off by default: what lies nearer or further away than the focus, or above and below a band of the picture, is blurred |
 | `src/taa.js` | Temporal anti-aliasing: blends each picture with the ones before it, following the camera and everything that moves |
 | `src/panel.js` | Graphics panel. **G** opens it; settings are remembered in the browser |
 | `src/crew.js`, `src/build.js`, `src/build-jobs.js` | Loading: workers that build surfaces, ground, houses, cars and people at the same time, the houses nearest the start first |

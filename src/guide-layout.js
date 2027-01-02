@@ -13,16 +13,22 @@ export function projectAnchor(v, camera, p) {
 
 // Inputs are metres east, north and above sea-level in the same frame as the player.
 // Walk from the anchor towards the eye so the building containing it may hide its own roof.
+// A courtyard ends the house. target.deep is how far its own house reaches: City Vest is 180 m long, and with the same
+// 55 m for all its name showed only from high above.
 export function visible(eye, target, distance, solid, rise) {
+  const most = Math.min(130, Math.max(55, target.deep || 0));
   const count = Math.ceil(distance / 3);
-  let onHouse = true;
+  let onHouse = true, own = 0, gap = 0; // own: the height of its own roof, by which the house is known again behind a notch in its wall
   for (let i = 1; i < count; i++) {
     const t = i / count, x = target.x + (eye.x - target.x) * t, y = target.y + (eye.y - target.y) * t;
     const z = target.aim + (eye.z - target.aim) * t;
     if (i % 3 === 1 && rise(x, y) > z + 1) return false;
     const roof = solid(x, y, z);
+    if (roof && roof === own && gap <= 12) onHouse = true;
+    own ||= roof;
+    gap = roof ? 0 : gap + 3;
     if (!roof) onHouse = false;
-    else if (!onHouse || roof > target.z + 5 || i * 3 > 55) return false;
+    else if (!onHouse || roof > target.z + 5 || i * 3 > most) return false;
   }
   return true;
 }

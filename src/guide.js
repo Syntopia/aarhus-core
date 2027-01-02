@@ -271,7 +271,7 @@ export function cityGuide({ camera, solid, rise, nave, free, button, canvas, fly
         if (p.room !== room) continue;
         const d = from(p, eye), rank = p.rank || 1;
         if (d < 1 || d > (room ? 86 : RANGE[rank])) continue;
-        if (!p.room) p.z = onRoof(p, solid); // its tile may have come since the last look
+        if (!p.room) { p.z = onRoof(p, solid); p.deep = solid.reach(p.x, p.y); } // its tile may have come since the last look
         // Approach a tall facade at street level without losing the label above the screen.
         p.aim = Math.min(p.z, c.y + d * (rank === 3 ? .23 : .19));
         if (!project(p, w, h)) continue;

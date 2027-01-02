@@ -547,7 +547,7 @@ test('the clips of the Tour are short, move smoothly and begin and end where the
   for (const c of CLIPS) { const o = shoot(c), many = CLIPS.filter(d => d.name === c.name); assert.ok(c.secs >= 1.4 && c.secs <= 8.5, c.name); if (!c.keys && many.length === 1) assert.ok(c.secs >= 5, c.name + ' is no still'); assert.ok(o.n * .02 >= c.secs, c.name + ' is long enough'); for (const k of ['x', 'y', 'v', 'way', 'turn', ...c.how === 'drive' ? [] : ['h', 'tilt'], ...c.keys ? ['z'] : []]) assert.ok(o[k].length >= o.n && o[k].every(Number.isFinite), c.name + ' ' + k);
     for (let i = 1; i < o.n; i++) { assert.ok(Math.hypot(o.x[i] - o.x[i - 1], o.y[i] - o.y[i - 1]) < 2.2, c.name + ' jumps'); if (c.how !== 'drive') assert.ok(Math.abs(o.h[i] - o.h[i - 1]) < .06, c.name + ' turns too fast'); } }
   const s = film.get('Salling Rooftop'), turned = Math.abs(s.h[s.n - 1] - s.h[0]); assert.ok(turned > 2.7 && turned < 3.4, 'half a turn over the roof: ' + turned);
-  const at = (n, x, y, z) => { const o = film.get(n); assert.ok(Math.hypot(o.x[0] - x, o.y[0] - y, o.z[0] - z) < 2, n); }; at('Magasin', 8.96, 62.7, 19); at('Dokk1', 478, -381, 24); at('Lighthouse and Isbjerget', 1413.4, 891.8, 19.6); at('Salling Rooftop', -28.3, -225, 30); at('Domkirken', 70.9, 149.5, 27); at('Mindet and De Fem Søstre', 412, -732, 93); at('Aarhus H', -451.7, -748.6, 13.5);
+  const at = (n, x, y, z) => { const o = film.get(n); assert.ok(Math.hypot(o.x[0] - x, o.y[0] - y, o.z[0] - z) < 2, n); }; at('Magasin', 8.96, 62.7, 19); at('Lighthouse and Isbjerget', 1413.4, 891.8, 19.6); at('Salling Rooftop', -28.3, -225, 30); at('Domkirken', 70.9, 149.5, 27); at('Mindet and De Fem Søstre', 412, -732, 93); at('Aarhus H', -451.7, -748.6, 13.5);
   const d = film.get('Mindet and De Fem Søstre'), { DLG } = await import('../src/sydhavn-plan.js'), [ox, oy] = DLG.at(0, 0); d.x.forEach((x, i) => { const u = (x - ox) * DLG.e[0] + (d.y[i] - oy) * DLG.e[1]; assert.ok(u < DLG.TOWER - 6, 'round to the left before the tower'); }); assert.ok(d.lean[Math.round(4.4 / .02)] > .4 && Math.abs(d.lean[0]) < .01, 'leaning to the left');
   const { toChurch } = await import('../src/church.js'), k = film.get('Domkirken'), side = u => { const i = k.x.findIndex((x, i) => toChurch(x, k.y[i])[0] > u); return toChurch(k.x[i], k.y[i])[1]; }; assert.ok(side(20) > 1.2 && side(31) < -1.2 && side(55) > 1.5, 'left, right and left of the chandeliers'); assert.ok(!CLIPS.some(c => c.how === 'drive' && c.into), 'nobody drives indoors'); assert.ok(k.lean.every(v => Math.abs(v) < .17) && k.lean.every((v, i) => !i || Math.abs(v - k.lean[i - 1]) < .006), 'leaning gently');
   { const e = CLIPS.find(c => /Danish weather/.test(c.name)), f = film.get('Experience typical Danish weather'), g = e.path, far = Math.min(...f.x.map((x, i) => { let m = 1e9; for (let j = 0; j + 1 < g.length; j++) { const [a, b] = g[j], [c, d] = g[j + 1], L = Math.hypot(c - a, d - b), u = ((x - a) * (c - a) + (f.y[i] - b) * (d - b)) / L; if (u >= -1 && u <= L + 1) m = Math.min(m, ((x - a) * (b - d) + (f.y[i] - b) * (c - a)) / L); } return m; })); assert.ok(far > .4, 'left of the parked cars in Fiskergade: ' + far); }
@@ -585,9 +585,9 @@ test('bicycles have the parts the shader looks for, and chandeliers stay clear o
   const s = new Stuff(null); chandelier(s); let r = 0; for (let i = 0; i < s.P.length; i += 3) r = Math.max(r, Math.hypot(s.P[i], s.P[i + 2])); assert.ok(r < .9 && s.P.every(Number.isFinite), 'the camera flies past 0.9 m from the middle');
 });
 
-test('the search on the map finds the eight filling stations, also before the names are fetched', async () => {
+test('the search on the map finds the nine filling stations, also before the names are fetched', async () => {
   const { entries, search } = await import('../src/search.js'), { PLACES } = await import('../src/places.js'), { MARKS } = await import('../src/marks/plan.js'), all = entries(PLACES, { h: [], s: [] }), want = MARKS.filter(m => m.with === 'tank');
-  assert.equal(want.length, 8);
+  assert.equal(want.length, 9);
   for (const t of ['filling', 'filling station', 'tankstation', 'petrol']) { const { hits } = search(all, t); for (const m of want) assert.equal(hits.filter(e => Math.hypot(e.x - m.at[0], e.y - m.at[1]) < 20).length, 1, t + ' ' + m.id); for (const e of hits) assert.match(e.name, /filling station/i); }
 });
 test('the search on the map finds places, houses and streets, with and without Danish letters', async () => {
@@ -1615,4 +1615,55 @@ test('an opening is cut out of the wall it lies in, not out of the first one dra
   k.wall([5, 9, 0, 3], [0, 0, 0], 0);
   assert.deepEqual(cut, [[1], [6]]);
   assert.equal(k.holes.length, 0);
+});
+
+test('depth of field: off at the start, sharp where it is focused, and never part of a preset', async () => {
+  const { DEFAULTS, PRESETS, picture, quality } = await import('../src/look.js'), { LIMIT, radius } = await import('../src/focus.js');
+  assert.equal(DEFAULTS.dof, false); assert.equal(quality({ ...DEFAULTS, ...picture(PRESETS.Standard), dof: true }), 'Standard'); assert.ok(!('dof' in picture(DEFAULTS)));
+  assert.equal(radius(7, 7, 1, 1000), 0); assert.ok(radius(7, 1e6, 1, 1000) > radius(7, 12, 1, 1000)); assert.ok(radius(7, 2, 1, 1000) > radius(7, 12, 1, 1000)); assert.equal(radius(7, .1, 3, 1000), LIMIT * 1000);
+});
+
+test('Ceres Plaza: the gate in the old front is open, and its houses do not stand inside each other', async () => {
+  const { SHAPE, pt } = await import('../src/ceresplaza-plan.js'), inside = ([x, y], r) => r.reduce((c, [a, b], i) => { const [d, e] = r[(i + 1) % r.length]; return b > y !== e > y && x < (d - a) * (y - b) / (e - b) + a ? !c : c; }, false), all = Object.values(SHAPE);
+  for (let o = 0; o < 6; o += .5) assert.ok(!all.some(r => inside(pt(46, o), r)), `blocked at ${o} m`);
+  for (let x = -900; x < -830; x += 1.3) for (let y = 95; y < 150; y += 1.3) assert.ok(all.filter(r => inside([x, y], r)).length < 2, `two houses at ${x}, ${y}`);
+});
+
+test('the name of a very long house shows from the street in front of it', async () => {
+  const { solids } = await import('../src/foot.js'), { visible } = await import('../src/guide-layout.js');
+  // as City Vest: 180 m long, its name in the middle; behind it a second house
+  const box = (x0, x1, y0, y1) => ({ r: [[[x0, y0], [x1, y0], [x1, y1], [x0, y1]]], y: 0, H: 10, roof: { flat: 1 } });
+  const solid = solids({ buildings: [box(-90, 90, -40, 40), box(200, 380, -40, 40)] }), rise = () => 0;
+  const sees = (x, from = 0) => { const p = { x: from, y: 0, z: 10, aim: 10, deep: solid.reach(from, 0) }; return visible({ x, y: 0, z: 1.7 }, p, Math.abs(x - from), solid, rise); };
+  assert.equal(Math.round(solid.reach(0, 0)), 98);
+  assert.equal(solid.reach(150, 0), 0);
+  assert.equal(sees(140), true);
+  assert.equal(sees(140, 290), true);
+  assert.equal(sees(-140, 290), false); // the other house stands between
+  const comb = gap => solids({ buildings: [{ ...box(0, 0, 0, 0), r: [[[-30, -40], [60 + gap, -40], [60 + gap, 40], [60, 40], [60, 10], [20 + gap, 10], [20 + gap, -10], [20, -10], [20, 40], [-30, 40]]] }] }), look = gap => { const s = comb(gap); return visible({ x: 140, y: 0, z: 1.7 }, { x: 0, y: 0, z: 10, aim: 10, deep: 110 }, 140, s, rise); };
+  assert.equal(look(9), true); // a notch in its own wall
+  assert.equal(look(30), false); // a courtyard
+});
+
+test('roofs without walls in the outer town are low canopies, not houses', async () => {
+  const dir = new URL('../public/data/wards/', import.meta.url); let n = 0;
+  for (const f of fs.readdirSync(dir)) { const b = fs.readFileSync(new URL(f, dir)); for (const h of JSON.parse(zlib.gunzipSync(b.subarray(20, 20 + b.readUInt32LE(0)))).buildings) if (h.type === 'roof') { n++; assert.equal(h.open, 2); assert.ok(h.roof.flat, `${h.id}`); } }
+  assert.ok(n > 50, `${n}`);
+});
+
+test('tilt-shift: off at the start, sharp in its band, blurred above and below, and never part of a preset', async () => {
+  const { DEFAULTS, PRESETS, picture, quality } = await import('../src/look.js'), { LIMIT, tilted } = await import('../src/focus.js');
+  assert.equal(DEFAULTS.tilt, false); assert.equal(quality({ ...DEFAULTS, ...picture(PRESETS.Standard), tilt: true, tiltAt: 70 }), 'Standard'); for (const k of Object.keys(DEFAULTS).filter(k => /^tilt/.test(k))) assert.ok(!(k in picture(DEFAULTS)), k);
+  assert.ok(Math.abs(tilted(.45, 1, 1000, 40, 20)) === 0); assert.ok(tilted(.9, 1, 1000, 40, 20) > tilted(.6, 1, 1000, 40, 20)); assert.ok(tilted(.1, 1, 1000, 40, 20) < 0); assert.equal(tilted(1, 3, 1000, 40, 20), LIMIT * 1000);
+});
+
+test('the Tour: every clip has a blur of its own kind, tilt-shift only inside ARoS and not in the Dome', async () => {
+  const { CLIPS, lensOf } = await import('../src/clips.js');
+  for (const c of CLIPS) { const l = lensOf(c); assert.ok(l, c.name); assert.equal(!!l.tilt, c.name === 'Inside ARoS', c.name); if (l.dof) assert.deepEqual([l.dofStrength, l.dofFocus], { fly: [3, 0], drive: [.5, 7], walk: [.4, 4] }[c.how], c.name); }
+});
+
+test('behind a window a view that is all but level never divides by nothing, whichever way it leans', () => {
+  const s = fs.readFileSync(new URL('../src/rooms.js', import.meta.url), 'utf8'), m = s.match(/up=\(d\.y<0\.\?-gap\.y:2\.12-gap\.y\)\/\((.+?)\),back/); assert.ok(m);
+  const by = new Function('y', 'min', 'max', 'abs', 'return ' + m[1].replaceAll('d.y', 'y'));
+  for (const y of [-1, -2e-4, -5e-5, -1e-9, 0, 1e-9, 5e-5, 1]) for (const gap of [0, 1, 2.1]) { const up = (y < 0 ? -gap : 2.12 - gap) / by(y, Math.min, Math.max, Math.abs); assert.ok(up >= 0 && Number.isFinite(up), `${y} ${gap}`); }
 });

@@ -92,10 +92,16 @@ export function builder(city, parts, letters, stacks = chimneys(city)) {
   const holes = city.under.filter(p => p.c);
   return (list, o) => { const pen = new Pen(o), lit = [], BITS = { pot: [], yagi: [], dish: [], vent: [], cowl: [], hatch: [], mast: [], smoke: [] }; for (const bi of list) { const b = city.buildings[bi]; if (absent(b)) continue; const d = looks(b, bi), top = b.H, ring = /ARoS/.test(b.name || '') && b.y > 40 && b.mat === 'glass';
     const n0 = pen.n, low = b.g || (b.H < 6 && b.y < 1 ? lift(...b.c) : 0); // little houses move whole; on the hills each house stands at its own height
-    for (const w of b.w) if ((b.id !== MAGASIN || !w[5]) && !b.skip?.(w)) wall(b, d, w);
+    if (b.open === 2) canopy(b); else for (const w of b.w) if ((b.id !== MAGASIN || !w[5]) && !b.skip?.(w)) wall(b, d, w);
     if (!b.noRoof) roof(b, d);
     if (low) for (let i = n0; i < pen.n; i++) pen.P[i * 3 + 1] += low;
 
+    // A roof without walls in the outer town: an edge all round on thin posts, a little way in. Until 2 January 2027 such roofs stood there as small brick houses. By rule
+    function canopy(b) {
+      const r = b.r[0], edge = hex('#d9dad6'), steel = hex('#8f9698'), foot = -(b.fall || 0) - .4, posts = [];
+      r.forEach((p, i) => { const q = r[(i + 1) % r.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]); if (len < .05) return; const dx = (q[0] - p[0]) / len, dy = (q[1] - p[1]) / len; new Kit(pen, p, q).box(0, len, b.H - .3, b.H + .06, -.1, .03, edge, L.smooth);
+        const n = Math.max(1, Math.round((len - .8) / 6)); if (len > 1.6) for (let k = 0; k <= n; k++) { const u = .4 + (len - .8) * k / n, x = p[0] + dx * u - dy * .4, y = p[1] + dy * u + dx * .4; if (!posts.some(s => Math.hypot(s[0] - x, s[1] - y) < 1.5)) { posts.push([x, y]); pen.box([x, foot, -y], [dx, -dy], [dy, dx], .13, b.H - .26 - foot, .13, steel, L.metal, 0); } } });
+    }
     function wall(b, d, [ax, ay, bx, by, base, street, party, shops, plates]) {
       const taken = plates && [[-1, .3, 0, 99]], doors = []; // where a plate cannot hang (the first is the downpipe), and the doors
       const len = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / len, dz = -(by - ay) / len, n = [-dz, 0, dx], y0 = Math.max(base, b.y), H = top; // outward normal

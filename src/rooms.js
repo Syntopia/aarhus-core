@@ -80,7 +80,7 @@ float dk=!home&&d.y<0.?(deck-o.y)/d.y:99.;bool onDeck=dk<1.05&&dk<t;if(onDeck)t=
 vec3 wall=home?mix(vec3(.62,.58,.50),vec3(.40)+.22*cos(6.283*(h+vec3(0.,.3,.6))),.35+.4*h11(s0*7.1)):mix(vec3(.62,.60,.56),vec3(.35,.33,.30),L4.z);
 if(onDeck)c=mix(vec3(.62,.59,.54),boards(q.xz,s0+4.),step(.5,h));
 else if(t==ty){if(d.y>0.){c=vec3(home?.62:.5);vec2 f=fract(q.xz*vec2(.9,.8))-.5;if(!home)c+=vec3(5.)*smoothstep(.09,.06,length(f))*(1.-L4.z);}else c=boards(q.xz,s0)*(1.-.4*exp(-abs(q.z-2.)*4.));}
-else if(door){float up=(d.y<0.?-gap.y:2.12-gap.y)/(abs(d.y)<1e-4?1e-4:d.y),back=g2+.48-q.z;c=(up<back&&d.y<0.?vec3(.30,.22,.15):mix(wall,vec3(.42,.36,.29),.6))*.42*exp(-1.1*abs(d.x)*min(up,back));} // a passage that fades into the dark
+else if(door){float up=(d.y<0.?-gap.y:2.12-gap.y)/(d.y<0.?min(d.y,-1e-4):max(d.y,1e-4)),back=g2+.48-q.z;c=(up<back&&d.y<0.?vec3(.30,.22,.15):mix(wall,vec3(.42,.36,.29),.6))*.42*exp(-1.1*abs(d.x)*min(up,back));} // a passage that fades into the dark
 else if(t==tx&&gap.x<.56&&gap.y<2.2)c=mix(wall,vec3(.72,.69,.64),.7)*.8;
 else{ // read from inside the room: on the right wall the way in runs to the left, or its lettering is mirrored
 float side=t==tx?1.:0.,u=(side>.5?(d.x>0.?-q.z:q.z+.3):q.x)/2.6+h11(s0*5.3),v=(q.y-lo)/2.6,L=h11(s0*3.9+side*2.)<.5?W4.x:W4.y,m=h11(s0*6.1+.3);if(L==${I.wCafe}.)L=m<.143?L:${FIRST + 10}.+floor((m-.143)*7.);else if(k==${ROOM.restaurant}&&L==${I.wPanel}.&&m>.3)L=m<.55?${FIRST + 12}.:m<.8?${FIRST + 13}.:${FIRST + 15}.;c=wall;bool art=v<1.&&(!home||side<.5&&h11(s0*9.7)<.75);if(art)c=textureLod(uGoods,vec3(fract(u),v,L),clamp(log2(g*float(textureSize(uGoods,0).x)/2.6)-.25,0.,7.)).rgb*(home?mix(vec3(1.),wall*1.6,.45):vec3(1.));c*=side>.5?.78:1.;c*=.72+.28*smoothstep(0.,.5,min(min(q.x+E,z.x+E-q.x),q.y-lo));}

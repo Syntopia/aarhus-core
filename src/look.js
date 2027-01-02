@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { temporal } from './taa.js';
+import { focusing } from './focus.js';
 
 export const CURVES = ['ACES filmic', 'AgX', 'Neutral', 'Reinhard', 'Cineon', 'Linear'];
 // how much light each curve needs for the same mid grey as ACES, so that switching compares contrast and colour rather than brightness
@@ -15,6 +16,8 @@ export const DEFAULTS = {
   curve: 0, exposure: 1.05, contrast: 1, saturation: 1.04, warmth: 0, vignette: .22, sharpen: .25, grain: .05, eye: true,
   ao: true, aoStrength: 1.15, aoRadius: 1.8, aoFar: 160, aoSlices: 3, aoSteps: 4, aoFull: false,
   bloom: true, bloomStrength: .07, bloomFrom: 1,
+  dof: false, dofStrength: 1, dofFocus: 0, // depth of field (focus.js); 0 metres: what is followed, or the middle of the picture
+  tilt: false, tiltStrength: 1, tiltAt: 40, tiltWidth: 20, // tilt-shift (focus.js), instead of depth of field: where the sharp band lies and how broad it is, in percent of the height from below
   taa: true, fine: true, packed: true, physics: true, characters: 1, autoScale: false, scale: 1.5, samples: 4, shadows: true, shadowSize: 3072, fov: 58, fog: 1, rooms: true, glass: 1, city: 1, relief: 1, spill: 1, sound: .7, camShake: 1, camSwing: 1, dolly: 0, view: 0, split: false,
 };
 const oldLow = { fine: false, taa: true, scale: 1, samples: 2, ao: true, aoSlices: 2, aoSteps: 3, aoFull: false, bloom: false, shadowSize: 2048 };
@@ -26,7 +29,7 @@ export const PRESETS = {
 export const matchesPreset = (settings, preset) => Object.entries(preset).every(([key, value]) => settings[key] === value);
 // Preset buttons also reset adjustments such as exposure and sharpen. Driving,
 // camera motion and audio preferences are independent of picture quality.
-const pictureKeys = Object.keys(DEFAULTS).filter(k => !['physics', 'characters', 'camShake', 'camSwing', 'dolly', 'sound'].includes(k));
+const pictureKeys = Object.keys(DEFAULTS).filter(k => !['dof', 'dofStrength', 'dofFocus', 'tilt', 'tiltStrength', 'tiltAt', 'tiltWidth', 'physics', 'characters', 'camShake', 'camSwing', 'dolly', 'sound'].includes(k));
 export const picture = settings => Object.fromEntries(pictureKeys.map(k => [k, settings[k] ?? DEFAULTS[k]]));
 export const quality = settings => Object.keys(PRESETS).find(n => matchesPreset(settings, picture(PRESETS[n]))) || 'Custom';
 // Upgrade only an exact match saved by the old panel. Keep unrelated choices (camera, sound, etc.).
@@ -58,7 +61,7 @@ export function resolution() {
   };
 }
 // the picture as it was before any of this
-export const PLAIN = { curve: 0, exposure: 1, contrast: 1, saturation: 1, warmth: 0, vignette: 0, sharpen: 0, grain: 0, eye: false, ao: false, bloom: false, taa: false };
+export const PLAIN = { curve: 0, exposure: 1, contrast: 1, saturation: 1, warmth: 0, vignette: 0, sharpen: 0, grain: 0, eye: false, ao: false, bloom: false, taa: false, dof: false, tilt: false };
 
 const VERT = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
 // uOff: how far the picture is moved to the side, as by the card of the city guide (setViewOffset)
@@ -104,7 +107,7 @@ export function look(renderer, saved = {}, night = { value: 0 }) {
   const first = firstPicture(renderer.getContext());
   const paint = new THREE.Color(), s = { ...DEFAULTS, ...saved }, size = new THREE.Vector2(), V = v => ({ value: v }), half = (w, h, o = {}) => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, ...o });
   renderer.toneMapping = THREE.NoToneMapping; renderer.info.autoReset = false; // tone mapping happens at the end, on the whole picture
-  let main, lit, over, aoA, aoB, chain = [], built = ''; const out = { rain: null, things: null }; // set by main.js: what is laid on top afterwards, and what moves
+  let wore = null /* the blur's settings last time: a new clip of the Tour finds its focus at once */, main, lit, over, aoA, aoB, chain = [], built = ''; const out = { rain: null, things: null, focus: null, lens: null }; // set by main.js: what is laid on top afterwards, what moves, and how far away what is followed is
   const shared = { tDepth: V(null), uP: V(new THREE.Vector4()), uFull: V(new THREE.Vector2()), uOff: V(new THREE.Vector2()) };
 
   // horizon based ambient occlusion: how much of the open sky each point can see, looked up along a few lines in the depth image
@@ -139,7 +142,7 @@ void main(){gl_FragColor=vec4((g(0.,0.)*4.+(g(1.,0.)+g(-1.,0.)+g(0.,1.)+g(0.,-1.
   const SHADE = `float occ(){float z=zAt(vUv);vec2 g=vUv/uAoPx-.5,f=fract(g),b=(floor(g)+.5)*uAoPx;float s=0.,k=0.;for(int i=0;i<4;i++){vec2 o=vec2(i&1,i>>1),q=textureLod(tAO,b+o*uAoPx,0.).rg,m=mix(1.-f,f,o);float w=m.x*m.y*exp(-abs(q.g-z)/(.05-.01*z))+1e-5;s+=q.r*w;k+=w;}return s/k;}
 vec3 shaded(vec3 c,float a){float o=mix(1.,pow(occ(),uAo),min(a,1.)),l=dot(c,vec3(.2126,.7152,.0722))*toneMappingExposure;o=mix(o,1.,smoothstep(1.2,4.,l)); // lamps and glare are not shaded
 vec3 al=clamp(c*toneMappingExposure,0.,.7),x=2.0404*al-.3324,y=-4.7951*al+.6417,z=2.7552*al+.6903;return c*max(vec3(o),((o*x+y)*o+z)*o);} // pale surfaces throw light back into their own corners`;
-  const time = temporal(renderer, { pass, draw: (...a) => draw(...a), half, VIEWPOS, shared }), aoOn = { tAO: V(null), uAoPx: V(new THREE.Vector2()), toneMappingExposure: V(1) };
+  const time = temporal(renderer, { pass, draw: (...a) => draw(...a), half, VIEWPOS, shared }), lens = focusing(renderer, { pass, draw: (...a) => draw(...a), half, VIEWPOS, shared }), stands = new THREE.Vector3(1e9, 0, 0), aoOn = { tAO: V(null), uAoPx: V(new THREE.Vector2()), toneMappingExposure: V(1) };
   const shadeU = { ...shared, ...aoOn, tScene: V(null), uAo: V(0) }, shade = pass(`${VIEWPOS}
 uniform sampler2D tScene,tAO;uniform vec2 uAoPx;uniform float uAo,toneMappingExposure;
 ${SHADE}
@@ -190,7 +193,7 @@ gl_FragColor=vec4(c,1.);
 gl_FragColor.rgb+=(rnd(gl_FragCoord.xy+uT)-.5)*(1./255.+uGrain*.12);if(uSplit>0.&&abs(vUv.x-uSplit)<e.x)gl_FragColor.rgb=vec3(1.);}`, endU);
 
   function build(w, h) {
-    const key = [w, h, s.samples, s.aoFull].join(); if (key === built) return; built = key; time.drop(); lit?.dispose(); over?.dispose(); lit = over = null; for (const t of [main, aoA, aoB, ...chain]) { t?.depthTexture?.dispose(); t?.dispose(); }
+    const key = [w, h, s.samples, s.aoFull].join(); if (key === built) return; built = key; time.drop(); lens.drop(); lit?.dispose(); over?.dispose(); lit = over = null; for (const t of [main, aoA, aoB, ...chain]) { t?.depthTexture?.dispose(); t?.dispose(); }
     main = half(w, h, { depthBuffer: true, samples: s.samples }); main.depthTexture = new THREE.DepthTexture(w, h, renderer.capabilities.reversedDepthBuffer ? THREE.FloatType : THREE.UnsignedIntType);
     const a = s.aoFull ? 1 : 2, aw = Math.ceil(w / a), ah = Math.ceil(h / a), near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }; aoA = half(aw, ah, near); aoB = half(aw, ah, near); chain = []; for (let i = 0, x = w, y = h; i < 6; i++) chain.push(half(x = Math.max(2, x >> 1), y = Math.max(2, y >> 1)));
   }
@@ -213,8 +216,12 @@ gl_FragColor.rgb+=(rnd(gl_FragCoord.xy+uT)-.5)*(1./255.+uGrain*.12);if(uSplit>0.
       aoU.uR.value = o.aoRadius; aoU.uFar.value = o.aoFar; aoU.uH.value = aoA.height; draw(ao, aoA); blurU.tAO.value = aoA.texture; blurU.uPx.value.set(1 / aoA.width, 1 / aoA.height); draw(blur, aoB);
     }
     aoOn.tAO.value = aoB.texture; aoOn.uAoPx.value.set(1 / aoB.width, 1 / aoB.height); aoOn.toneMappingExposure.value = renderer.toneMappingExposure; let scenery = main, shadedYet = false;
-    if (smooth) {
+    const l = out.lens?.() || o /* the Tour has its own */, blurs = (l.dof || l.tilt) && !o.split && o.view === 0 && camera.isPerspectiveCamera; if (!blurs && lens.made) lens.drop();
+    if (smooth || blurs) {
       if (o.ao && wantAo && !o.split) { lit ??= half(size.x, size.y); shadeU.tScene.value = main.texture; shadeU.uAo.value = o.aoStrength; draw(shade, lit); scenery = lit; shadedYet = true; }
+      if (blurs) { scenery = lens.apply(scenery, l.tilt ? l.tiltStrength : l.dofStrength, l.dofFocus || out.focus?.() || 0, stands.distanceToSquared(camera.position) > 900 || l !== wore, !smooth, l.tilt ? [l.tiltAt, l.tiltWidth] : null); stands.copy(camera.position); wore = l; }
+    }
+    if (smooth) {
       scenery = time.resolve(scenery, camera, out.things?.());
       if (falls) { over ??= half(size.x, size.y, { samples: s.samples }); const u = rain.material.uniforms; u.tDepth.value = main.depthTexture; u.uP.value.copy(shared.uP.value); u.uFull.value.copy(size); u.uAlone.value = 1; renderer.getClearColor(paint); const a = renderer.getClearAlpha(); renderer.setClearColor(0, 0); renderer.autoClear = true; renderer.setRenderTarget(over); renderer.render(rain, camera); renderer.setClearColor(paint, a); u.uAlone.value = 0; u.tDepth.value = null; }
     }
@@ -251,7 +258,7 @@ gl_FragColor.rgb+=(rnd(gl_FragCoord.xy+uT)-.5)*(1./255.+uGrain*.12);if(uSplit>0.
       if (smooth && s.ao && !s.split) passes.push(shade);
     }
     if (smooth) { effects.add(new THREE.Mesh(time.boxes.geometry, time.boxes.material)); passes.push(time.blend); }
-    if (s.eye) passes.push(eye);
+    if (s.eye) passes.push(eye); if (s.dof || s.tilt) passes.push(...lens.passes);
     if (s.bloom || s.view === 4) passes.push(down, up);
     if (!passes.length) return;
     effects.add(new THREE.Mesh(undefined, passes.map(q => q.material)));
@@ -265,5 +272,5 @@ gl_FragColor.rgb+=(rnd(gl_FragCoord.xy+uT)-.5)*(1./255.+uGrain*.12);if(uSplit>0.
     for (const p of programs) p.getUniforms();
     return true;
   }
-  return { s, render, compile, compileEffects, warm, prepared, first, out, eyes: () => eyes, targets: () => [main, aoA, aoB, lit, over, ...eyes || [], ...chain, ...time.targets()], forget: time.forget, screen: { drops: endU.uDrops, time: endU.uWipe } };
+  return { s, render, compile, compileEffects, warm, prepared, first, out, eyes: () => eyes, targets: () => [main, aoA, aoB, lit, over, ...eyes || [], ...chain, ...time.targets(), ...lens.targets()], forget: time.forget, screen: { drops: endU.uDrops, time: endU.uWipe } };
 }
