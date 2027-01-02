@@ -35,6 +35,8 @@ export function gathered(m,o){
   const swept=o.hairstyle==='sweep', raised=o.cutName==='quiff';
   const low=o.cutName==='chignon'||o.cutName==='low';
   const z0=swept&&!o.body.f?1.84:0;
+  const close=swept&&!o.body.f;
+  const volume=.5+.5*Math.sin(5.2*o.shape-3.1*o.tilt+1.6*o.asymmetry);
   const w=m.skin('Head'),head=m.rig.at('Head');
   for(const sign of [-1,1]){
     const rows=12, start=m.count(), grid=[];
@@ -88,7 +90,7 @@ export function gathered(m,o){
         p.x*=1+.04*clamp(z0)-.048*side*clamp(j*.43);
         p.x+=quiff*lift*(1.12+.92*o.asymmetry);
         p.z+=z0+(.83+.92*clamp(j-6))*clamp((j-4)*.5)*clamp(z0);
-        p.y+=lift*(arch*.59+quiff*1.48+clamp(2-j)*o.body.old*.67);
+        p.y+=lift*(arch*.59+quiff*(close?.52+.31*volume:1.48)+clamp(2-j)*o.body.old*(close?.26:.67));
         p.y-=clamp(z0)*clamp(i-1)*clamp(2.45-j)*.76;
         p.z+=lift*(quiff*.43+.23*arch);
         p.z-=lift*clamp(1.62-Math.abs(j-1.6))*.45;
@@ -96,6 +98,15 @@ export function gathered(m,o){
         p.x*=1-.052*clamp(3-i)*clamp(1.77-j);
         p.z-=.84*clamp(2-j)*clamp(z0);
         p.z+=.58*clamp(1.46-j)*clamp(z0)*clamp(i-1);
+        if(close){
+          // Lay the front rows forward over the hairline, then follow
+          // the skull behind the crest. The lower edge stays above the ear.
+          const front=clamp((3.3-j)*.62), crown=clamp((p.y-12)*.15);
+          p.y-=crown*(1.34-.43*volume)+front*clamp(i*.5)*(.57+.27*sign*side*o.tilt);
+          p.z+=front*lift*(.71-.22*volume)*clamp(j-.34);
+          p.x+=front*lift*(.67*o.asymmetry-.28)*clamp(j*1.46);
+          p.x+=sign*.32*side*clamp(i)*crown;
+        }
       }
       // Keep a round silhouette from the front even when the guide
       // changes direction sharply above the ear.
@@ -126,14 +137,14 @@ export function gathered(m,o){
         const k=Math.floor(u),line=grid[j];
         const p=line[k].clone().lerp(line[k+1],u-k);
         const n=vec(p.x,p.y-11,p.z-z0).normalize();
-        const rise=(fine?.8:.52)+.129*Math.sin(phase+t*9);
+        const rise=(fine?.8:.52)+.129*Math.sin(phase+t*9)-(close?.23:swept?0:.19);
         p.addScaledVector(n,Math.sin(t*Math.PI)**.58*rise-.63);
         p.y-=.46*clamp(4-j)*clamp(lane-4);
         p.x+=sign*.22*Math.sin(4*t+phase);
         p.x*=1-.077*clamp(1.9-lane)*arch;
         p.y-=.24*clamp(3-lane)*arch;
         p.z-=(swept?1.16:.62)*clamp((3-j)*.5);
-        if(swept)p.y+=.62*clamp((3-j)*.54);
+        if(swept)p.y+=(close?.12:.62)*clamp((3-j)*.54);
         path.push(p.toArray());
       }
       lock(m,o,path,(fine?32:12)+i+sign+1,fine?1.35:2.86,.66+.24*Math.cos(phase),fine?8:9);
@@ -141,13 +152,13 @@ export function gathered(m,o){
     if(swept)continue;
     const x=sign*o.body.scale;
     if(high){
-      lock(m,o,[[6*x,8.7,-2.49],[7.07*x,8.84,-4.24],[6.61*x,9.33,-6.41],
-        [4.53*x,11.02,-7.14],[0,16.3,-9.6]],26+sign,3.52,.62,8);
+      lock(m,o,[[5.87*x,8.8,-2.49],[6.43*x,9.1,-3.96],[5.87*x,9.61,-5.84],
+        [4.2*x,11.02,-7.14],[0,16.3,-9.6]],26+sign,2.88,.62,8);
       lock(m,o,[[2*x,4.2,-6.61],[3.31*x,6.53,-7.68],[3.78*x,8.97,-7.85],
         [2.67*x,12.32,-7.41],[0,16.48,-7.67]],29+sign,3.91,.63,8);
     }
-    lock(m,o,[[.27*x,15.87,8.9],[1.38*x,17.52,8.94],[2.62*x,19.41,7.78],
-      [3.41*x,20.58,5.85],[4.12*x,20.95,2.61],[3.32*x,20.72,-1.62]],34+sign,1.52,.88,9);
+    lock(m,o,[[.27*x,15.87,8.54],[1.38*x,17.32,8.52],[2.62*x,19.09,7.32],
+      [3.41*x,20.27,5.46],[4.12*x,20.75,2.61],[3.32*x,20.72,-1.62]],34+sign,1.52,.88,9);
   }
 }
 
@@ -172,19 +183,18 @@ export function lock(m,o,path,tile,width,tone,rows){
   if(m.fibreTint)m.comb(start,2,1);
 }
 
-// A soft sideburn, a wisp falling in front of the ear, and a tuft swept
-// back behind it. These stay attached to the head when a ponytail swings.
+// Follow the curve above the ear. Tuck the fine ends back into the
+// sideburn so a single thin lock cannot draw a line down the cheek.
 export function temple(m,o){
-  const long=['braid','low','chignon'].includes(o.cutName);
   for(const s of [-1,1]){
     const drift=.32*Math.sin(o.asymmetry*4+s);
     const x=s*o.body.scale;
-    lock(m,o,[[5.1*x,15.2,6.1],[6.52*x,14.4,6.08],[6.88*x,12.2,5.08],
-      [7.21*x,10,3.89],[7.12*x,7.36,3.52]],15+s,1.57,.49,7);
-    lock(m,o,[[5.78*x,14.3,5.6],[6.74*x,13.43,6.44],[7.38*x,10.45,4.23],
-      [7.23*x,7.54,3.91],[(7.26+drift)*x,4.3,4.44],[7.16*x,long?-1+drift:2.09,4.52+drift]],36+s,.68,.78,9);
+    lock(m,o,[[5.1*x,15.2,6.1],[6.35*x,14.1,6.04],[6.84*x,12.4,5.48],
+      [7.12*x,10.5,4.12],[6.74*x,8.48,2.85]],15+s,1.19,.67,7);
+    lock(m,o,[[5.78*x,14.3,5.6],[6.61*x,13.43,6.04],[7.19*x,11.67,4.88],
+      [7.32*x,10.4,3.91],[(7.16+drift)*x,8.91,3.63],[6.86*x,7.41+drift,3.33]],36+s,.77,.78,7);
     lock(m,o,[[5.1*x,14.2,6.48],[6.43*x,13.2,5.54],[7.24*x,11.38,3.79],
-      [7.54*x,10.55,1.27],[7.63*x,10.55,-1.47],[6.64*x,9.69,-5.27]],19+s,1.44,.74,8);
+      [7.22*x,10.68,1.27],[7.18*x,10.72,-1.47],[6.19*x,9.73,-4.95]],19+s,1.31,.69,8);
   }
 }
 

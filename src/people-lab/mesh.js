@@ -349,6 +349,7 @@ function lining(mesh,corners,tri,head,o){
 export function details(mesh,source,options) {
   const {rig,faces,vertex}=mesh, head=rig.at('Head'), neck=rig.at('Neck');
   const short=!options.hat&&(options.cutName==='bald'||options.cutName==='crew');
+  const pulled=options.cutName==='back'||options.cutName==='quiff';
   const {parts,corners}=options.portrait?portraitTemplate(source):short?crownTemplate(source,head):source;
   const normals=mesh.hairNormals??[];
   const skinTone=skinTint(options), handTone=skinDye(options);
@@ -428,6 +429,15 @@ export function details(mesh,source,options) {
           const fringe=clamp((h-15.15)*.29);
           q.y-=.65*fringe;
           q.z-=Math.max(0,z-2)*.081*fringe;
+        }
+        if(!options.hat&&!options.body.f&&(options.hairstyle==='sweep'||options.hairstyle==='curls')){
+          // Hide the baked crown under the lower sections, especially
+          // at the turn above each temple. Leave the forehead in place.
+          const cap=options.hairstyle==='curls'?clamp((h-14.4)*.24)*.64:
+            clamp((h-12.8)*.21)*(pulled?1:.53);
+          q.y-=cap;
+          q.x*=1-.095*cap;
+          q.z-=(z-2)*.078*cap;
         }
         q.y-=top*.82;
         q.z-=(z-1.6)*top*.09;

@@ -120,7 +120,8 @@ const bodies={
 };
 const commonCuts={
   female:['pony','straight','long','low','shoulder','lob','bob','beach','curtain','tucked','long'],
-  male:['crop','sweep','back','quiff','part','crew','fade']
+  // Keep the taller quiff in the full selection only.
+  male:['crop','sweep','back','curls','part','crew','fade']
 };
 export function randomFigure(random=Math.random,season='mixed'){
   const pick=l=>l[Math.floor(random()*l.length)];

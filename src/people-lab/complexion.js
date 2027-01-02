@@ -166,15 +166,14 @@ const fragment=`
     diffuseColor.rgb=vColor.rgb*(.86+.73*fan);
     specularMask=.2;
   }else if(vMapUv.x>=5.){
-    float x=fract(vMapUv.x);
-    vec4 curl=texture2D(ageLines,vec2(.13*x+.02*sin(6.*vMapUv.y),vMapUv.y));
-    coverage=1.-smoothstep(.21,.56,abs(x-.5)+.39*(curl.g-.5)+.17*curl.a);
-    if(!closeUp)coverage=step(.4,coverage);
-    if(coverage<.01)discard;
-    float silk=(.88-.12*cos(x*6.28))*(.32+.81*curl.g+.87*curl.a);
-    diffuseColor.rgb=vColor.rgb*silk+.003*silk*silk;
+    // Each tuft samples a different bend in the shared curl pattern.
+    float x=fract(vMapUv.x), y=vMapUv.y;
+    vec4 curl=texture2D(ageLines,vec2(.093*x+.038*sin(12.*y+3.*x),y));
+    float silk=.41+.32*curl.g+.68*curl.a;
+    diffuseColor.rgb=vColor.rgb*silk*silk+.002*silk;
+    sheen=.34*curl.g*curl.a;
   }else if(vMapUv.x>1.){
-    vec2 st=vec2(vMapUv.x*3.,vMapUv.y);
+    vec2 st=vec2((vMapUv.x-1.01)*(2./.98)+.13*features,vMapUv.y);
     vec4 fibre=texture2D(ageLines,st);
     float curly=step(.5,locks)*(1.-step(1.5,locks));
     if(st.y<.78)fibre.b=1.;
@@ -183,9 +182,10 @@ const fragment=`
       float end=.76+.23*(fibre.a-.5)+.16*(fibre.g-.5);
       if(st.y>end)discard;
     }else if(fibre.b<.48)discard;
-    vec4 tuft=texture2D(ageLines,st*.54+.053*fibre.g);
-    float wave=.46*fibre.a+.62*tuft.a;
-    float band=mix(.22+.39*tuft.g+1.06*wave,.56+.42*fibre.a,smoothstep(.57,.86,st.y));
+    vec4 tuft=texture2D(ageLines,st*.5+.013*fibre.a);
+    float wave=.41*fibre.a+.72*tuft.a;
+    float band=mix(.21+.21*tuft.g+1.03*wave,.52+.47*fibre.a,smoothstep(.56,.83,st.y));
+    sheen=.21*wave*wave;
     diffuseColor.rgb=vColor.rgb*band*band;
   }else{
     if(!gl_FrontFacing)discard;
@@ -247,12 +247,17 @@ const fragment=`
         (.006+.012*orbital.x+.005*portrait.y)*(x-23.)*(x-23.)+
         (.17+.14*orbital.x)*outer;
       browY-=1.36*expression.x+.98*sign(p.x)*orbital.y+.046*expression.y*(x-21.);
+      // Keep the fine strokes over the brow already in the soft face map.
+      if(portrait.y>.5&&portrait.w<2.)browY=mix(browY,78.9+.012*(x-22.)*(x-22.),.58);
       float by=p.y-browY;
-      float browWidth=(1.03+.16*sin(features)+.29*orbital.w-.24*portrait.y)
-        *(1.06-.34*smoothstep(20.,36.,x));
+      float browWidth=max(.44,(1.03+.16*sin(features)+.29*orbital.w-.24*portrait.y)
+        *(1.06-.34*smoothstep(20.,36.,x)));
       float brow=exp(-pow(abs(by*.333/browWidth),2.))*
         smoothstep(5.,11.,x)*(1.-smoothstep(25.,38.,x));
       vec2 browUV=vec2(12.+3.71*(x-8.)+step(0.,p.x)*128.,164.+by*4.32/browWidth);
+      // Narrow tails previously sampled freckles or strand lengths on
+      // either side of the brow strip, drawing another arch above the eye.
+      browUV.y=clamp(browUV.y,134.,186.);
       float hairs=texture2D(ageLines,browUV/256.).b;
       float density=.28+.106*(1.-portrait.y)+.15*(1.-smoothstep(.04,.63,hairDye.r));
       diffuseColor.rgb*=1.-brow*(density+.08*grain+.11*orbital.w);
@@ -444,6 +449,7 @@ const fragment=`
       hairline+=temples*19.+16.*smoothstep(85.,114.,x);
     }else if(locks>=0.){
       hairline=52.+smoothstep(17.,63.,x)*39.+smoothstep(67.,113.,x)*44.;
+      if(portrait.y<.5)hairline+=(3.7+1.9*sin(features)-3.*old)*(1.-smoothstep(32.,58.,x));
     }
     bool tied=locks==0.&&portrait.y>.5&&portrait.z<.5;
     if(tied){
@@ -456,14 +462,14 @@ const fragment=`
       hairline+=10.*smoothstep(54.,72.,x)*(1.-smoothstep(79.,93.,x));
       float nape=smoothstep(95.,138.,x);
       hairline+=nape*(7.5+3.5*sin(x*.37)+4.*(loose-.5));
-      float edge=1.-smoothstep(hairline+1.,hairline+11.,p.y);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.65,.354,.258)*vColor.rgb,edge*(.86-.65*nape));
+      // Cover the baked blond roots without painting a pale strip on
+      // the forehead, ear or nape. Retain the local skin shading.
+      float edge=1.-smoothstep(-2.,6.,p.y-hairline);
+      diffuseColor.rgb=mix(diffuseColor.rgb,min(diffuseColor.rgb,skin*.79)*.53+skin*.19,edge);
     }else if(locks==0.&&portrait.z<.5){
       hairline+=3.+3.7*sin(x*.13)+9.*(texture2D(ageLines,vMapUv*3.).g-.5);
     }
     if(locks<-.5){
-      float crown=(1.-smoothstep(44.,67.,p.y))*(1.-smoothstep(14.,42.,x));
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.63,.333,.223)*vColor.rgb,crown*.66);
       // Feather the roots into the temples with individually staggered hairs.
       float sweep=smoothstep(3.,39.,x);
       vec2 uv=vec2((x+.41*p.y+.008*x*x)*.024,.32+p.y*.021);
@@ -472,15 +478,49 @@ const fragment=`
         +7.82*(jitter-.48)+1.2*sin(x*.32)-old*4.;
       // The soft atlas has pale hair over the temples. Carry the selected
       // shade down to the edge of those roots, stopping above the ears.
-      if(locks> -1.5&&portrait.y<.5)hairline+=9.*(1.-smoothstep(14.,42.,x));
+      if(portrait.y<.5){
+        // Bring the roots down to the forehead under the swept volume.
+        // Keep some recession at the corners, independently of the part.
+        float front=1.-smoothstep(12.,44.,x);
+        float temple=smoothstep(18.,42.,x)*(1.-smoothstep(43.,64.,x));
+        hairline+=(10.+1.8*sin(features))*front+(5.-2.*old)*temple;
+      }
       hairline+=(5.+portrait.y*9.)*smoothstep(27.,48.,x)*(1.-smoothstep(55.,81.,x));
     }
-    float hair=1.-smoothstep(hairline-5.-5.*portrait.z,hairline+4.+10.*portrait.z,p.y+1.5*texture2D(ageLines,vMapUv*4.).g);
+    // Feather the clipped nape and temples. The original crop includes
+    // a dark sideburn below this line, even for silver-haired people.
+    float noise=texture2D(ageLines,vMapUv*4.).g-.5;
+    float taper=0.;
+    if(portrait.y<.5&&portrait.z<.5){
+      float nape=smoothstep(83.,119.,x);
+      float side=smoothstep(41.,55.,x)*(1.-smoothstep(61.,70.,x));
+      taper=max(nape,side);
+      hairline+=side*14.-nape*(4.+2.*sin(.17*x+features));
+      // Reduce the baked stubble under a lighter dye, keeping the
+      // underlying neck shadows through the end of the fade.
+      if(portrait.w>2.){
+        float neck=nape*smoothstep(104.,126.,p.y)*(1.-smoothstep(127.,147.,p.y));
+        diffuseColor.rgb=mix(diffuseColor.rgb,skin*vec3(.62,.54,.48),neck*.41);
+      }
+      if(portrait.w>2.&&stubble<3.5){
+        float sideburnMask=smoothstep(42.,53.,x)*(1.-smoothstep(62.,70.,x))*
+          smoothstep(80.,97.,p.y)*(1.-smoothstep(111.,127.,p.y));
+        diffuseColor.rgb=mix(diffuseColor.rgb,skin*(.79+.2*noise),sideburnMask*.85);
+      }
+    }
+    float hair;
     if(portrait.z>.5){
       // A shaved scalp also has to cover the baked sideburns on the
       // dark crop texture. Feather them into the skin before the ear.
       float sideburn=smoothstep(43.,54.,x)*(1.-smoothstep(62.,72.,x));
-      hair=max(hair,sideburn*(1.-smoothstep(120.,140.,p.y)));
+      hair=1.-smoothstep(-6.,21.,p.y-hairline+noise*2.);
+      // Leave the beard intact below the temple. Its natural sideburn
+      // starts higher than the one painted into the crop texture.
+      if(stubble>3.5)hair*=1.-smoothstep(88.,118.,p.y+noise*5.)*(1.-smoothstep(53.,69.,x));
+      else hair=max(hair,sideburn*(1.-smoothstep(120.,140.,p.y)));
+    }else{
+      float blur=5.+taper*8.;
+      hair=1.-smoothstep(-blur,blur,p.y-hairline+(2.+6.*taper)*noise);
     }
     if(hair>0.){
       float luma=dot(baseColour,vec3(.3,.55,.15));
@@ -494,13 +534,18 @@ const fragment=`
       textureLight*=.17+1.21*strand.g+.56*strand.a;
       textureLight*=.86+.31*texture2D(ageLines,vMapUv*3.).g;
       float crown=1.-smoothstep(0.,84.,x);
-      vec3 scalp=skin*(.98+.11*crown+.085*(strand.a-.5));
+      vec3 scalp=skin*(1.01+.12*crown+.085*(strand.a-.5));
       vec3 dye=mix(hairDye*textureLight+.007*strand.g,scalp,portrait.z);
       if(portrait.z>.5){
         float nape=smoothstep(83.,145.,x)*smoothstep(80.,160.,p.y);
         float dots=texture2D(ageLines,vMapUv*5.2).b;
-        dye*=1.+.22*(dots-.63)-.08*nape;
-        hair*=1.-.74*nape;
+        // Match the warmer forehead of the fair atlas. Keep the
+        // skin grain at the transition instead of a polished rim.
+        float front=1.-smoothstep(15.,58.,x);
+        if(portrait.w<2.)dye*=1.+.09*front;
+        dye*=1.+.22*(dots-.63)-.05*nape;
+        hair*=1.-.7*nape*smoothstep(127.,174.,p.y);
+        skinMask=max(skinMask,hair*.82);
       }
 
       if(tied){
@@ -524,15 +569,26 @@ const fragment=`
         float fuzz=.12+.41*cut.r+.42*shortHair.a+.74*grain;
         float crop=.39+.46*cut.g+.54*cut.r+.16*shortHair.a;
         float shade=mix(crop,fuzz,.48+.4*crew+.12*side);
-        if(locks==1.)shade=.88*fuzz+.32*shortHair.a;
+        bool curly=locks<1.5;
+        bool fade=locks==1.25;
+        if(curly)shade=.88*fuzz+.32*shortHair.a;
         vec3 root=vec3(.39,.221,.142)*vColor.rgb;
         // Let some skin show through a short cut. Keep it close in
         // value to the overlying hair, even with very dark dye.
         float scalp=blend*(.026+.084*side)+crew*.032;
+        // Fade the lower sides into stubble without moving the hairline.
+        if(fade){
+          float low=smoothstep(35.,69.,x)*smoothstep(hairline-62.,hairline,p.y+5.*(grain-.5));
+          scalp+=.37*low;
+          shade=mix(shade,.74+.33*grain,low);
+        }
         scalp*=.55+.45*smoothstep(.017,.19,hairDye.r);
         dye=mix(hairDye*(.27+.11*(1.-side))*shade*shade,root,scalp);
-        if(locks==1.)dye*=1.+.39*(1.-blend);
+        if(curly)dye*=1.+.27*(1.-blend);
         float salt=smoothstep(.22,.79,old+.073*cos(features)+.14*side);
+        // The curls already carry their age tint. Avoid a second,
+        // much lighter band where the tapered sides show through.
+        if(curly&&portrait.y<.5)salt*=.16*blend;
         dye+=vec3(.132,.137,.14)*salt*(.35+.44*shortHair.a+.41*cut.r+.33*grain);
         hair*=1.-.33*blend*(1.-shortHair.a);
       }
@@ -545,17 +601,24 @@ const fragment=`
       if(locks<-.5){
         float root=smoothstep(hairline-16.,hairline,p.y);
         dye*=.73+.71*strand.g;
-        if(portrait.y>.5)dye*=.78+.22*smoothstep(.04,.31,hairDye.r);
+        if(portrait.y>.5){
+          dye*=.78+.22*smoothstep(.04,.31,hairDye.r);
+          // The pixie exposes a strip of closely cut hair above the ear.
+          if(locks<-1.5)dye+=hairDye*.115*smoothstep(36.,61.,x);
+        }
         else{
           float fade=smoothstep(hairline-43.,hairline,p.y);
-          vec2 uv=vec2(p.x*.015+.01*p.y+.025*sin(p.y*.067),p.y*.007);
-          vec3 clip=hairDye*(.13+.45*texture2D(combMap,uv).r);
-          clip*=.56+.91*texture2D(combMap,vec2(p.x*.011,p.y*.006)).r;
-          clip=mix(clip,dye,.18);
-          dye=mix(clip,diffuseColor.rgb,.36*fade);
+          // Short growth follows the fall behind the ears. Stagger
+          // adjacent groups rather than crossing two straight combs.
+          float drift=.014*(strand.a-.5)+.013*sin(.19*p.y+features);
+          vec2 uv=vec2(p.x*.015+.007*p.y+.025*sin(p.y*.067)+drift,p.y*.007);
+          vec3 clip=hairDye*(.13+.39*texture2D(combMap,uv).r);
+          clip*=.69+.67*texture2D(combMap,uv*.68+.21).g;
+          clip=mix(clip,dye,.28);
+          dye=mix(clip,diffuseColor.rgb,.26*fade);
           hair*=1.-.6*smoothstep(hairline-17.,hairline+3.,p.y+5.*(strand.a-.5))*smoothstep(41.,91.,x);
         }
-        hair*=1.-.42*root*(1.-smoothstep(25.,40.,x));
+        hair*=1.-(portrait.y>.5?.28:.12)*root*(1.-smoothstep(25.,40.,x));
       }
       diffuseColor.rgb=mix(diffuseColor.rgb,dye,hair);
       if(portrait.z<.5){skinMask*=1.-hair;specularMask=max(specularMask,hair);}
@@ -665,7 +728,7 @@ export function complexion(mat){
     const d=proportions(o);
     orbital.set(d.arch,d.browBias,o.lids,.76*o.brow+.47*o.jaw-.37*o.lids);
     tone.set(d.old,d.f,o.hairstyle==='bald'?1:0,o.finish==='fair'||o.finish==='flax'?1.68:4.7);
-    locks.value=({crop:o.hairstyle==='crew'?3:2,curls:1,bob:-1,long:-1,sweep:-2})[cuts[o.hairstyle][1]]??0;
+    locks.value=({crop:o.hairstyle==='crew'?3:2,curls:o.hairstyle==='fade'?1.25:1,bob:-1,long:-1,sweep:-2})[cuts[o.hairstyle][1]]??0;
     stubble.value=o.finish==='beard'?4:d.f?0:({shadow:1,trim:2,moustache:3})[o.facialHair]??0;
     dye.copy(d.hair);
     eye.set(o.iris);

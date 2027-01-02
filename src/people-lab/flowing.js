@@ -152,6 +152,14 @@ export function flowing(m,o){
         p.z+=1.57*clamp((p.y+5)*.11);
         p.y+=.36*clamp(p.y*.08);
       }
+      // Gather the rear layers inside the opening of a raised hood.
+      // Keep the sections in front of the shoulders free.
+      if(o.style==='hoodie'){
+        const tuck=clamp((5-p.y)/11)*clamp((3-p.z)*.18);
+        p.x*=1-.37*tuck;
+        p.z+=tuck*clamp((-p.z-6)*.18)*3.1;
+        p.y+=tuck*Math.max(0,-p.y-9)*.58;
+      }
       const w=drapeWeight(m,p.y);
       const outward=vec(p.x,Math.max(0,p.y-10)*.89,p.z-.6).normalize();
       const k=m.vertex(p.add(head),color(0xffffff,tone),w,u,t+2);
@@ -189,13 +197,13 @@ export function flowing(m,o){
         prev.copy(saved);
       }
     }
-    if(!short)for(const row of grid)for(const p of row){
+    for(const row of grid)for(const p of row){
       // A low-resolution row may have one flat segment across the
       // crown. Round it over the skull without filling in the part.
       const k=clamp((p.y-14)*.183);
       const x=p.x/(10.36*scale),z=(p.z-1.11)/11.48;
       const y=11.6+10.93*Math.sqrt(Math.max(.07,1-x*x-z*z));
-      p.y+=k*(y-p.y)*.45;
+      p.y+=k*(y-p.y)*(short?.29:.45);
     }
     const cap=m.count();
     for(let j=0;j<=rows;j++){
@@ -305,11 +313,13 @@ export function flowing(m,o){
           const out=vec(p.x,p.y-10,p.z).normalize();
           // Keep the lifted edge close on the shorter side of the
           // part, especially where there is no long lock underneath.
-          const lift=away*(.48+.18*over+.24*Math.sin(t*7+angle))-.26;
+          const lift=away*(.36+.11*over+.19*Math.sin(t*7+angle))-.38;
           p.addScaledVector(out,lift);
           p.x+=s*away*(.49*Math.sin(6.6*t+angle)-.36-.38*over);
           p.y+=away*(.34*Math.cos(8*t+angle)-.37-.58*over+.67*n);
-          p.z+=away*(.42+.47*over+.26*Math.cos(11*t+angle)-.33*n);
+          // The leading section used to bow into a loop over bare
+          // forehead. Lay its inner edge back against the part.
+          p.z+=away*(n?.09:-.78-.38*over);
           emit(p,.78+.29*Math.cos(angle),22.02+n+.96*i,t,i,j,1);
         }
       }
@@ -343,6 +353,9 @@ export function flowing(m,o){
           }
           const normal=vec(p.x,Math.max(0,p.y-10),p.z-1).normalize();
           const height=lift*(.54+.32*Math.cos(phase+2))*arch-.49*(1-clamp(t*6));
+          // A separate framing lock crosses the forehead. Keep its
+          // return behind the hairline until it clears the temple.
+          if(lane<0)p.z-=clamp((.36-r)*6)*.94;
           if(lane>0&&!thin)p.addScaledVector(normal,-clamp((.57-t)*3)*.56);
           p.addScaledVector(normal,height);
           if(thin)p.addScaledVector(normal,-.59*(1-clamp(t*3))-.49*clamp(t*4-3));

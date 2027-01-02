@@ -27,8 +27,9 @@ export function proportions(o) {
   const scale=1+(.081+.014*f)*o.face+.012*f+.019*o.build;
   const hair=new Color(o.hair);
   // A light ash swatch can shift green after independent dye variation.
-  if(female && hair.r>hair.g && hair.g>hair.b){
-    hair.g=Math.min(hair.g,.68*hair.r+.32*hair.b);
+  if(hair.r>hair.b && hair.g>hair.b){
+    const warm=female?.68:.58;
+    hair.g=Math.min(hair.g,warm*hair.r+(1-warm)*hair.b);
     hair.b+=.056*(hair.r-hair.b);
   }
   const silver=clamp((old-.24)*(female?1.21:1.73+.26*o.tilt));

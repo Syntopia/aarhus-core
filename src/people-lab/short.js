@@ -14,7 +14,7 @@ export function crop(m,o){
     const a=1.28*u+(.14*Math.sin(seed+3*t)+.06*Math.cos(8*u-7*t))*arch;
     const b=-1.34+t*(2.58-.074*old+.079*Math.sin(u*11+seed)-.21*u*u);
     const wave=.23*Math.cos(19*u+seed+8*t)+.12*Math.sin(16*t-u*5);
-    const height=crew?.63:1.03;
+    const height=(crew?.63:1.03)-(o.body.f?0:.32);
     const lift=height*(1.03-.36*u*u+.74*wave)*(.73+.38*t)+extra;
     const r=1+(edge*(lift+.41)-.41)*.1;
     const c=r*Math.cos(a);
@@ -66,6 +66,7 @@ export function cropped(m,o){
   const w=m.skin('Head'),head=m.rig.at('Head');
   const f=o.body.f, name=o.cutName;
   const pixie=name==='pixie', surfer=name==='surfer', middle=name==='part'||surfer;
+  const parted=!f&&(name==='part'||name==='sweep');
   const signPart=pixie?1:-1;
   const shift=middle?o.asymmetry*1.87+.56*o.tilt+.71*Math.sin(6*o.shape-1.6*o.tilt):signPart*((pixie?3.47:3.98)+.62*o.asymmetry+.44*o.shape);
   const rows=m.light?(f?13:10):16;
@@ -159,13 +160,70 @@ export function cropped(m,o){
           p.y+=drop*drop*(front*1.47+.61*side*Math.cos(i*1.7));
           p.x+=s*side*drop*(1.65+.74*curl-.71*drop);
           p.z+=drop*(front*.54-(1-front)*1.54+.71*side*Math.cos(a));
+          p.x-=s*front*drop*drop*.62;
+          p.z-=front*drop*drop*.59;
         }
+        if(parted){
+          // A shallow wandering part, with a different roll on each bank.
+          // Keep the shared root and centre of the nape continuous.
+          const root=clamp(1-4*t)*clamp((7-i)*.37);
+          const roll=Math.sin(Math.PI*clamp(t*(1.68+.21*Math.cos(seed+i))))*side;
+          p.x+=root*.58*Math.sin(seed+1.52*i);
+          p.y-=root*(.49+.18*front);
+          p.y+=roll*(.33*Math.sin(i*2.35+s+seed)+.28*over);
+          p.x+=s*roll*(.34*Math.cos(1.7*i+seed+s)-.43*front);
+          // Vary the length and direction across the forehead instead of
+          // turning the entire leading edge over in a single sheet.
+          const lip=clamp(3-i)*arch;
+          p.y-=lip*(.64+.58*Math.sin(t*7+seed*3+s)+.49*over);
+          p.z-=front*(.32+.36*over)+lip*.35*Math.cos(5*t+s+seed);
+          // Round the turn above the brow, where a flat leading panel
+          // meets the crown. The lip can still sweep across the face.
+          const radius=Math.hypot(p.x/9.07,(p.y-11.42)/10.28,(p.z-z0)/10.34);
+          const arc=clamp((p.y-13)*.29)*clamp((p.z-4)*.21)*.72;
+          p.z-=(p.z-z0)*(radius-1)*arc;
+          p.y-=(p.y-11.42)*(radius-1)*arc;
+          // Leave room for the forehead underneath the long side.
+          if(!middle&&over&&(i===1||i===2)){
+            const browRoll=Math.sin(Math.PI*clamp(1.48*t));
+            p.z+=browRoll*(i===1?1.31:.87);
+            p.y+=browRoll*.28;
+          }
+          p.x-=s*arch*side*clamp((t-.35)*4)*.43;
+        }
+        if(!f&&!surfer){
+          // Turn the section that hangs above the ear into the temple.
+          // Otherwise its front corner sticks out like a pointed flap.
+          const temple=clamp((t-.43)*3.25)*clamp((4-i)*.51);
+          p.x-=s*temple*(1.17-.31*over);
+          p.z-=temple*.48;
+          const crown=clamp((p.y-12)*.15);
+          p.y-=crown*(.68+.21*Math.sin(seed))+(middle?.12:.56)*front*split;
+        }
+        // Turn the cut edge into the scalp instead of leaving a shelf
+        // over the nape. Keep the two halves together at the centre.
+        const back=clamp((i-4)*.43)*fall*fall;
+        p.z+=back*(surfer?1.52:2.08);
+        p.x-=s*back*side*1.09;
         p.x*=scale;
         points.push(p);
+      }
+      // Smooth across the comb as well as along it. Sample all the
+      // overlaying locks from this same surface.
+      if(parted){
+        let prev=points[0];
+        for(let i=1;i<8;i++){
+          const here=points[i];
+          points[i]=here.clone().lerp(prev.clone().lerp(points[i+1],.5),i<4?.53:.31);
+          prev=here;
+        }
+      }
+      for(const [i,p] of points.entries()){
+        const a=seed+i*1.39+t*5.2+s*.82;
         const normal=vec(p.x,p.y-11,p.z-z0).normalize();
         const shade=(.67+.19*Math.sin(a))*(.78+.29*arch);
         const k=m.vertex(p.clone().add(head),color(0xffffff,shade),w,11.009+.121*i,(s<0?3.062:2.062)+.931*t);
-        (m.hairNormals??=[]).push([k,normal,.085]);
+        (m.hairNormals??=[]).push([k,normal,parted?.24:.085]);
         if(i&&j){
           if(s<0)m.faces[2].push(k-10,k-9,k,k-10,k,k-1);
           else m.faces[2].push(k-10,k,k-9,k-10,k-1,k);
@@ -189,9 +247,14 @@ export function cropped(m,o){
         const col=Math.floor(u);
         const p=grid[j][col].clone().lerp(grid[j][col+1],u-col);
         const normal=vec(p.x,p.y-11,p.z-z0).normalize();
-        const lift=(fine?.69:.64)+.19*Math.sin(phase+t*6)+(!f&&middle?.19:0);
+        const lift=(fine?.62:.58)+.16*Math.sin(phase+t*6)+(!f&&middle?.08:0);
         p.addScaledVector(normal,arch**.7*lift-.57-.37*(1-clamp(t*7)));
         p.y-=front*over*t*(pixie?.74:.79);
+        p.z-=front*arch*(pixie?.36:surfer?.53:.22);
+        if(!f&&i===0){
+          p.z-=arch*.62;
+          p.y+=arch*.54;
+        }
         p.z-=front*(1-over)*.42;
         p.x+=s*.19*wave*Math.sin(phase+9*t);
         p.x-=s*.29*clamp((t-.58)*4)*front;
@@ -205,7 +268,9 @@ export function cropped(m,o){
           if(!f){
             const rim=clamp(2.48-lane)*arch*clamp((.59-t)*6);
             p.y-=rim*(.33+.31*Math.sin(phase));
-            p.z+=rim*(.58+.32*Math.cos(phase));
+            // Tuck the free edge into the side part. Otherwise the
+            // first lock hangs clear of the lowered hairline in profile.
+            p.z+=rim*((middle?.58:-.53)+.32*Math.cos(phase));
             p.x+=s*rim*(.33+.31*Math.cos(t*9+phase));
             const end=front*clamp((t-.41)*4);
             p.y+=end*(middle?.73:.24);
@@ -217,6 +282,15 @@ export function cropped(m,o){
             p.x-=s*end*.47;
           }
           p.z+=.69*t*clamp(lane-4.8);
+        }
+        if(parted){
+          // A few sections break the silhouette between the root and
+          // temple. Bed each end under the short sides.
+          const roll=Math.sin(Math.PI*clamp(t*(1.27+.11*Math.cos(phase))));
+          const rise=.29+.18*Math.cos(phase+9*t);
+          p.addScaledVector(normal,roll*rise-.29);
+          p.y-=front*roll*(.55+.47*Math.sin(phase+t*4));
+          p.x+=s*roll*.31*Math.cos(phase+t*7);
         }
         path.push(p.toArray());
       }
@@ -238,12 +312,13 @@ export function cropped(m,o){
           const n=vec(p.x,p.y-11,p.z-z0).normalize();
           const wave=Math.sin(a+6.01*t);
           p.addScaledVector(n,arch*(.88+.34*wave)-.72);
-          p.y-=arch*(.89+.37*Math.sin(a)-1.04*d+.4*fringe);
+          p.y-=arch*(.61+.28*Math.sin(a)-.86*d+.34*fringe);
           p.x+=arch*s*(.59*wave-.43);
-          p.z+=arch*(.88+.34*Math.cos(8*t+a))-.67*t;
+          p.z+=arch*(.46+.21*Math.cos(8*t+a))-.67*t;
+          p.addScaledVector(n,-(.37+.62*clamp(2-j))*arch);
           path.push(p.toArray());
         }
-        lock(m,o,path,j===4?33:19+j,j===4?.94:2.55,.71+.12*Math.cos(a),7);
+        lock(m,o,path,j===4?33:19+j,j===4?.84:2.14,.71+.12*Math.cos(a),7);
       }
     }
     if(pixie&&over&&f){
@@ -253,7 +328,7 @@ export function cropped(m,o){
         const fringe=[[shift-1.42,19.65+d,6.21],[shift-.25,18.64+d,8.35],[1.13,17.22+d,9.45],
           [-1.56,15.11+d,10.23],[-3.61,15.16+d,10.07],[-5.74,13.89+d,8.21],[-6.59,12.31+d,5.32]];
         const path=fringe.map(([x,y,z],k)=>[(x+.53*Math.cos(k*.76+j*2.35))*scale,
-          y+.31*Math.sin(k*1.9+j*2.43),z-.43*d+.117*Math.sin(k+j)]);
+          y+.31*Math.sin(k*1.9+j*2.43),z-.43*d+.117*Math.sin(k+j)-.69*Math.sin(Math.PI*k/6)]);
         lock(m,o,path,j===3?35:25+j,2.01,.74+.1*d,16);
       }
     }

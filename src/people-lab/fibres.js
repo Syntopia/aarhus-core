@@ -62,6 +62,7 @@ export const locksFragment=`
     bool tied=vMapUv.y<0.;
     bool combed=vMapUv.y>=2.;
     bool framing=vMapUv.y>=4.;
+    bool parted=combed&&locks<-1.5&&portrait.y<.5;
     float t=framing?vMapUv.y-4.:combed?vMapUv.y-2.:abs(vMapUv.y);
     float u=fract(vMapUv.x);
     bool loose=vMapUv.x>=12.;
@@ -87,7 +88,11 @@ export const locksFragment=`
       if(locks>1.5)s+=.021*cos(49.*u+12.*t)+.029*sin(33.*t-16.*u);
     }
     vec4 hair=texture2D(combMap,vec2(s,t));
-    vec4 broad=texture2D(combMap,vec2(.46*s+.17+.21*wave,t*.85));
+    // Stagger the broad highlights across the part. Keep the fine
+    // strands running along the lock as its neighbours change direction.
+    float clump=.46*s+.17+.21*wave;
+    if(parted)clump+=.048*sin(8.*t+features+5.*s)+.026*hair.g;
+    vec4 broad=texture2D(combMap,vec2(clump,t*.85));
     vec4 fine=texture2D(combMap,vec2(s*1.52-.071*wave,t));
     if(t<.68)hair.b=fine.b=1.;
     float aa=fwidth(u);
@@ -133,8 +138,15 @@ export const locksFragment=`
     }
     if(tied)coverage*=smoothstep(.171,.277,t+.084*(hair.a-.54)+.049*(broad.g-.54));
     float fade=0.;
+    if(combed&&!loose&&locks<-.5&&(locks<-1.5||portrait.y<.5)){
+      // Break up the ends of the shorter cuts at the ears and nape.
+      float taper=smoothstep(.53,1.,u);
+      float tip=t+.23*(hair.g-.5)+.19*(fine.a-.5);
+      coverage*=1.-smoothstep(.76-.17*taper,1.03-.11*taper,tip);
+    }
     if(locks<-1.5&&portrait.y<.5&&!loose){
-      fade=smoothstep(.57,.89,t+.14*(hair.g-.5)+.07*(fine.a-.5));
+      float nape=parted?smoothstep(.46,.93,u):0.;
+      fade=smoothstep(.57-.21*nape,.89-.1*nape,t+.14*(hair.g-.5)+.07*(fine.a-.5));
       if(tied)fade=max(fade,max(1.-smoothstep(.14,.37,t),1.-smoothstep(.05,.46,u)));
       else fade=max(fade,1.-smoothstep(.047,.288,u+.027*sin(t*24.+features)));
       coverage*=1.-smoothstep(.52,.98,fade+.63*(hair.a-.5));
@@ -164,9 +176,10 @@ export const locksFragment=`
       float growth=(part==5.||part==10.||part==11.)?.46:part==1.?.72:1.;
       root=smoothstep(.016,.35,t*growth+.12*(broad.g-.47)+.081*(hair.g-.44));
     }
-    if(locks<-1.5)root=.37+.63*root;
+    if(locks<-1.5)root=parted?.24+.76*root:.37+.63*root;
     float axis=abs(dot(tangent,halfway));
     float shift=.19*(hair.g-.5)+.28*(broad.g-.5);
+    if(parted)shift+=.31*(broad.a-.5);
     float a=axis+shift-.08;
     float b=axis-.34+shift;
     float silky=exp(-54.*a*a);
@@ -178,6 +191,7 @@ export const locksFragment=`
     float yarn;
     if(combed){
       yarn=clamp(.26+.61*hair.r+.63*fine.r+.23*(hair.g-.44)+.17*fine.g,.45,1.43);
+      if(parted)yarn=mix(yarn,.74+.34*hair.g,.22);
       if(thin)yarn*=.93;
       float exposure=mix(.14,.96,root)*(.28+1.23*broad.g);
       float dye=mix(.27,.91,clamp(length(vColor.rgb),0.,1.));
@@ -224,6 +238,7 @@ export const locksFragment=`
     sheen=(silky+.52*soft)*(.2+.8*light)*(.21+.79*facing)*(.147+.61*root)*yarn;
     sheen*=loose?.7+.3*outside:outside;
     if(combed)sheen*=.32+.98*fine.r;
+    if(parted)sheen*=.31+.93*broad.g;
     diffuseColor.rgb=mix(diffuseColor.rgb,roots,fade);
     sheen*=1.-fade;
     if(locks>1.5)sheen*=.42;

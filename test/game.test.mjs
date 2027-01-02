@@ -1316,6 +1316,29 @@ test('Figure studio fits both anatomical bases and keeps the game animation trac
       crowd.add(actor);
       const {start,end,root}=g.userData.hair;
       const p=g.attributes.position,rest=p.array.slice();
+      if(hairstyle==='pony'||hairstyle==='low'){
+        // The main lock is lofted in horizontal rings from tip to tie.
+        // Check the bend of its centreline, independent of the thickness.
+        for(const style of ['tee','hoodie']){
+          const tail=generate(rig,source,{hairstyle,style,light:true});
+          const {start,end}=tail.userData.hair, pos=tail.attributes.position;
+          let y=-Infinity,z=0,previous,segments=0;
+          for(let i=start;i<end&&pos.getY(i)>y;){
+            const h=pos.getY(i),first=i;
+            let sum=0;
+            while(i<end&&pos.getY(i)===h)sum+=pos.getZ(i++);
+            const centre=sum/(i-first);
+            if(first!==start){
+              const angle=Math.atan2(centre-z,h-y);
+              if(segments++)assert.ok(Math.abs(angle-previous)<Math.PI/8,hairstyle+' bends sharply over '+style);
+              previous=angle;
+            }
+            y=h;z=centre;
+          }
+          assert.ok(segments>=8);
+          tail.dispose();
+        }
+      }
       pose('walk',0);
       moveHair(actor,1/60);
       actor.rotation.y=.6;
@@ -1446,6 +1469,34 @@ test('Figure studio fits both anatomical bases and keeps the game animation trac
     for (const light of [true,false]) for (const hairstyle of Object.keys(choices.hairstyle)) {
       const make=age=>generate(rig,source,{...defaults,gender,age,hairstyle,light,glasses:true});
       const young=make(18);
+      if(gender==='male'&&['back','quiff','part','sweep','curls','fade'].includes(hairstyle)){
+        // Measure the shell and loose locks in bind centimetres, undoing
+        // the final head scale and collar offset applied by generate().
+        const {position,uv}=young.attributes;
+        let crown=-Infinity;
+        for(let i=0;i<position.count;i++){
+          if(uv.getX(i)>1)crown=Math.max(crown,position.getY(i));
+        }
+        const height=(crown-rig.at('Head').y+2.33)/1.064;
+        assert.ok(height>20&&height<22.5,hairstyle+' crown height '+height);
+        if(light&&hairstyle==='curls'){
+          // A rebuilt pedestrian keeps the same curls, but a different
+          // face should not receive the exact same arrangement.
+          const tufts=g=>{
+            const {position,uv}=g.attributes;
+            const {start,count}=g.groups.find(group=>group.materialIndex===2);
+            const points=[];
+            for(const i of new Set(g.index.array.subarray(start,start+count))){
+              if(uv.getX(i)>=5&&uv.getX(i)<6)points.push(position.getX(i),position.getY(i),position.getZ(i));
+            }
+            return points;
+          };
+          const curls=tufts(young);
+          assert.ok(curls.length>0);
+          assert.deepEqual(tufts(make(18)),curls);
+          assert.notDeepEqual(tufts(generate(rig,source,{...defaults,gender,age:18,hairstyle,light,glasses:true,tilt:.4})),curls);
+        }
+      }
       if(light && ['long','curtain','part'].includes(hairstyle)){
         // Nearby hair stores the comb direction in the colour channels.
         // In the distance those same vertices must carry the actual dye.
